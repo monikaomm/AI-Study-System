@@ -20,6 +20,17 @@ public class AppProperties {
     private Cors cors = new Cors();
     private Analysis analysis = new Analysis();
     private Plan plan = new Plan();
+    private Paper paper = new Paper();
+
+    @Data
+    public static class Paper {
+        /** 知识点覆盖率下限（UC-T-06 业务规则：≥ 80%，可配置） */
+        private double minKpCoverage = 0.8;
+        /** 抽题超时：超过即返回已抽到的部分（UC-T-06 E4：> 3s） */
+        private Duration generateTimeout = Duration.ofSeconds(3);
+        /** 作业卷总分 */
+        private int totalScore = 100;
+    }
 
     @Data
     public static class Analysis {
