@@ -1,0 +1,15 @@
+# 换行符约定：无论队友用 Windows 还是 Mac/Linux，检出后脚本都能直接运行
+* text=auto
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+mvnw  text eol=lf
+*.sh  text eol=lf
+
+# 二进制文件不做换行转换
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.docx binary
+*.doc binary
+*.jar binary

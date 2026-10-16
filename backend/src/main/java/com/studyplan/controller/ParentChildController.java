@@ -1,0 +1,93 @@
+package com.studyplan.controller;
+
+import java.util.List;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.studyplan.common.ApiResponse;
+import com.studyplan.common.PageResult;
+import com.studyplan.dto.AnalysisDtos.ReportView;
+import com.studyplan.dto.AnalysisDtos.WeaknessReport;
+import com.studyplan.dto.PlanDtos.PlanView;
+import com.studyplan.dto.WrongBookDtos.WrongItem;
+import com.studyplan.security.RequireRole;
+import com.studyplan.security.Role;
+import com.studyplan.security.UserContext;
+import com.studyplan.service.AnalysisService;
+import com.studyplan.service.ParentAccessService;
+import com.studyplan.service.ParentAccessService.Scope;
+import com.studyplan.service.PlanService;
+import com.studyplan.service.ReportService;
+import com.studyplan.service.WrongBookService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
+
+/**
+ * 家长查看孩子学情：全部只读（决策 D1：家长不能修改学习计划与学习数据）。
+ * 只能看已绑定的孩子（否则 403，S4），且受孩子设置的可见范围约束（UC-C-07）。
+ */
+@Tag(name = "家长端 · 孩子学情（只读）", description = "UC-P-04 学情报告 / UC-P-05 错题查看 / UC-P-06 学习方案监督")
+@RestController
+@RequestMapping("/api/parent/children/{studentId}")
+@RequireRole(Role.PARENT)
+public class ParentChildController {
+
+    private final ParentAccessService access;
+    private final PlanService planService;
+    private final AnalysisService analysisService;
+    private final ReportService reportService;
+    private final WrongBookService wrongBook;
+
+    public ParentChildController(ParentAccessService access, PlanService planService, AnalysisService analysisService,
+                                 ReportService reportService, WrongBookService wrongBook) {
+        this.access = access;
+        this.planService = planService;
+        this.analysisService = analysisService;
+        this.reportService = reportService;
+        this.wrongBook = wrongBook;
+    }
+
+    @Operation(summary = "孩子当前的学习方案与完成情况", description = "只读；没有进行中的方案时 data 为 null")
+    @GetMapping("/plan")
+    public ApiResponse<PlanView> plan(@PathVariable Long studentId) {
+        access.requireChild(UserContext.userId(), studentId, Scope.plan);
+        return ApiResponse.ok(planService.current(studentId));
+    }
+
+    @Operation(summary = "孩子的弱项分析")
+    @GetMapping("/weakness")
+    public ApiResponse<WeaknessReport> weakness(
+            @PathVariable Long studentId,
+            @RequestParam(defaultValue = "WEEK")
+            @Pattern(regexp = "^(WEEK|MONTH|ALL)$", message = "统计周期只能是 WEEK / MONTH / ALL") String period) {
+        access.requireChild(UserContext.userId(), studentId, Scope.report);
+        return ApiResponse.ok(analysisService.analyze(studentId, AnalysisService.parsePeriod(period), 5));
+    }
+
+    @Operation(summary = "孩子的学情报告 / 周报")
+    @GetMapping("/reports")
+    public ApiResponse<List<ReportView>> reports(@PathVariable Long studentId) {
+        access.requireChild(UserContext.userId(), studentId, Scope.report);
+        return ApiResponse.ok(reportService.list(studentId));
+    }
+
+    @Operation(summary = "孩子的错题本（只读）")
+    @GetMapping("/wrong-questions")
+    public ApiResponse<PageResult<WrongItem>> wrongQuestions(
+            @PathVariable Long studentId,
+            @RequestParam(required = false) Long subjectId,
+            @RequestParam(defaultValue = "1") @Min(value = 1, message = "页码从 1 开始") long page,
+            @RequestParam(defaultValue = "20")
+            @Min(value = 1, message = "每页 1~50 条") @Max(value = 50, message = "每页 1~50 条") long size) {
+        access.requireChild(UserContext.userId(), studentId, Scope.wrong);
+        return ApiResponse.ok(wrongBook.list(studentId, subjectId, null, null, null, null, false, page, size));
+    }
+}

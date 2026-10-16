@@ -1,0 +1,89 @@
+package com.studyplan.config;
+
+import java.time.Duration;
+import java.util.List;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+import lombok.Data;
+
+/** application.yml 中 app.* 的配置项；敏感值（JWT 密钥、数据库密码）只从环境变量注入。 */
+@Data
+@ConfigurationProperties(prefix = "app")
+public class AppProperties {
+
+    private Jwt jwt = new Jwt();
+    private Login login = new Login();
+    private Sms sms = new Sms();
+    private Upload upload = new Upload();
+    private Ocr ocr = new Ocr();
+    private Cors cors = new Cors();
+    private Analysis analysis = new Analysis();
+    private Plan plan = new Plan();
+
+    @Data
+    public static class Analysis {
+        /** 弱项阈值：某知识点累计答错次数达到该值即视为弱项（UC-S-08 业务规则，默认 3） */
+        private int weakThreshold = 3;
+        /** 时间衰减半衰期：一次错误过了这么多天，权重减半 */
+        private int halfLifeDays = 14;
+        /** 每周一 08:00 为所有学生生成上周学情周报（UC-P-04） */
+        private boolean weeklyJobEnabled = true;
+    }
+
+    @Data
+    public static class Plan {
+        /** 一个方案最多排入的弱项知识点数，其余顺延到下周（UC-S-09 E2） */
+        private int maxWeakPoints = 7;
+        /** 估算用：每道题平均用时（分钟），每日题量 = 每日时长 / 该值 */
+        private int minutesPerQuestion = 3;
+        /** 每个练习任务的推荐题量 */
+        private int questionsPerTask = 5;
+        /** 每日任务数上限 */
+        private int maxTasksPerDay = 4;
+    }
+
+    @Data
+    public static class Jwt {
+        /** HS256 密钥，至少 32 字节，来自环境变量 JWT_SECRET */
+        private String secret;
+        private Duration ttl = Duration.ofHours(2);
+    }
+
+    @Data
+    public static class Login {
+        /** 连续失败多少次锁定（UC-C-02 E3） */
+        private int maxFails = 5;
+        private Duration lockDuration = Duration.ofMinutes(15);
+    }
+
+    @Data
+    public static class Sms {
+        /** 开发环境把验证码放进接口响应（代替真实短信，UC-C-01 E7）；生产必须为 false */
+        private boolean exposeCode = false;
+        private Duration ttl = Duration.ofMinutes(5);
+        private Duration resendInterval = Duration.ofSeconds(60);
+        private int maxFails = 5;
+    }
+
+    @Data
+    public static class Upload {
+        private String dir = "./uploads";
+        private int maxFiles = 9;
+        private long maxFileBytes = 10L * 1024 * 1024;
+    }
+
+    @Data
+    public static class Ocr {
+        /** 超过该时长视为 OCR 不可用，降级为手动录入并进入重试队列（UC-S-05 E2） */
+        private Duration timeout = Duration.ofSeconds(10);
+        private int maxRetries = 3;
+        private Duration retryDelay = Duration.ofMinutes(1);
+        private boolean retryJobEnabled = true;
+    }
+
+    @Data
+    public static class Cors {
+        private List<String> allowedOrigins = List.of("http://localhost:5173");
+    }
+}

@@ -1,0 +1,231 @@
+package com.studyplan.service;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.LocalDateTime;
+
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.studyplan.common.BizException;
+import com.studyplan.config.AppProperties;
+import com.studyplan.dto.AuthDtos.LoginRequest;
+import com.studyplan.dto.AuthDtos.LoginResponse;
+import com.studyplan.dto.AuthDtos.RegisterRequest;
+import com.studyplan.dto.AuthDtos.ResetPasswordRequest;
+import com.studyplan.dto.AuthDtos.SmsCodeRequest;
+import com.studyplan.dto.AuthDtos.SmsCodeResponse;
+import com.studyplan.dto.AuthDtos.SmsLoginRequest;
+import com.studyplan.dto.AuthDtos.UserView;
+import com.studyplan.entity.StudentProfile;
+import com.studyplan.entity.User;
+import com.studyplan.mapper.StudentProfileMapper;
+import com.studyplan.mapper.UserMapper;
+import com.studyplan.security.JwtService;
+import com.studyplan.security.Role;
+
+/** 注册、登录（密码 / 验证码）、忘记密码（UC-C-01 ~ 03，三端共用） */
+@Service
+public class AuthService {
+
+    /** 不区分"账号不存在"与"密码错误"，防止账号枚举（UC-C-02 E2） */
+    private static final String BAD_CREDENTIALS = "手机号或密码错误";
+
+    private final UserMapper userMapper;
+    private final StudentProfileMapper profileMapper;
+    private final SmsCodeService smsCodeService;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+    private final AppProperties.Login loginCfg;
+    private final Clock clock;
+
+    public AuthService(UserMapper userMapper, StudentProfileMapper profileMapper, SmsCodeService smsCodeService,
+                       PasswordEncoder passwordEncoder, JwtService jwtService, AppProperties props, Clock clock) {
+        this.userMapper = userMapper;
+        this.profileMapper = profileMapper;
+        this.smsCodeService = smsCodeService;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
+        this.loginCfg = props.getLogin();
+        this.clock = clock;
+    }
+
+    public SmsCodeResponse sendSmsCode(SmsCodeRequest req) {
+        boolean registered = findActiveByPhone(req.phone()) != null;
+        if ("REGISTER".equals(req.scene()) && registered) {
+            throw BizException.conflict("PHONE_REGISTERED", "该手机号已注册，请直接登录", null);
+        }
+        if (!"REGISTER".equals(req.scene()) && !registered) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "PHONE_NOT_REGISTERED", "该手机号未注册");
+        }
+        String devCode = smsCodeService.send(req.phone(), req.scene());
+        return new SmsCodeResponse(smsCodeService.ttlSeconds(), smsCodeService.resendSeconds(), devCode);
+    }
+
+    @Transactional
+    public LoginResponse register(RegisterRequest req) {
+        if (!req.password().equals(req.confirmPassword())) {
+            throw BizException.badRequest("两次输入的密码不一致");
+        }
+        if (findActiveByPhone(req.phone()) != null) {
+            throw BizException.conflict("PHONE_REGISTERED", "该手机号已注册，请直接登录", null);
+        }
+        smsCodeService.verifyAndConsume(req.phone(), "REGISTER", req.code());
+
+        Role role = Role.valueOf(req.role());
+        User user = new User();
+        user.setPhone(req.phone());
+        user.setPasswordHash(passwordEncoder.encode(req.password()));
+        user.setRole(role.name());
+        user.setNickname(blankToNull(req.nickname()));
+        user.setStatus(1);
+        user.setFailCount(0);
+        user.setTokenVersion(1);
+        user.setLastLoginAt(LocalDateTime.now(clock));
+        try {
+            userMapper.insert(user);
+        } catch (DuplicateKeyException e) {
+            // 两个请求同时注册同一手机号，唯一键兜底
+            throw BizException.conflict("PHONE_REGISTERED", "该手机号已注册，请直接登录", null);
+        }
+        if (role == Role.STUDENT) {
+            // 年级、学校可跳过，首次做题前必须补全（UC-S-01）
+            StudentProfile profile = new StudentProfile();
+            profile.setUserId(user.getId());
+            profile.setGrade(blankToNull(req.grade()));
+            profile.setSchool(blankToNull(req.school()));
+            profileMapper.insert(profile);
+        }
+        return issue(user);
+    }
+
+    /** 不加事务：失败计数必须立即落库，不能随异常回滚 */
+    public LoginResponse login(LoginRequest req) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        User user = findActiveByPhone(req.phone());
+        if (user == null) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "BAD_CREDENTIALS", BAD_CREDENTIALS);
+        }
+        ensureNotLocked(user, now);
+        if (!passwordEncoder.matches(req.password(), user.getPasswordHash())) {
+            recordFailure(user, now);
+        }
+        ensureEnabled(user);
+        return loginSucceeded(user, now);
+    }
+
+    public LoginResponse loginBySms(SmsLoginRequest req) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        User user = findActiveByPhone(req.phone());
+        if (user == null) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "PHONE_NOT_REGISTERED", "账号不存在，请先注册");
+        }
+        ensureNotLocked(user, now);
+        smsCodeService.verifyAndConsume(req.phone(), "LOGIN", req.code());
+        ensureEnabled(user);
+        return loginSucceeded(user, now);
+    }
+
+    /** 重置成功后 token_version + 1，所有旧 token 立即失效（UC-C-03 安全测试点） */
+    @Transactional
+    public void resetPassword(ResetPasswordRequest req) {
+        if (!req.newPassword().equals(req.confirmPassword())) {
+            throw BizException.badRequest("两次输入的密码不一致");
+        }
+        User user = findActiveByPhone(req.phone());
+        if (user == null) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "PHONE_NOT_REGISTERED", "该手机号未注册");
+        }
+        // 先验验证码再比较新旧密码：否则无需验证码就能拿"新旧相同"的提示去试探原密码
+        smsCodeService.verifyAndConsume(req.phone(), "RESET", req.code());
+        if (passwordEncoder.matches(req.newPassword(), user.getPasswordHash())) {
+            throw BizException.badRequest("新密码不能与原密码相同");
+        }
+        userMapper.update(null, new LambdaUpdateWrapper<User>()
+                .eq(User::getId, user.getId())
+                .set(User::getPasswordHash, passwordEncoder.encode(req.newPassword()))
+                .setSql("token_version = token_version + 1")
+                .set(User::getPwdUpdateAt, LocalDateTime.now(clock))
+                .set(User::getFailCount, 0)
+                .set(User::getLockedUntil, null));
+    }
+
+    public UserView me(Long userId) {
+        User user = userMapper.selectById(userId);
+        return toView(user);
+    }
+
+    private void ensureNotLocked(User user, LocalDateTime now) {
+        if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(now)) {
+            long minutes = Math.max(1, (Duration.between(now, user.getLockedUntil()).toSeconds() + 59) / 60);
+            throw new BizException(HttpStatus.TOO_MANY_REQUESTS, "ACCOUNT_LOCKED",
+                    "尝试次数过多，请 " + minutes + " 分钟后再试", minutes);
+        }
+    }
+
+    private void ensureEnabled(User user) {
+        if (user.getStatus() == null || user.getStatus() != 1) {
+            throw new BizException(HttpStatus.FORBIDDEN, "ACCOUNT_DISABLED", "账号已被禁用，请联系管理员");
+        }
+    }
+
+    /** 连续失败达到上限（默认 5 次）锁定 15 分钟，计数清零（UC-C-02 E3） */
+    private void recordFailure(User user, LocalDateTime now) {
+        int fails = (user.getFailCount() == null ? 0 : user.getFailCount()) + 1;
+        if (fails >= loginCfg.getMaxFails()) {
+            LocalDateTime until = now.plus(loginCfg.getLockDuration());
+            userMapper.update(null, new LambdaUpdateWrapper<User>()
+                    .eq(User::getId, user.getId())
+                    .set(User::getFailCount, 0)
+                    .set(User::getLockedUntil, until));
+            long minutes = loginCfg.getLockDuration().toMinutes();
+            throw new BizException(HttpStatus.TOO_MANY_REQUESTS, "ACCOUNT_LOCKED",
+                    "尝试次数过多，请 " + minutes + " 分钟后再试", minutes);
+        }
+        userMapper.update(null, new LambdaUpdateWrapper<User>()
+                .eq(User::getId, user.getId())
+                .setSql("fail_count = fail_count + 1"));
+        throw new BizException(HttpStatus.BAD_REQUEST, "BAD_CREDENTIALS", BAD_CREDENTIALS);
+    }
+
+    private LoginResponse loginSucceeded(User user, LocalDateTime now) {
+        userMapper.update(null, new LambdaUpdateWrapper<User>()
+                .eq(User::getId, user.getId())
+                .set(User::getFailCount, 0)
+                .set(User::getLockedUntil, null)
+                .set(User::getLastLoginAt, now));
+        return issue(user);
+    }
+
+    private LoginResponse issue(User user) {
+        Role role = Role.valueOf(user.getRole());
+        String token = jwtService.issue(user.getId(), role, user.getTokenVersion());
+        return new LoginResponse(token, jwtService.ttlSeconds(), role.homePath(), toView(user));
+    }
+
+    private User findActiveByPhone(String phone) {
+        return userMapper.selectOne(new LambdaQueryWrapper<User>()
+                .eq(User::getPhone, phone)
+                .isNull(User::getDeletedAt));
+    }
+
+    private static UserView toView(User user) {
+        return new UserView(user.getId(), maskPhone(user.getPhone()), user.getRole(), user.getNickname());
+    }
+
+    static String maskPhone(String phone) {
+        if (phone == null || phone.length() != 11) {
+            return phone;
+        }
+        return phone.substring(0, 3) + "****" + phone.substring(7);
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+}

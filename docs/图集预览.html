@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>xxx · 软件工程实验图集（9 张正式 + 3 张上传）</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; padding: 24px 32px 60px; background: #f5f6f8;
+         font: 14px/1.6 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; color: #1f2937; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: #6b7280; margin-bottom: 20px; }
+  .sub code { background: #e8eaee; padding: 1px 6px; border-radius: 4px; }
+  .nav { position: sticky; top: 0; z-index: 5; background: #f5f6f8ee; backdrop-filter: blur(6px);
+         padding: 10px 0 12px; margin-bottom: 8px; border-bottom: 1px solid #dcdfe4; }
+  .nav a { display: inline-block; margin: 4px 10px 4px 0; padding: 4px 10px; border-radius: 999px;
+           background: #fff; border: 1px solid #d5d9e0; color: #1f2937; text-decoration: none; font-size: 13px; }
+  .nav a:hover { border-color: #6c8ebf; color: #1d4ed8; }
+  .nav a.rest { background: #dbeafe; border-color: #93c5fd; }
+  figure { background: #fff; border: 1px solid #e1e4e9; border-radius: 10px; margin: 0 0 26px;
+           padding: 14px 16px 18px; box-shadow: 0 1px 3px rgba(16,24,40,.05); }
+  figcaption { font-weight: 600; margin-bottom: 4px; }
+  .meta { color: #6b7280; font-size: 13px; margin-bottom: 12px; }
+  .meta b { color: #374151; }
+  img { width: 100%; height: auto; border: 1px solid #eef0f3; border-radius: 6px; background: #fff; }
+  .links a { font-size: 12px; margin-right: 14px; color: #1d4ed8; text-decoration: none; }
+  .links a:hover { text-decoration: underline; }
+  .up { background: #fff7ed !important; border-color: #fdba74 !important; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px;
+           background: #ffedd5; color: #9a3412; border: 1px solid #fdba74; margin-left: 6px; vertical-align: 1px; }
+  .warn { background: #fff7ed; border: 1px solid #fdba74; border-radius: 8px; padding: 10px 14px;
+          margin: 0 0 20px; color: #7c2d12; font-size: 13px; }
+  footer { color: #9ca3af; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>xxx · AI 智能错题整理与个性化学习方案生成系统 —— 实验图集</h1>
+<div class="sub">
+  共 12 张图：<b>9 张正式版</b>由 <code>docs/diagrams/*.drawio</code> 导出（要改图请打开同名 <code>.drawio</code>，见 <code>diagrams/README-drawio使用说明.md</code>，
+  改完重新跑 <code>powershell -File tools\export-images.ps1</code> 覆盖本页图片）；
+  <b>3 张上传图</b>（图 9~11）是 2026-09-23 由成员提供、用于实验二报告的位图，<b>没有 .drawio 源文件</b>。
+</div>
+
+<div class="warn">
+  ⚠️ <b>图 9~11 为网络图片（ProcessOn 免费版），图面带有平铺水印</b>，且图 9 的内部画了"家长与 AI 互动"，
+  与团队决策 <b>D1/D2</b>（家长端只读、AI 答疑归学生端 <code>UC-S-13</code>）冲突。
+  实验二报告 §4.4 的正文已按决策修正，但<b>图本身仍需重画</b>才能完全一致 —— 建议参考图 6/7/8 的风格补画 <code>.drawio</code>。
+</div>
+
+<div class="nav">
+  <a href="#f00">0 权限矩阵</a>
+  <a href="#f01">1 总体用例图</a>
+  <a href="#f02">2 学生端</a>
+  <a href="#f03">3 教师端</a>
+  <a href="#f04">4 家长端</a>
+  <a class="rest" href="#f05">5 类图（实验二）</a>
+  <a class="rest" href="#f06">6 顺序图·拍照录题</a>
+  <a class="rest" href="#f07">7 顺序图·智能组卷</a>
+  <a class="rest" href="#f08">8 顺序图·注册登录</a>
+  <a class="up" href="#f09">9 顺序图·学情周报与家校协同</a>
+  <a class="up" href="#f10">10 顺序图·登录与成绩查询</a>
+  <a class="up" href="#f11">11 顺序图·教师端班级管理</a>
+</div>
+
+<figure id="f00">
+  <figcaption>图 0　模块 × 角色权限矩阵</figcaption>
+  <div class="meta">用途：<b>实验一总览页</b>　·　✔ 完整权限　△ 受限权限（只读 / 需授权）　— 无权限</div>
+  <img src="diagrams/exports/00-角色与模块权限矩阵.png" alt="模块与角色权限矩阵">
+  <div class="links"><a href="diagrams/exports/00-角色与模块权限矩阵.svg">打开 SVG</a><a href="diagrams/exports/00-角色与模块权限矩阵.png">打开 PNG</a><a href="diagrams/00-角色与模块权限矩阵.drawio">编辑源文件</a></div>
+</figure>
+
+<figure id="f01">
+  <figcaption>图 1　总体用例图（修正版）</figcaption>
+  <div class="meta">用途：<b>实验一核心交付</b>　·　含系统边界、学生 / 教师 / 家长三端泳道、公共模块、管理员（P2）与外部服务</div>
+  <img src="diagrams/exports/01-总体用例图.png" alt="总体用例图">
+  <div class="links"><a href="diagrams/exports/01-总体用例图.svg">打开 SVG</a><a href="diagrams/exports/01-总体用例图.png">打开 PNG</a><a href="diagrams/01-总体用例图.drawio">编辑源文件</a></div>
+</figure>
+
+<figure id="f02">
+  <figcaption>图 2　学生端用例图（修正版）</figcaption>
+  <div class="meta">用途：<b>实验一交付</b>　·　12 个用例，标注 P0（冲刺必交付）/ P1；含拍照录题（AI 识别）等新增用例</div>
+  <img src="diagrams/exports/02-学生端用例图.png" alt="学生端用例图">
+  <div class="links"><a href="diagrams/exports/02-学生端用例图.svg">打开 SVG</a><a href="diagrams/exports/02-学生端用例图.png">打开 PNG</a><a href="diagrams/02-学生端用例图.drawio">编辑源文件</a></div>
+</figure>
+
+<figure id="f03">
+  <figcaption>图 3　教师端用例图（修正版）</figcaption>
+  <div class="meta">用途：<b>实验一交付</b>　·　13 个用例；题库已拆分为「班级专属题库」+「上传 / 审核题目」</div>
+  <img src="diagrams/exports/03-教师端用例图.png" alt="教师端用例图">
+  <div class="links"><a href="diagrams/exports/03-教师端用例图.svg">打开 SVG</a><a href="diagrams/exports/03-教师端用例图.png">打开 PNG</a><a href="diagrams/03-教师端用例图.drawio">编辑源文件</a></div>
+</figure>
+
+<figure id="f04">
+  <figcaption>图 4　家长端用例图（修正版）</figcaption>
+  <div class="meta">用途：<b>实验一交付</b>　·　已删除「调整学习计划」权限；AI 答疑改为只读「查看答疑记录」；绑定上限 3 位家长</div>
+  <img src="diagrams/exports/04-家长端用例图.png" alt="家长端用例图">
+  <div class="links"><a href="diagrams/exports/04-家长端用例图.svg">打开 SVG</a><a href="diagrams/exports/04-家长端用例图.png">打开 PNG</a><a href="diagrams/04-家长端用例图.drawio">编辑源文件</a></div>
+</figure>
+
+<figure id="f05">
+  <figcaption>图 5　类图（实验二交付物 · 预研版）</figcaption>
+  <div class="meta">用途：<b>实验二</b>　·　23 个类 + 关键关系；蓝＝实体类　橙＝错题核心实体　绿＝关系类　紫＝AI 能力接口（预留）</div>
+  <img src="diagrams/exports/05-类图.png" alt="类图">
+  <div class="links"><a href="diagrams/exports/05-类图.svg">打开 SVG</a><a href="diagrams/exports/05-类图.png">打开 PNG</a><a href="diagrams/05-类图.drawio">编辑源文件</a></div>
+</figure>
+
+<figure id="f06">
+  <figcaption>图 6　顺序图 1：UC-S-05 拍照录题（AI 识别）</figcaption>
+  <div class="meta">用途：<b>实验二</b>　·　错题闭环主线入口；右栏黄色便签为校验规则与异常流</div>
+  <img src="diagrams/exports/06-顺序图-拍照录题.png" alt="顺序图 拍照录题">
+  <div class="links"><a href="diagrams/exports/06-顺序图-拍照录题.svg">打开 SVG</a><a href="diagrams/exports/06-顺序图-拍照录题.png">打开 PNG</a><a href="diagrams/06-顺序图-拍照录题.drawio">编辑源文件</a></div>
+</figure>
+
+<figure id="f07">
+  <figcaption>图 7　顺序图 2：UC-T-06/07 智能组卷与分层布置作业</figcaption>
+  <div class="meta">用途：<b>实验二</b>　·　教学闭环主线核心；含题目不足降级、发布校验等异常流</div>
+  <img src="diagrams/exports/07-顺序图-智能组卷.png" alt="顺序图 智能组卷">
+  <div class="links"><a href="diagrams/exports/07-顺序图-智能组卷.svg">打开 SVG</a><a href="diagrams/exports/07-顺序图-智能组卷.png">打开 PNG</a><a href="diagrams/07-顺序图-智能组卷.drawio">编辑源文件</a></div>
+</figure>
+
+<figure id="f08">
+  <figcaption>图 8　顺序图 3：UC-S-01 注册 + UC-C-02 登录</figcaption>
+  <div class="meta">用途：<b>实验二 / 实验七</b>　·　三端共用的账号主线（学生 / 家长 / 教师同一套账号体系）；含手机号与密码校验规则、账号枚举防护、登录失败 5 次锁定 15 分钟等风控要点</div>
+  <img src="diagrams/exports/08-顺序图-注册登录.png" alt="顺序图 注册登录">
+  <div class="links"><a href="diagrams/exports/08-顺序图-注册登录.svg">打开 SVG</a><a href="diagrams/exports/08-顺序图-注册登录.png">打开 PNG</a><a href="diagrams/08-顺序图-注册登录.drawio">编辑源文件</a></div>
+</figure>
+
+<figure id="f09" class="up">
+  <figcaption>图 9　顺序图 4：学情周报推送与家校协同<span class="badge">上传图 · 带水印</span></figcaption>
+  <div class="meta">用途：<b>实验二</b>　·　三段式：① AI 自动学情分析推送 ② 家长查阅报告 ③ 家长与教师沟通　·　<b>注意：图内"家长与 AI 互动"一段与决策 D2 冲突，正文已修正</b></div>
+  <img src="diagrams/exports/09-顺序图-学情周报与家校协同.jpg" alt="顺序图 学情周报与家校协同">
+  <div class="links"><a href="diagrams/exports/09-顺序图-学情周报与家校协同.jpg">打开 JPG</a><span style="color:#9a3412;font-size:12px">无源文件，不可编辑</span></div>
+</figure>
+
+<figure id="f10" class="up">
+  <figcaption>图 10　顺序图 5：学生登录与成绩查询<span class="badge">上传图 · 带水印</span></figcaption>
+  <div class="meta">用途：<b>实验二</b>　·　登录校验 → 成绩展示 → 点击查看单科详情与知识点分析　·　对象命名为"系统前端 / 系统后台 / 成绩数据库"，与图 6~8 的边界类 / 控制类 / 实体类叫法不统一</div>
+  <img src="diagrams/exports/10-顺序图-登录与成绩查询.jpg" alt="顺序图 登录与成绩查询">
+  <div class="links"><a href="diagrams/exports/10-顺序图-登录与成绩查询.jpg">打开 JPG</a><span style="color:#9a3412;font-size:12px">无源文件，不可编辑</span></div>
+</figure>
+
+<figure id="f11" class="up">
+  <figcaption>图 11　顺序图 6：教师端班级管理<span class="badge">上传图 · 带水印</span></figcaption>
+  <div class="meta">用途：<b>实验二</b>　·　创建班级 / 重置邀请码 / 加入成员 / 移除成员（软删除）　·　与 <code>UC-T-02</code> 的差异：图上教师直接按学号加人，而设计要求"学生凭邀请码申请 → 教师确认"（见 <code>docs/03</code> UC-T-02）</div>
+  <img src="diagrams/exports/11-顺序图-教师端班级管理.jpg" alt="顺序图 教师端班级管理">
+  <div class="links"><a href="diagrams/exports/11-顺序图-教师端班级管理.jpg">打开 JPG</a><span style="color:#9a3412;font-size:12px">无源文件，不可编辑</span></div>
+</figure>
+
+<footer>
+  生成方式：draw.io Desktop CLI（<code>--export --format png --scale 2</code> / <code>--format svg</code>）。
+  若图片未显示，说明尚未执行导出脚本，请先运行 <code>powershell -ExecutionPolicy Bypass -File tools\export-images.ps1</code>。<br>
+  图 9~11 由 <code>node tools\_prep-report-assets.js</code> 从成员上传的位图归档而来，不参与 <code>export-images.ps1</code> 的重导出。
+</footer>
+</body>
+</html>
+

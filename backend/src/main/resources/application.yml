@@ -1,0 +1,70 @@
+# =============================================================================
+# 后端配置。所有密码 / 密钥 / 地址只从环境变量读取，代码与仓库里不出现真实值：
+#   DB_URL        数据库 JDBC 地址（默认本机 study_plan）
+#   DB_USERNAME   数据库账号（默认 root）
+#   DB_PASSWORD   数据库密码（必填，未设置时启动失败）
+#   JWT_SECRET    JWT 签名密钥，至少 32 字节（必填，未设置时启动失败）
+#   UPLOAD_DIR    错题图片存储目录（默认 ./uploads）
+#   CORS_ORIGINS  允许跨域的前端地址，逗号分隔（默认 http://localhost:5173）
+#   SMS_EXPOSE_CODE  开发环境设为 true：验证码直接在接口响应里返回（生产必须 false）
+#   SWAGGER_ENABLED  是否开放 Swagger 接口文档（默认 true，上线可关）
+# 本地启动见 backend/README.md 的 run-local.ps1。
+# =============================================================================
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: study-plan-backend
+  datasource:
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/study_plan?useUnicode=true&characterEncoding=utf8&connectionTimeZone=%2B08:00&forceConnectionTimeZoneToSession=true&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  servlet:
+    multipart:
+      # 单张图片的业务上限 10MB 由代码精确校验（10MB 可传、10MB+1 字节拒绝），这里留一点余量
+      max-file-size: 11MB
+      max-request-size: 100MB
+  jackson:
+    time-zone: Asia/Shanghai
+    serialization:
+      write-dates-as-timestamps: false
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:}
+    ttl: 2h
+  login:
+    max-fails: 5
+    lock-duration: 15m
+  sms:
+    expose-code: ${SMS_EXPOSE_CODE:false}
+    ttl: 5m
+    resend-interval: 60s
+    max-fails: 5
+  upload:
+    dir: ${UPLOAD_DIR:./uploads}
+    max-files: 9
+    max-file-bytes: 10485760
+  ocr:
+    timeout: 10s
+    max-retries: 3
+    retry-delay: 1m
+    retry-job-enabled: true
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}

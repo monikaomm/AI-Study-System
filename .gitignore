@@ -1,0 +1,54 @@
+# ─────────────────────────────────────────────────────────────
+#  软件工程项目 .gitignore
+#  （仓库还没建，这份是给实验四 git init 之后直接生效用的）
+# ─────────────────────────────────────────────────────────────
+
+# ── 报告流水线的中间产物（二进制 / 体积大，都可由 tools/ 里的脚本重建）──
+#    源文件 content.txt 与 anchor.txt 要进版本库，别一起忽略掉
+_temp/report/filled.doc
+_temp/report/filled.docx
+_temp/report/report.doc
+_temp/report/preview.pdf
+_temp/report/img/
+_temp/report/shapes.txt
+_temp/report/structure.txt
+_temp/report/structure-after.txt
+
+# ── 历史版本备份（体积大；要找回旧版请用 OneDrive 的"版本历史记录"）──
+_archive/*.doc
+_archive/*.docx
+
+# ── 图表打包件（内容与 docs/diagrams/exports/ 重复，纯分发用）──
+docs/diagrams/exports.zip
+
+# ── 编辑器 / 系统 ──
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
+~$*
+
+# ── 依赖与构建产物（实验五~六开始写代码后会用到）──
+node_modules/
+dist/
+target/
+*.class
+*.jar
+!*/.mvn/wrapper/maven-wrapper.jar
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ── 日志与临时文件 ──
+*.log
+*.tmp
+*.bak
+
+# 数据库验证（run-verify.ps1 生成）
+sql/verify-output.txt
+sql/.verify-tmp.cnf
+
+# 后端：上传的错题图片（学生数据，不进版本库）
+backend/uploads/

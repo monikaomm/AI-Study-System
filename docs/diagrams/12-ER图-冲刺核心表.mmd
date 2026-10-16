@@ -1,0 +1,144 @@
+---
+title: AI 智能错题系统 · 冲刺核心表 ER 图（批 1 共 12 张 + 被引用的 clazz）
+config:
+  layout: elk
+  er:
+    layoutDirection: TB
+  themeVariables:
+    fontFamily: "Noto Sans CJK SC, Microsoft YaHei, sans-serif"
+---
+erDiagram
+    USER ||--o| STUDENT_PROFILE : "拥有档案"
+    USER ||--o{ FILE_RECORD : "上传"
+    USER ||--o{ WRONG_QUESTION : "学生拥有"
+    USER ||--o{ WRONG_CATEGORY : "统计归属"
+    USER ||--o{ ANSWER_RECORD : "学生作答"
+    USER |o--o{ ANSWER_RECORD : "教师批阅"
+    USER |o--o{ QUESTION : "创建"
+    USER |o--o{ PAPER : "创建"
+
+    SUBJECT ||--o{ KNOWLEDGE_POINT : "包含"
+    KNOWLEDGE_POINT |o--o{ KNOWLEDGE_POINT : "上级"
+    SUBJECT ||--o{ QUESTION : "归属"
+    KNOWLEDGE_POINT |o--o{ QUESTION : "主知识点"
+    QUESTION ||--o{ QUESTION_KP : "关联"
+    KNOWLEDGE_POINT ||--o{ QUESTION_KP : "关联"
+
+    QUESTION |o--o{ WRONG_QUESTION : "来源题"
+    SUBJECT |o--o{ WRONG_QUESTION : "科目"
+    KNOWLEDGE_POINT |o--o{ WRONG_QUESTION : "知识点"
+    FILE_RECORD |o--o{ WRONG_QUESTION : "原图"
+    SUBJECT ||--o{ WRONG_CATEGORY : "科目"
+
+    PAPER ||--o{ PAPER_QUESTION : "包含"
+    QUESTION ||--o{ PAPER_QUESTION : "被选入"
+    PAPER |o--o{ ANSWER_RECORD : "所属试卷"
+    QUESTION ||--o{ ANSWER_RECORD : "作答题目"
+    CLAZZ |o--o{ QUESTION : "班级题库"
+    CLAZZ |o--o{ PAPER : "布置到"
+
+    USER["user 用户"] {
+        bigint id PK
+        varchar phone UK "手机号"
+        varchar password_hash "BCrypt"
+        varchar role "STUDENT/TEACHER/PARENT/ADMIN"
+        int fail_count "登录失败次数"
+        int token_version "JWT 版本"
+        datetime deleted_at "逻辑删除"
+    }
+    STUDENT_PROFILE["student_profile 学生档案"] {
+        bigint id PK
+        bigint user_id FK,UK
+        varchar student_no "学号"
+        varchar grade "年级"
+        varchar school "学校"
+    }
+    SUBJECT["subject 科目"] {
+        bigint id PK
+        varchar name UK "科目名"
+    }
+    KNOWLEDGE_POINT["knowledge_point 知识点"] {
+        bigint id PK
+        bigint subject_id FK
+        bigint parent_id FK "树形，NULL=顶层"
+        varchar name
+        tinyint level "1章 2节 3点"
+    }
+    QUESTION["question 题目"] {
+        bigint id PK
+        bigint subject_id FK
+        bigint kp_id FK "主知识点"
+        bigint creator_id FK
+        bigint clazz_id FK
+        varchar type "CHOICE/MULTI/FILL/SUBJECTIVE"
+        tinyint difficulty "1~5"
+        text stem "题干"
+        varchar answer
+        varchar source "PUBLIC/CLASS/UPLOAD"
+        datetime deleted_at "逻辑删除"
+    }
+    QUESTION_KP["question_kp 题目-知识点"] {
+        bigint id PK
+        bigint question_id FK
+        bigint kp_id FK
+        tinyint is_primary
+    }
+    FILE_RECORD["file_record 文件"] {
+        bigint id PK
+        bigint owner_id FK
+        varchar biz_type "WRONG_PHOTO 等"
+        varchar url
+        bigint size_bytes "≤10MB"
+        int retry_count "OCR 重试"
+    }
+    WRONG_QUESTION["wrong_question 错题"] {
+        bigint id PK
+        bigint student_id FK
+        bigint question_id FK "可空"
+        bigint subject_id FK
+        bigint kp_id FK
+        bigint file_id FK "原图"
+        varchar source "PHOTO/EXAM/MANUAL"
+        tinyint recognize_status "0待确认 1已确认"
+        decimal mastery "0~1"
+        tinyint mastery_status "0/1/2"
+        datetime deleted_at "保留30天"
+    }
+    WRONG_CATEGORY["wrong_category 错题分类统计"] {
+        bigint id PK
+        bigint student_id FK
+        bigint subject_id FK
+        varchar type "题型"
+        varchar chapter "章节"
+        int cnt "错题数缓存"
+    }
+    PAPER["paper 试卷/练习"] {
+        bigint id PK
+        bigint creator_id FK
+        bigint clazz_id FK
+        varchar type "PRACTICE/HOMEWORK/EXAM"
+        varchar title
+        tinyint status "0草稿 1发布 2撤回"
+    }
+    PAPER_QUESTION["paper_question 试卷-题目"] {
+        bigint id PK
+        bigint paper_id FK
+        bigint question_id FK
+        int seq "题号"
+        int score "分值"
+    }
+    ANSWER_RECORD["answer_record 作答记录"] {
+        bigint id PK
+        bigint student_id FK
+        bigint paper_id FK "自主刷题可空"
+        bigint question_id FK
+        bigint grader_id FK
+        varchar answer
+        tinyint is_correct
+        int score
+        varchar batch_no "提交幂等"
+    }
+    CLAZZ["clazz 班级（批2，被引用）"] {
+        bigint id PK
+        varchar name
+    }

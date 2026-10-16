@@ -1,0 +1,116 @@
+package com.studyplan.controller;
+
+import java.util.List;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.studyplan.common.ApiResponse;
+import com.studyplan.common.PageResult;
+import com.studyplan.dto.WrongBookDtos.BatchDeleteRequest;
+import com.studyplan.dto.WrongBookDtos.BatchDeleteResult;
+import com.studyplan.dto.WrongBookDtos.KnowledgePointRequest;
+import com.studyplan.dto.WrongBookDtos.MergeRequest;
+import com.studyplan.dto.WrongBookDtos.ReasonRequest;
+import com.studyplan.dto.WrongBookDtos.Stats;
+import com.studyplan.dto.WrongBookDtos.TrashItem;
+import com.studyplan.dto.WrongBookDtos.WrongDetail;
+import com.studyplan.dto.WrongBookDtos.WrongItem;
+import com.studyplan.security.RequireRole;
+import com.studyplan.security.Role;
+import com.studyplan.security.UserContext;
+import com.studyplan.service.WrongBookService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
+
+@Tag(name = "错题本", description = "UC-S-04：查看 / 筛选 / 打错因 / 改知识点 / 删除恢复 / 合并")
+@RestController
+@RequestMapping("/api/student/wrong-questions")
+@RequireRole(Role.STUDENT)
+public class WrongBookController {
+
+    private final WrongBookService wrongBook;
+
+    public WrongBookController(WrongBookService wrongBook) {
+        this.wrongBook = wrongBook;
+    }
+
+    @Operation(summary = "错题列表", description = "默认按录入时间倒序（sort=oldest 正序）；chapter=未分类 可筛出未标注章节的错题")
+    @GetMapping
+    public ApiResponse<PageResult<WrongItem>> list(
+            @RequestParam(required = false) Long subjectId,
+            @RequestParam(required = false)
+            @Pattern(regexp = "^(CHOICE|MULTI|FILL|SUBJECTIVE)$", message = "题型不正确") String questionType,
+            @RequestParam(required = false) String chapter,
+            @RequestParam(required = false)
+            @Min(value = 0, message = "掌握状态不正确") @Max(value = 2, message = "掌握状态不正确") Integer masteryStatus,
+            @RequestParam(required = false)
+            @Pattern(regexp = "^(PHOTO|EXAM|MANUAL)$", message = "来源不正确") String source,
+            @RequestParam(defaultValue = "newest")
+            @Pattern(regexp = "^(newest|oldest)$", message = "排序方式不正确") String sort,
+            @RequestParam(defaultValue = "1") @Min(value = 1, message = "页码从 1 开始") long page,
+            @RequestParam(defaultValue = "20")
+            @Min(value = 1, message = "每页 1~50 条") @Max(value = 50, message = "每页 1~50 条") long size) {
+        return ApiResponse.ok(wrongBook.list(UserContext.userId(), subjectId, questionType, chapter, masteryStatus,
+                source, "oldest".equals(sort), page, size));
+    }
+
+    @Operation(summary = "分类统计", description = "按科目合计 + 科目 × 题型 × 章节明细")
+    @GetMapping("/stats")
+    public ApiResponse<Stats> stats() {
+        return ApiResponse.ok(wrongBook.stats(UserContext.userId()));
+    }
+
+    @Operation(summary = "回收站", description = "30 天内删除的错题，可恢复")
+    @GetMapping("/trash")
+    public ApiResponse<List<TrashItem>> trash() {
+        return ApiResponse.ok(wrongBook.trash(UserContext.userId()));
+    }
+
+    @Operation(summary = "错题详情", description = "原题已下架时 questionRemoved=true，只展示题干快照")
+    @GetMapping("/{id}")
+    public ApiResponse<WrongDetail> detail(@PathVariable Long id) {
+        return ApiResponse.ok(wrongBook.detail(UserContext.userId(), id));
+    }
+
+    @Operation(summary = "打错因标签")
+    @PutMapping("/{id}/reason")
+    public ApiResponse<WrongDetail> setReason(@PathVariable Long id, @Valid @RequestBody ReasonRequest req) {
+        return ApiResponse.ok(wrongBook.setReason(UserContext.userId(), id, req.wrongReason()));
+    }
+
+    @Operation(summary = "修改知识点", description = "章节随之更新，分类统计重算")
+    @PutMapping("/{id}/knowledge-point")
+    public ApiResponse<WrongDetail> setKnowledgePoint(@PathVariable Long id, @Valid @RequestBody KnowledgePointRequest req) {
+        return ApiResponse.ok(wrongBook.setKnowledgePoint(UserContext.userId(), id, req.kpId()));
+    }
+
+    @Operation(summary = "批量删除", description = "单次 1~50 条，逻辑删除，30 天内可恢复")
+    @PostMapping("/batch-delete")
+    public ApiResponse<BatchDeleteResult> batchDelete(@Valid @RequestBody BatchDeleteRequest req) {
+        return ApiResponse.ok(new BatchDeleteResult(wrongBook.batchDelete(UserContext.userId(), req.ids())));
+    }
+
+    @Operation(summary = "恢复已删除的错题")
+    @PostMapping("/{id}/restore")
+    public ApiResponse<WrongDetail> restore(@PathVariable Long id) {
+        return ApiResponse.ok(wrongBook.restore(UserContext.userId(), id));
+    }
+
+    @Operation(summary = "合并重复错题", description = "sourceId 并入 targetId；题干差异较大时返回 409 MERGE_NEEDS_CONFIRM，确认后带 confirm=true 重试")
+    @PostMapping("/merge")
+    public ApiResponse<WrongDetail> merge(@Valid @RequestBody MergeRequest req) {
+        return ApiResponse.ok(wrongBook.merge(UserContext.userId(), req));
+    }
+}

@@ -1,0 +1,21 @@
+# 集成测试配置：连本机 MySQL 的 study_plan_test 库（不存在会自动创建），每个测试前用 sql/schema.sql + seed.sql 重建。
+# 数据库密码仍从环境变量 DB_PASSWORD 读取；JWT 密钥只用于测试。
+spring:
+  datasource:
+    url: ${DB_TEST_URL:jdbc:mysql://127.0.0.1:3306/study_plan_test?useUnicode=true&characterEncoding=utf8&connectionTimeZone=%2B08:00&forceConnectionTimeZoneToSession=true&useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true}
+
+app:
+  jwt:
+    secret: test-only-jwt-secret-not-for-production-0123456789
+  sms:
+    expose-code: true
+  upload:
+    dir: target/test-uploads
+  ocr:
+    retry-job-enabled: false
+  analysis:
+    weekly-job-enabled: false
+
+logging:
+  level:
+    root: WARN
