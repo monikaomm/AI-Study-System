@@ -75,12 +75,13 @@ public class ClassService {
     private final StudentProfileMapper profileMapper;
     private final CatalogService catalog;
     private final AnalysisService analysis;
+    private final NotificationService notifications;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public ClassService(ClazzMapper clazzMapper, ClassMemberMapper memberMapper, ClassJoinRequestMapper requestMapper,
                         UserMapper userMapper, StudentProfileMapper profileMapper, CatalogService catalog,
-                        AnalysisService analysis, Clock clock) {
+                        AnalysisService analysis, NotificationService notifications, Clock clock) {
         this.clazzMapper = clazzMapper;
         this.memberMapper = memberMapper;
         this.requestMapper = requestMapper;
@@ -88,6 +89,7 @@ public class ClassService {
         this.profileMapper = profileMapper;
         this.catalog = catalog;
         this.analysis = analysis;
+        this.notifications = notifications;
         this.clock = clock;
     }
 
@@ -234,6 +236,9 @@ public class ClassService {
                 .set(ClassJoinRequest::getStatus, "APPROVED")
                 .set(ClassJoinRequest::getHandleAt, now)
                 .set(ClassJoinRequest::getHandlerId, teacherId));
+        Clazz clazz = clazzMapper.selectById(clazzId);
+        notifications.send(r.getStudentId(), "SYSTEM", "JOIN_APPROVED", "已加入" + clazz.getName(),
+                "老师已确认你的申请，班级布置的作业会出现在“我的作业”里。", clazzId);
         boolean already = memberMapper.selectCount(new LambdaQueryWrapper<ClassMember>()
                 .eq(ClassMember::getClazzId, clazzId)
                 .eq(ClassMember::getStudentId, r.getStudentId())) > 0;
@@ -268,6 +273,9 @@ public class ClassService {
                 .set(ClassJoinRequest::getReason, reason == null || reason.isBlank() ? null : reason.trim())
                 .set(ClassJoinRequest::getHandleAt, LocalDateTime.now(clock))
                 .set(ClassJoinRequest::getHandlerId, teacherId));
+        Clazz clazz = clazzMapper.selectById(clazzId);
+        notifications.send(r.getStudentId(), "SYSTEM", "JOIN_REJECTED", "加入" + clazz.getName() + "的申请未通过",
+                reason == null || reason.isBlank() ? "可以和老师确认后，用邀请码重新申请。" : "老师留言：" + reason.trim(), clazzId);
         return requestView(requestMapper.selectById(r.getId()));
     }
 
@@ -323,8 +331,12 @@ public class ClassService {
             r.setApplyAt(LocalDateTime.now(clock));
             try {
                 requestMapper.insert(r);
+                User student = userMapper.selectById(studentId);
+                String who = student == null || student.getNickname() == null ? "一位学生" : student.getNickname();
+                notifications.send(c.getTeacherId(), "SYSTEM", "JOIN_REQUEST", who + " 申请加入" + c.getName(),
+                        "在班级管理里确认或拒绝。", c.getId());
             } catch (DuplicateKeyException ignored) {
-                // 并发重复申请：已有一条待确认，幂等
+                // 并发重复申请：已有一条待确认，幂等（只通知一次）
             }
         }
         return new JoinResult(c.getId(), c.getName(), "PENDING", "已提交申请，等待老师确认");

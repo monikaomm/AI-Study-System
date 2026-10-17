@@ -25,6 +25,7 @@ const routes = [
       { path: 'assignments', component: S('AssignmentsView') },
       { path: 'assignments/:id', component: S('AssignmentView') },
       { path: 'classes', component: S('ClassesView') },
+      { path: 'notifications', component: () => import('@/views/NotificationsView.vue') },
     ],
   },
   {
@@ -36,6 +37,8 @@ const routes = [
       { path: 'classes', component: T('ClassesView'), meta: { nav: 'classes' } },
       { path: 'papers', component: T('PapersView'), meta: { nav: 'papers' } },
       { path: 'papers/:id', component: T('PaperDetailView'), meta: { nav: 'papers' } },
+      { path: 'questions', component: T('QuestionBankView'), meta: { nav: 'questions' } },
+      { path: 'notifications', component: T('NotificationsView'), meta: { nav: 'notifications' } },
     ],
   },
   {
@@ -45,6 +48,7 @@ const routes = [
     children: [
       { path: '', component: P('HomeView') },
       { path: 'children/:id', component: P('ChildView') },
+      { path: 'notifications', component: () => import('@/views/NotificationsView.vue') },
     ],
   },
   { path: '/:pathMatch(.*)*', redirect: '/' },

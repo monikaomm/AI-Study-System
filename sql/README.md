@@ -109,7 +109,7 @@ SELECT COUNT(*) FROM wrong_question;
 | 逻辑删除 | `deleted_at`（NULL = 未删除）。错题删除后保留 30 天可恢复 |
 | 状态字段 | 用 `TINYINT` 或短 `VARCHAR` 枚举值，**注释里写清取值**，不建枚举表 |
 | 外键 | 全部显式声明（`CONSTRAINT ... FOREIGN KEY`），否则 ER 工具识别不出关系 |
-| 字符集 | `utf8mb4` / `utf8mb4_general_ci` |
+| 字符集 | `utf8mb4`；表的排序规则实际是 `utf8mb4_0900_ai_ci`：`schema.sql` 每张表只写 `DEFAULT CHARSET=utf8mb4`，MySQL 8 取该字符集的默认排序规则，不继承 `create-database.sql` 里库级的 `utf8mb4_general_ci`。两者都不区分大小写 |
 | 冗余缓存字段 | `wrong_count` `member_count` `submit_count` `cnt` `mastery` 等由应用层维护，**写操作后必须同步重算**，否则与明细漂移 |
 | 建表顺序 | 外键依赖要求被引用表先建：`subject` → `knowledge_point` → `user` → `clazz`/`question` → 其余 |
 

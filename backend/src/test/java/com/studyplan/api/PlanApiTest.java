@@ -69,7 +69,7 @@ class PlanApiTest extends ApiTestBase {
         for (JsonNode t : p.get("tasks")) {
             assertThat(t.get("kpId").asLong()).isEqualTo(2);
             assertThat(t.get("taskType").asText()).isEqualTo("PRACTICE");
-            assertThat(t.get("questionCnt").asInt()).isEqualTo(4); // 题库只有 4 题，30 分钟本可排 5 题
+            assertThat(t.get("questionCnt").asInt()).isEqualTo(5); // 知识点 2 有 5 题（含主观题 101），30 分钟正好排 5 题
             dates.add(LocalDate.parse(t.get("planDate").asText()));
         }
         assertThat(dates).containsExactly(today, today.plusDays(1), today.plusDays(3), today.plusDays(4), today.plusDays(6));
@@ -263,8 +263,8 @@ class PlanApiTest extends ApiTestBase {
     void taskPracticeUsesTheTaskKnowledgePoint() throws Exception {
         String token = studentToken();
         JsonNode paper = body(postJson("/api/student/plan-tasks/1/practice", token, Map.of()).andExpect(status().isOk())).get("data");
-        // 推荐 5 题，知识点 2 只有 4 题：自动按可用题量出题
-        assertThat(paper.get("questionCount").asInt()).isEqualTo(4);
+        // 推荐 5 题，知识点 2 有 5 题（含主观题 101）
+        assertThat(paper.get("questionCount").asInt()).isEqualTo(5);
         assertThat(paper.get("title").asText()).contains("根的判别式");
         postJson("/api/student/plan-tasks/3/practice", token, Map.of()).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("复习任务不需要做题，看完知识点卡片直接打卡即可"));

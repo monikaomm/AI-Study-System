@@ -35,14 +35,16 @@ npm run dev
 | 教师 | 试卷详情 → 布置 | 每个学生选基础 / 提升 / 挑战（可按学情建议）、截止时间到分钟 → 发布（有空层时确认）、撤回 |
 | 学生 | 我的作业 `/student/assignments` | 作答提交；主观题显示参考答案和"待批阅" |
 | 教师 | 试卷详情 → 提交情况 / 批阅 / 讲评 | 看谁交了、给主观题打分、按正确率从低到高的讲评清单 |
+| 教师 | 题库 `/teacher/questions` | 本班自建 / 本班可用的全部题，按知识点、题型、题干筛选；录入题目（必填项、选择题勾选正确选项、题干重复时确认）、修改（已组卷的只能改知识点 / 难度 / 解析）、删除；批量导入 CSV（下载模板 → 有问题的行列出行号，整批不导入；重复行确认后导入） |
 | 家长 | `/parent` → 孩子 | 只读：学习方案与完成情况、弱项、周报、错题 |
+| 三端 | 消息 `/student/notifications`、`/parent/notifications`、`/teacher/notifications` | 学生 / 家长首页右上角铃铛、教师侧栏"消息"带未读数；点开标为已读并跳到相关页面（如加入申请 → 班级的待确认），可全部标为已读；学习提醒到点后才出现 |
 
 ## 三、对接约定
 
 - 响应体 `{code, message, data}`，封装在 `src/api/http.js`：
   - **401** → 清登录态，跳登录页并带上原地址（`?redirect=`），登录后回到原页面；
   - **403** → 直接显示"资源不存在或无权访问"，不重试；
-  - **409** → 带 `code` 抛给页面。需要确认的（`CONFIRM_REQUIRED`、`EMPTY_LAYER_CONFIRM`、`PLAN_EXISTS`、`INSUFFICIENT_QUESTIONS`、`MERGE_NEEDS_CONFIRM`）弹框用后端给的文案，确认后带参数重试（教师端统一用 `src/utils/confirm.js`）。
+  - **409** → 带 `code` 抛给页面。需要确认的（`CONFIRM_REQUIRED`、`EMPTY_LAYER_CONFIRM`、`PLAN_EXISTS`、`INSUFFICIENT_QUESTIONS`、`MERGE_NEEDS_CONFIRM`、`DUPLICATE_STEM`、`IMPORT_DUPLICATES`）弹框用后端给的文案，确认后带参数重试（教师端统一用 `src/utils/confirm.js`）。
 - `/api/files/{id}` 要带 token，图片由 `AuthImage` 组件取 blob 显示。
 - 交卷用一个批次号（每次进入作答页生成一次），网络中断后重试不会重复判分。
 - 时间按北京时间显示（后端返回的就是北京时间，前端不做时区换算）。
@@ -62,12 +64,13 @@ npm run dev
 ```
 src/
 ├── api/http.js          请求封装（token、401/403/409、图片 blob）
-├── stores/              auth（登录态）、catalog（科目与知识点缓存）
+├── stores/              auth（登录态）、catalog（科目与知识点缓存）、notifications（未读数）
 ├── router/              路由与角色守卫
 ├── layouts/             学生（底部导航）、教师（侧栏）、家长
-├── components/          AppIcon、MobilePage、AnswerSheet（作答）、ResultSheet（批改结果）、AuthImage
+├── components/          AppIcon、MobilePage、AnswerSheet（作答）、ResultSheet（批改结果）、AuthImage、BellButton（消息入口）
 ├── views/student/       首页、拍照录题、错题本（含回收站）、练习、作业、我的班级、弱项分析、学习方案
-├── views/teacher/       班级、试卷列表、组卷弹窗、试卷详情（布置 / 提交 / 批阅 / 讲评）
+├── views/NotificationsView.vue  学生 / 家长共用的消息页
+├── views/teacher/       班级、试卷列表、组卷弹窗、试卷详情（布置 / 提交 / 批阅 / 讲评）、题库、消息
 ├── views/parent/        孩子列表、孩子学情（只读）
 ├── styles/              tokens.css（设计变量）、base.css（通用样式）
 └── utils/               日期格式、批次号、409 确认
@@ -76,6 +79,6 @@ src/
 ## 六、还没做
 
 - 学生档案编辑页（注册时可选填年级；练习前缺年级时有内联补填）。
-- 消息、通知中心、AI 答疑、管理后台（本轮不做）。
-- 教师端题库维护（后端也还没有接口）；种子题库里没有主观题，演示批阅时需要库里有主观题。
+- AI 答疑、管理后台（含题目审核，P2；目前新题都是"未审核可用"）、家校沟通私信。
+- 题目配图上传（录入只支持文字题干）；Excel `.xlsx` 直接导入（目前要先另存为 CSV）。
 - 没有前端自动化测试。

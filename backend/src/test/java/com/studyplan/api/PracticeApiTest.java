@@ -53,6 +53,8 @@ class PracticeApiTest extends ApiTestBase {
     @Test
     void gradesEveryVerdictAndUpdatesWrongBook() throws Exception {
         String token = studentToken();
+        // 本用例只核对客观题的判分组合；主观题 101（seed 作业 1 用）的待批阅流程见 AssignmentApiTest
+        jdbc.update("UPDATE question SET deleted_at = NOW() WHERE id = 101");
         long paperId = start(token, 1, 2L, 4, false).at("/data/paperId").asLong();
         List<Map<String, Object>> answers = List.of(
                 answer(2, "B"),        // 错：错题本 id=1 再错一次
@@ -164,22 +166,22 @@ class PracticeApiTest extends ApiTestBase {
     @Test
     void insufficientQuestionsAsksBeforeContinuing() throws Exception {
         String token = studentToken();
-        // 数学共 21 题（20 道公共题 + 学生所在班级的 1 道班级题）
+        // 数学共 22 题（21 道公共题，含主观题 101 + 学生所在班级的 1 道班级题）
         postJson("/api/student/practice", token, Map.of("subjectId", 1, "count", 50))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("INSUFFICIENT_QUESTIONS"))
-                .andExpect(jsonPath("$.data").value(21))
-                .andExpect(jsonPath("$.message").value("该范围仅有 21 题，是否继续？"));
+                .andExpect(jsonPath("$.data").value(22))
+                .andExpect(jsonPath("$.message").value("该范围仅有 22 题，是否继续？"));
         postJson("/api/student/practice", token, Map.of("subjectId", 1, "count", 50, "allowFewer", true))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.questionCount").value(21));
+                .andExpect(jsonPath("$.data.questionCount").value(22));
     }
 
     @Test
     void chapterIncludesSubsections() throws Exception {
-        // 知识点 1 "一元二次方程" 是章节，含小节 2、3：共 11 题
+        // 知识点 1 "一元二次方程" 是章节，含小节 2、3：共 12 题（含主观题 101）
         postJson("/api/student/practice", studentToken(), Map.of("subjectId", 1, "kpId", 1, "count", 50))
-                .andExpect(jsonPath("$.data").value(11));
+                .andExpect(jsonPath("$.data").value(12));
     }
 
     @Test
@@ -187,7 +189,7 @@ class PracticeApiTest extends ApiTestBase {
         String outsider = registerUser("13512345678", "STUDENT");
         postJson("/api/student/practice", outsider, Map.of("subjectId", 1, "count", 50))
                 .andExpect(jsonPath("$.code").value("INSUFFICIENT_QUESTIONS"))
-                .andExpect(jsonPath("$.data").value(20));
+                .andExpect(jsonPath("$.data").value(21));
     }
 
     @Test
