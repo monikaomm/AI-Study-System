@@ -100,9 +100,18 @@ public class AnalysisService {
     }
 
     public WeaknessReport analyze(Long studentId, Range range, int topN) {
+        return analyze(studentId, range, topN, null);
+    }
+
+    /**
+     * 同上，subjectId 不为空时只统计该科目的错题与作答（教师看本班学科的学情，UC-T-04 / UC-T-05）。
+     * 公式与学生自己看到的完全一样，只是范围收窄。
+     */
+    public WeaknessReport analyze(Long studentId, Range range, int topN, Long subjectId) {
         LocalDateTime now = LocalDateTime.now(clock);
         List<WrongQuestion> wrongs = wrongMapper.selectList(new LambdaQueryWrapper<WrongQuestion>()
                 .eq(WrongQuestion::getStudentId, studentId)
+                .eq(subjectId != null, WrongQuestion::getSubjectId, subjectId)
                 .eq(WrongQuestion::getRecognizeStatus, 1)
                 .isNull(WrongQuestion::getDeletedAt)
                 .ge(range.from() != null, WrongQuestion::getFirstAt, range.from())
@@ -116,6 +125,12 @@ public class AnalysisService {
         Map<Long, Question> questions = answers.isEmpty() ? Map.of() : questionMapper.selectBatchIds(
                         answers.stream().map(AnswerRecord::getQuestionId).distinct().toList()).stream()
                 .collect(Collectors.toMap(Question::getId, Function.identity()));
+        if (subjectId != null) {
+            answers = answers.stream().filter(a -> {
+                Question q = questions.get(a.getQuestionId());
+                return q != null && subjectId.equals(q.getSubjectId());
+            }).toList();
+        }
         Map<Long, int[]> attemptsByKp = new LinkedHashMap<>(); // kpId → [作答次数, 正确次数]
         int correctTotal = 0;
         for (AnswerRecord a : answers) {

@@ -178,7 +178,9 @@ onMounted(async () => {
           <el-tab-pane :label="`成员（${members.length}）`" name="members">
             <el-table :data="members" empty-text="还没有成员。把邀请码发给学生，他们申请后在“待确认”里通过。">
               <el-table-column label="学生" min-width="120">
-                <template #default="{ row }">{{ nameOf(row) }}</template>
+                <template #default="{ row }">
+                  <router-link :to="`/teacher/classes/${selectedId}/students/${row.studentId}`">{{ nameOf(row) }}</router-link>
+                </template>
               </el-table-column>
               <el-table-column prop="studentNo" label="学号" width="110" />
               <el-table-column label="错题数" width="90" align="right">
@@ -226,6 +228,7 @@ onMounted(async () => {
               </el-table-column>
             </el-table>
             <el-button v-if="weak.length" class="compose" type="primary" plain @click="composeFromWeak">用这些知识点组卷</el-button>
+            <router-link class="compose-link small" :to="{ path: '/teacher/analytics', query: { clazzId: selectedId } }">完整的班级学情</router-link>
           </el-tab-pane>
         </el-tabs>
       </section>
@@ -355,6 +358,10 @@ onMounted(async () => {
 
 .compose {
   margin-top: 14px;
+}
+
+.compose-link {
+  margin-left: 14px;
 }
 
 .err {
