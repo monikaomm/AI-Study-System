@@ -17,9 +17,12 @@ const stats = ref(null)
 const weak = ref(null)
 const assignments = ref([])
 const recent = ref([])
+const classes = ref(null)
 
 const todayTasks = computed(() => (plan.value?.tasks || []).filter((t) => t.planDate === (plan.value?.today || day.iso)))
 const pendingHomework = computed(() => assignments.value.filter((a) => a.status === 'TODO'))
+const inClass = computed(() => (classes.value || []).some((c) => c.status === 'MEMBER'))
+const pendingJoin = computed(() => (classes.value || []).some((c) => c.status === 'PENDING'))
 const progress = computed(() => (plan.value ? Math.round(Number(plan.value.completionRate)) : 0))
 
 const actions = [
@@ -30,19 +33,21 @@ const actions = [
 ]
 
 onMounted(async () => {
-  // 五个接口并行取；某一块失败不影响其他块
-  const [p, s, w, a, r] = await Promise.allSettled([
+  // 几个接口并行取；某一块失败不影响其他块
+  const [p, s, w, a, r, c] = await Promise.allSettled([
     http.get('/student/plans/current'),
     http.get('/student/wrong-questions/stats'),
     http.get('/student/analysis/weakness', { period: 'ALL', top: 3 }),
     http.get('/student/assignments'),
     http.get('/student/wrong-questions', { size: 3 }),
+    http.get('/student/classes'),
   ])
   plan.value = p.status === 'fulfilled' ? p.value : null
   stats.value = s.status === 'fulfilled' ? s.value : null
   weak.value = w.status === 'fulfilled' ? w.value : null
   assignments.value = a.status === 'fulfilled' ? a.value : []
   recent.value = r.status === 'fulfilled' ? r.value.records : []
+  classes.value = c.status === 'fulfilled' ? c.value : null
   const failed = [p, s, w, a, r].find((x) => x.status === 'rejected' && x.reason?.status !== 401)
   if (failed) showToast(failed.reason.message)
   loading.value = false
@@ -122,6 +127,16 @@ function logout() {
         <span>{{ a.label }}</span>
       </router-link>
     </nav>
+
+    <!-- 还没进班：提示用邀请码加入（老师布置的作业要进班后才收得到） -->
+    <router-link v-if="classes && !inClass" to="/student/classes" class="join-row">
+      <AppIcon name="users" :size="20" />
+      <span class="row-main">
+        <span>{{ pendingJoin ? '加入班级的申请等老师确认中' : '加入班级' }}</span>
+        <span class="muted small">{{ pendingJoin ? '确认后就能收到老师布置的作业' : '输入老师给的邀请码，就能收到班级作业' }}</span>
+      </span>
+      <AppIcon name="chevron" :size="18" class="muted" />
+    </router-link>
 
     <!-- 待完成的作业 -->
     <section v-if="pendingHomework.length" class="block">
@@ -389,6 +404,27 @@ function logout() {
 
 .list {
   padding: 0 16px;
+}
+
+.join-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -12px 0 26px;
+  padding: 12px 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+}
+
+.join-row > svg:first-child {
+  color: var(--accent);
+}
+
+.join-row:hover {
+  text-decoration: none;
+  background: var(--paper);
 }
 
 .list li {

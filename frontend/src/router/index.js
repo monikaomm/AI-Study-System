@@ -15,6 +15,7 @@ const routes = [
     children: [
       { path: '', name: 'student-home', component: S('HomeView'), meta: { tab: 'home' } },
       { path: 'wrong-book', component: S('WrongBookView'), meta: { tab: 'wrong' } },
+      { path: 'wrong-book/trash', component: S('WrongTrashView') },
       { path: 'wrong-book/:id', component: S('WrongDetailView') },
       { path: 'practice', component: S('PracticeSetupView'), meta: { tab: 'practice' } },
       { path: 'practice/:id', component: S('PracticePaperView') },
@@ -23,6 +24,7 @@ const routes = [
       { path: 'analysis', component: S('AnalysisView') },
       { path: 'assignments', component: S('AssignmentsView') },
       { path: 'assignments/:id', component: S('AssignmentView') },
+      { path: 'classes', component: S('ClassesView') },
     ],
   },
   {

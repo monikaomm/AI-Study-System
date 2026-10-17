@@ -9,7 +9,7 @@
 |---|---|---|
 | `create-database.sql` | 建库（`CREATE DATABASE IF NOT EXISTS study_plan`） | 本地首次建库执行一次；云数据库跳过 |
 | `schema.sql` | **30 张表**建表语句（59 条外键、16 个唯一键、字段注释、索引）。**不含建库 / USE**，开头会 `DROP TABLE IF EXISTS` 这 30 张表后重建 | 实验三交付物；本地与云端通用 |
-| `seed.sql` | 演示数据：3 科目、14 知识点、**30 题**（数学 21 / 语文 4 / 英语 5）、3 账号、班级/作业/方案/打卡/答疑/消息等。按外键依赖排序，全程开启外键检查 | 建完表立刻有三端可看的数据 |
+| `seed.sql` | 演示数据：3 科目、14 知识点、**31 题**（数学 22 / 语文 4 / 英语 5，其中 1 道主观题用于演示人工批阅）、3 账号、班级/作业/方案/打卡/答疑/消息等。按外键依赖排序，全程开启外键检查 | 建完表立刻有三端可看的数据 |
 | `verify.sql` | 80 项检查：结构、种子数据一致性、约束行为（事务内执行后回滚） | 改表后在真实 MySQL 上验证 |
 | `run-verify.ps1` | Windows 一键验证：新建 `study_plan_verify` 库 → schema → seed → verify，输出到 `verify-output.txt` | 不动正式库 |
 
@@ -21,8 +21,8 @@
 
 | 手机号 | 角色 | 建好数据后能看到什么 |
 |---|---|---|
-| 13800000001 | 学生 | 4 条错题（含 1 条待确认的拍照错题）、1 份周计划 + 3 个任务 + 1 次打卡、1 条 AI 答疑、1 份待做作业 |
-| 13900000002 | 教师 | 八年级 3 班（邀请码 `AB12CD`）、1 道自建题目（待审核）、1 份已分层发布的作业、班级学情报告、家校群消息 |
+| 13800000001 | 学生 | 4 条错题（含 1 条待确认的拍照错题）、1 份周计划 + 3 个任务 + 1 次打卡、1 条 AI 答疑、1 份**已提交**作业（其中 1 道主观题待老师批阅） |
+| 13900000002 | 教师 | 八年级 3 班（邀请码 `AB12CD`）、1 道自建题目（待审核）、1 份已分层发布的作业、**1 条待批阅的主观题作答**、班级学情报告、家校群消息 |
 | 13700000003 | 家长 | 已绑定学生（母亲）、学情周报（含教师评语）、2 条学习提醒、与教师的私聊消息 |
 
 ## 二、用研构从 SQL 反推 ER 图（实验三的 ER 图）
@@ -65,7 +65,7 @@ powershell -ExecutionPolicy Bypass -File .\sql\run-verify.ps1
 ```
 结果写入 `sql\verify-output.txt`，最后一张表逐项列出 PASS / FAIL。
 
-**导入后自检**（期望 30 / 30 / 4）
+**导入后自检**（期望 30 / 31 / 4）
 ```sql
 SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'study_plan';
 SELECT COUNT(*) FROM question;
@@ -144,7 +144,7 @@ node tools\check-uc-ids.js     # 编号：docs/01 ↔ 总体用例图 ↔ check-
 |---|---|---|
 | 登录失败计数（UC-C-02 业务规则写"按**手机号 + IP** 维度"） | **账号级锁定落 MySQL**（`user.fail_count` / `locked_until`，5 次锁 15 分钟）；**IP 维度限流放 Redis**（key 形如 `login:fail:{phone}:{ip}`），不单独建表 | `docs/01` 2.3 节四层架构的数据层已包含 `Redis(缓存/会话)`，短时限流属于缓存职责；落库反而要频繁写表。<br>**若后端最终不用 Redis**：需要新增一张 `login_attempt`（`phone` `ip` `result` `create_time`）来支撑这个维度，届时补上 |
 | `wrong_category` / `member_count` / `submit_count` / `cnt` / `mastery` | 保留为**缓存/聚合字段**，由应用层在写操作后同步重算 | 弱项分析与列表页需要快速读取；代价是必须保证一致性，已在 `check-seed.js` 里加了对齐校验 |
-| 主观题批阅（`grade_status=1` 待批阅） | **表结构已支持**（`answer_record.grade_status/graded_at/grader_id`），但 seed 演示数据里暂无主观题 | 主观题判分规则尚未与老师确认（见 `docs/03` 第六节）；规则定了再补一道 `SUBJECTIVE` 演示题，同时要把本文件的自检期望数与 seed 一起更新 |
+| 主观题批阅（`grade_status=1` 待批阅） | **表结构已支持**（`answer_record.grade_status/graded_at/grader_id`）；`seed.sql` 里已补一道 `SUBJECTIVE` 演示题（`question.id=101`，并入 `paper#1`），其作答只置 `grade_status=1`、`is_correct`/`score` 为 NULL | 主观题判分规则仍待老师最终确认（见 `docs/03` 第六节）。**课程内定的做法**：不做生成式 / 自动判分 —— 学生提交后置 `grade_status=1` 并展示参考答案，由教师人工写 `score` / `grade_status=2` / `graded_at` / `grader_id`。若老师最终给出别的规则，只改这一处约定，**表结构不用动**；`tools/check-seed.js` 已加校验，防止主观题被自动判分 |
 | `subject` 表没有独立用例 | 保留 | 它是基础字典表，被知识点 / 题目 / 班级 / 教师学科隐式引用；ER 图里显示为"孤立实体"属正常 |
 
 ## 九、下一步
@@ -153,6 +153,6 @@ node tools\check-uc-ids.js     # 编号：docs/01 ↔ 总体用例图 ↔ check-
 - [x] 三端用例 → 表 覆盖度核对（0 缺口）
 - [x] 三方一致性核对：schema / seed / README / 两份需求文档（`check-seed.js` 全绿）
 - [x] 冲刺核心表 ER 图：`docs/diagrams/exports/12-ER图-冲刺核心表.png`（Mermaid 源文件在 `docs/diagrams/`）
-- [ ] 在真实 MySQL 上跑 `run-verify.ps1`，全部 PASS
+- [x] 在真实 MySQL 上跑 `run-verify.ps1`，全部 PASS（2026-10-16：84 项全 PASS，见 `sql/verify-output.txt`）
 - [ ] 原型设计（实验三另一半）：首页、拍题页、错题本、学情页、组卷页、绑定页
 - [ ] 后端实体类与 Mapper（等后端框架确认后生成）

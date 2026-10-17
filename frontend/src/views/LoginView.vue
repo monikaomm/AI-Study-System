@@ -1,5 +1,5 @@
 <script setup>
-import { reactive, ref, onBeforeUnmount } from 'vue'
+import { computed, reactive, ref, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
@@ -7,14 +7,31 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
-const mode = ref('password') // password | sms
-const form = reactive({ phone: '', password: '', code: '' })
+// 登录 / 注册 / 忘记密码共用一页，用 ?form= 区分：手机上点返回能回到登录
+const view = computed(() => (['register', 'reset'].includes(route.query.form) ? route.query.form : 'login'))
+const mode = ref('password') // 登录方式：password | sms
+const form = reactive({ phone: '', password: '', code: '', confirmPassword: '', role: 'STUDENT', nickname: '', grade: '' })
 const showPassword = ref(false)
 const error = ref('')
 const notice = ref('')
 const submitting = ref(false)
 const countdown = ref(0)
+const countdownScene = ref('')
 let timer = null
+
+const PASSWORD_RE = /^(?=.*[A-Za-z])(?=.*\d)\S{8,20}$/
+const ROLES = [
+  { value: 'STUDENT', label: '学生' },
+  { value: 'TEACHER', label: '教师' },
+  { value: 'PARENT', label: '家长' },
+]
+const scene = computed(() => ({ login: 'LOGIN', register: 'REGISTER', reset: 'RESET' })[view.value])
+const usesCode = computed(() => view.value !== 'login' || mode.value === 'sms')
+const waiting = computed(() => countdown.value > 0 && countdownScene.value === scene.value)
+const submitText = computed(() => {
+  if (submitting.value) return '提交中…'
+  return { login: '登录', register: '注册并登录', reset: '重置密码' }[view.value]
+})
 
 const isDev = import.meta.env.DEV
 const demoAccounts = [
@@ -22,6 +39,22 @@ const demoAccounts = [
   { label: '教师', phone: '13900000002' },
   { label: '家长', phone: '13700000003' },
 ]
+
+// 切换表单时清掉密码和验证码，手机号保留
+watch(view, () => {
+  error.value = ''
+  form.password = ''
+  form.confirmPassword = ''
+  form.code = ''
+})
+
+function goView(v, keepNotice = false) {
+  const query = { ...route.query }
+  if (v === 'login') delete query.form
+  else query.form = v
+  if (!keepNotice) notice.value = ''
+  router.push({ query })
+}
 
 function switchMode(m) {
   mode.value = m
@@ -46,9 +79,11 @@ function validPhone() {
 
 async function sendCode() {
   error.value = ''
-  if (!validPhone() || countdown.value > 0) return
+  if (!validPhone() || waiting.value) return
   try {
-    const r = await auth.sendLoginCode(form.phone)
+    const r = await auth.sendCode(form.phone, scene.value)
+    clearInterval(timer)
+    countdownScene.value = scene.value
     countdown.value = r.resendSeconds || 60
     timer = setInterval(() => {
       countdown.value -= 1
@@ -65,23 +100,52 @@ async function sendCode() {
   }
 }
 
+/** 按后端同样的规则先校验一遍，省一次往返；最终以后端为准 */
+function validate() {
+  if (!validPhone()) return false
+  if (view.value === 'login' && mode.value === 'password') {
+    if (!form.password) error.value = '请输入密码'
+  } else if (!/^\d{6}$/.test(form.code)) {
+    error.value = '验证码为 6 位数字'
+  } else if (view.value !== 'login' && !PASSWORD_RE.test(form.password)) {
+    error.value = '密码需 8~20 位且包含字母和数字'
+  } else if (view.value !== 'login' && form.password !== form.confirmPassword) {
+    error.value = '两次输入的密码不一致'
+  }
+  return !error.value
+}
+
+function goHome() {
+  const target = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/') ? route.query.redirect : auth.homePath
+  router.replace(target)
+}
+
 async function submit() {
   error.value = ''
-  if (!validPhone()) return
-  if (mode.value === 'password' && !form.password) {
-    error.value = '请输入密码'
-    return
-  }
-  if (mode.value === 'sms' && !/^\d{6}$/.test(form.code)) {
-    error.value = '验证码为 6 位数字'
-    return
-  }
+  if (!validate()) return
   submitting.value = true
   try {
-    if (mode.value === 'password') await auth.login(form.phone, form.password)
-    else await auth.loginBySms(form.phone, form.code)
-    const target = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/') ? route.query.redirect : auth.homePath
-    router.replace(target)
+    if (view.value === 'register') {
+      await auth.register({
+        phone: form.phone,
+        code: form.code,
+        password: form.password,
+        confirmPassword: form.confirmPassword,
+        role: form.role,
+        nickname: form.nickname.trim() || undefined,
+        grade: form.role === 'STUDENT' ? form.grade.trim() || undefined : undefined,
+      })
+      goHome()
+    } else if (view.value === 'reset') {
+      await auth.resetPassword({ phone: form.phone, code: form.code, newPassword: form.password, confirmPassword: form.confirmPassword })
+      mode.value = 'password'
+      notice.value = '密码已重置，请用新密码登录'
+      goView('login', true)
+    } else {
+      if (mode.value === 'password') await auth.login(form.phone, form.password)
+      else await auth.loginBySms(form.phone, form.code)
+      goHome()
+    }
   } catch (e) {
     error.value = e.message
   } finally {
@@ -100,7 +164,7 @@ onBeforeUnmount(() => clearInterval(timer))
     </header>
 
     <form class="sheet" novalidate @submit.prevent="submit">
-      <div class="modes" role="tablist">
+      <div v-if="view === 'login'" class="modes" role="tablist">
         <button type="button" role="tab" :aria-selected="mode === 'password'" :class="{ on: mode === 'password' }" @click="switchMode('password')">
           密码登录
         </button>
@@ -108,42 +172,84 @@ onBeforeUnmount(() => clearInterval(timer))
           验证码登录
         </button>
       </div>
+      <div v-else class="form-head">
+        <h2 class="serif">{{ view === 'register' ? '注册新账号' : '忘记密码' }}</h2>
+        <button type="button" class="link-btn small" @click="goView('login')">返回登录</button>
+      </div>
+
+      <div v-if="view === 'register'" class="field">
+        <span class="label">我是</span>
+        <div class="roles" role="radiogroup" aria-label="身份">
+          <button
+            v-for="r in ROLES"
+            :key="r.value"
+            type="button"
+            role="radio"
+            :aria-checked="form.role === r.value"
+            :class="{ on: form.role === r.value }"
+            @click="form.role = r.value"
+          >
+            {{ r.label }}
+          </button>
+        </div>
+      </div>
 
       <label class="field">
         <span class="label">手机号</span>
         <input v-model.trim="form.phone" type="tel" inputmode="numeric" maxlength="11" autocomplete="username" placeholder="11 位手机号" />
       </label>
 
-      <label v-if="mode === 'password'" class="field">
-        <span class="label">密码</span>
+      <label v-if="usesCode" class="field">
+        <span class="label">验证码</span>
+        <span class="row">
+          <input v-model.trim="form.code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 位数字" />
+          <button type="button" class="link-btn small" :disabled="waiting" @click="sendCode">
+            {{ waiting ? countdown + ' 秒后重发' : '获取验证码' }}
+          </button>
+        </span>
+      </label>
+
+      <label v-if="!(view === 'login' && mode === 'sms')" class="field">
+        <span class="label">{{ view === 'reset' ? '新密码' : '密码' }}</span>
         <span class="row">
           <input
             v-model="form.password"
             :type="showPassword ? 'text' : 'password'"
-            autocomplete="current-password"
+            :autocomplete="view === 'login' ? 'current-password' : 'new-password'"
             placeholder="8~20 位，含字母和数字"
           />
           <button type="button" class="link-btn small" @click="showPassword = !showPassword">{{ showPassword ? '隐藏' : '显示' }}</button>
         </span>
       </label>
 
-      <label v-else class="field">
-        <span class="label">验证码</span>
-        <span class="row">
-          <input v-model.trim="form.code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 位数字" />
-          <button type="button" class="link-btn small" :disabled="countdown > 0" @click="sendCode">
-            {{ countdown > 0 ? countdown + ' 秒后重发' : '获取验证码' }}
-          </button>
-        </span>
+      <label v-if="view !== 'login'" class="field">
+        <span class="label">再输一次</span>
+        <input v-model="form.confirmPassword" :type="showPassword ? 'text' : 'password'" autocomplete="new-password" placeholder="和上面一致" />
       </label>
+
+      <template v-if="view === 'register'">
+        <label class="field">
+          <span class="label">昵称（选填）</span>
+          <input v-model="form.nickname" type="text" maxlength="32" autocomplete="nickname" placeholder="怎么称呼你" />
+        </label>
+        <label v-if="form.role === 'STUDENT'" class="field">
+          <span class="label">年级（选填，第一次做练习前要补上）</span>
+          <input v-model="form.grade" type="text" maxlength="16" placeholder="如：八年级" />
+        </label>
+      </template>
 
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <p v-else-if="notice" class="notice">{{ notice }}</p>
 
-      <button class="btn submit" type="submit" :disabled="submitting">{{ submitting ? '登录中…' : '登录' }}</button>
+      <button class="btn submit" type="submit" :disabled="submitting">{{ submitText }}</button>
+
+      <p v-if="view === 'login'" class="links">
+        <button type="button" class="link-btn" @click="goView('reset')">忘记密码</button>
+        <button type="button" class="link-btn" @click="goView('register')">注册新账号</button>
+      </p>
     </form>
 
-    <p v-if="isDev" class="demo muted">
+    <p v-if="isDev && view === 'login'" class="demo muted">
       演示账号（开发环境）：
       <template v-for="(a, i) in demoAccounts" :key="a.phone">
         <span v-if="i > 0"> · </span>
@@ -204,6 +310,51 @@ onBeforeUnmount(() => clearInterval(timer))
   border-bottom-color: var(--accent);
   color: var(--ink);
   font-weight: 600;
+}
+
+.form-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 14px 0 10px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.form-head h2 {
+  font-size: 17px;
+}
+
+/* 身份三选一：方角细框，选中用墨绿 */
+.roles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.roles button {
+  height: 38px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink-2);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.roles button.on {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.links {
+  display: flex;
+  justify-content: space-between;
+  margin: 14px 0 0;
+  font-size: 14px;
 }
 
 .field {
