@@ -1,0 +1,94 @@
+/*
+ * 设计基调：作业本与红笔批改。
+ * 纸色背景 + 墨色文字 + 一个克制的墨绿主色；红色只当"批改记号"用（错的答案、错误提示、需要注意的数字），不当装饰色。
+ * 不用渐变、阴影光晕、胶囊形；圆角统一 4px，分隔用细线（像本子的横格线）。
+ */
+:root {
+  /* 纸 */
+  --paper: #FAF8F4;        /* 页面底色：偏暖的米白 */
+  --paper-sunk: #F2EEE5;   /* 凹下去的区域：输入框底、进度条底 */
+  --sheet: #FFFDF9;        /* 卡片 / 面板：比底色略白，像夹在本子里的一张纸 */
+  --rule: #E5DFD2;         /* 细分隔线：横格线 */
+  --rule-strong: #D3CAB7;  /* 稍重的线：输入框下划线、表格外框 */
+
+  /* 墨 */
+  --ink: #1E2420;          /* 正文：带一点绿的近黑，比纯黑柔和 */
+  --ink-2: #4B524D;        /* 次要文字 */
+  --ink-3: #7D827B;        /* 提示、日期、单位 */
+
+  /* 主色：墨绿（钢笔墨水） */
+  --accent: #2F6B57;
+  --accent-strong: #265646;
+  --accent-wash: #E8EFEA;
+
+  /* 红笔：只用于批改记号 */
+  --red: #C0472B;
+  --red-wash: #F7E7E1;
+
+  /* 字体：不加载外部字体（国内网络环境），用系统自带的 */
+  --font-sans: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --font-serif: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+
+  --radius: 4px;
+  --gutter: 16px;
+
+  /* Vant（学生 / 家长端）主题 */
+  --van-primary-color: var(--accent);
+  --van-danger-color: var(--red);
+  --van-success-color: var(--accent);
+  --van-text-color: var(--ink);
+  --van-text-color-2: var(--ink-2);
+  --van-text-color-3: var(--ink-3);
+  --van-border-color: var(--rule);
+  --van-background: var(--paper);
+  --van-background-2: var(--sheet);
+  --van-active-color: var(--paper-sunk);
+  --van-radius-sm: 2px;
+  --van-radius-md: var(--radius);
+  --van-radius-lg: var(--radius);
+  --van-button-radius: var(--radius);
+  --van-tabbar-background: var(--sheet);
+  --van-tabbar-item-active-background: var(--sheet);
+  --van-tabbar-item-active-color: var(--accent);
+  --van-tabbar-item-text-color: var(--ink-3);
+  --van-toast-background: rgba(30, 36, 32, 0.88);
+  --van-toast-radius: var(--radius);
+  --van-dialog-radius: 6px;
+  --van-font-family: var(--font-sans);
+
+  /* Element Plus（教师端）主题：主色与红色的深浅档按与白 / 黑混合计算 */
+  --el-color-primary: #2F6B57;
+  --el-color-primary-light-3: #6D9789;
+  --el-color-primary-light-5: #97B5AB;
+  --el-color-primary-light-7: #C1D3CD;
+  --el-color-primary-light-8: #D5E1DD;
+  --el-color-primary-light-9: #EAF0EE;
+  --el-color-primary-dark-2: #265646;
+  --el-color-danger: #C0472B;
+  --el-color-danger-light-3: #D37E6A;
+  --el-color-danger-light-5: #E0A395;
+  --el-color-danger-light-7: #ECC8C0;
+  --el-color-danger-light-8: #F2DAD5;
+  --el-color-danger-light-9: #F9EDEA;
+  --el-color-danger-dark-2: #9A3922;
+  --el-color-error: #C0472B;
+  --el-bg-color: var(--sheet);
+  --el-bg-color-page: var(--paper);
+  --el-bg-color-overlay: var(--sheet);
+  --el-text-color-primary: var(--ink);
+  --el-text-color-regular: var(--ink-2);
+  --el-text-color-secondary: var(--ink-3);
+  --el-border-color: var(--rule-strong);
+  --el-border-color-light: var(--rule);
+  --el-border-color-lighter: var(--rule);
+  --el-fill-color-light: var(--paper-sunk);
+  --el-fill-color-lighter: var(--paper);
+  --el-border-radius-base: var(--radius);
+  --el-border-radius-small: 2px;
+  --el-font-family: var(--font-sans);
+  --el-box-shadow-light: 0 1px 2px rgba(30, 36, 32, 0.08);
+  --el-table-header-bg-color: var(--paper-sunk);
+  --el-table-row-hover-bg-color: var(--paper);
+  --el-table-border-color: var(--rule);
+  --el-dialog-border-radius: 6px;
+}

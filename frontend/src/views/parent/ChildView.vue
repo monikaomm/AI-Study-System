@@ -1,0 +1,218 @@
+<script setup>
+import { onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { http } from '@/api/http'
+import MobilePage from '@/components/MobilePage.vue'
+import { TYPE_LABEL, MASTERY_LABEL, monthDay, weekday, mastery } from '@/utils/format'
+
+// 家长只读查看（决策 D1：不能修改学习方案与错题；受孩子设置的可见范围约束）
+const route = useRoute()
+const sid = route.params.id
+const tab = ref('plan')
+const TABS = [
+  { k: 'plan', label: '学习方案' },
+  { k: 'weak', label: '弱项' },
+  { k: 'reports', label: '周报' },
+  { k: 'wrong', label: '错题' },
+]
+const data = ref({})
+const hidden = ref({})
+const errors = ref({})
+const loading = ref(false)
+
+const URL = {
+  plan: `/parent/children/${sid}/plan`,
+  weak: `/parent/children/${sid}/weakness`,
+  reports: `/parent/children/${sid}/reports`,
+  wrong: `/parent/children/${sid}/wrong-questions`,
+}
+
+async function load(k) {
+  if (k in data.value || hidden.value[k] || errors.value[k]) return
+  loading.value = true
+  try {
+    data.value = { ...data.value, [k]: await http.get(URL[k], k === 'weak' ? { period: 'ALL' } : undefined) }
+  } catch (e) {
+    if (e.code === 'SCOPE_HIDDEN') hidden.value = { ...hidden.value, [k]: true }
+    else errors.value = { ...errors.value, [k]: e.message }
+  } finally {
+    loading.value = false
+  }
+}
+
+function days(plan) {
+  const out = []
+  for (const t of plan?.tasks || []) {
+    let d = out[out.length - 1]
+    if (!d || d.date !== t.planDate) out.push((d = { date: t.planDate, tasks: [] }))
+    d.tasks.push(t)
+  }
+  return out
+}
+
+watch(tab, load)
+onMounted(() => load('plan'))
+</script>
+
+<template>
+  <MobilePage title="孩子的学习情况" back="/parent">
+    <div class="seg">
+      <button v-for="t in TABS" :key="t.k" type="button" :class="{ on: tab === t.k }" @click="tab = t.k">{{ t.label }}</button>
+    </div>
+
+    <p v-if="hidden[tab]" class="empty-note">孩子没有开放这部分给家长查看。</p>
+    <p v-else-if="errors[tab]" class="empty-note">{{ errors[tab] }}</p>
+    <p v-else-if="!(tab in data)" class="muted">加载中…</p>
+
+    <!-- 学习方案 -->
+    <template v-else-if="tab === 'plan'">
+      <p v-if="!data.plan" class="empty-note">孩子目前没有进行中的学习方案。</p>
+      <template v-else>
+        <section class="sheet">
+          <p class="muted small">{{ data.plan.period }} · 每天约 {{ data.plan.dailyMinutes }} 分钟</p>
+          <p class="goal">{{ data.plan.goal }}</p>
+          <div class="spread small"><span class="muted">已完成 {{ data.plan.completedTasks }} / {{ data.plan.totalTasks }} 个任务</span><span class="num">{{ Math.round(data.plan.completionRate) }}%</span></div>
+          <div class="bar"><i :style="{ width: data.plan.completionRate + '%' }" /></div>
+        </section>
+        <section v-for="d in days(data.plan)" :key="d.date" class="day">
+          <h3 class="day-title">{{ monthDay(d.date) }} {{ weekday(d.date) }}<template v-if="d.date === data.plan.today"> · 今天</template></h3>
+          <ul class="list-sheet">
+            <li v-for="t in d.tasks" :key="t.id" class="spread task">
+              <span class="stack">
+                <span :class="{ done: t.status === 2 }">{{ t.kpName }}</span>
+                <span class="muted small">{{ t.taskType === 'REVIEW' ? '复习知识点卡片' : `练习 ${t.questionCnt} 题` }}<template v-if="t.doneCnt"> · 已做 {{ t.doneCnt }}</template></span>
+              </span>
+              <span class="small" :class="t.status === 2 ? 'correct' : 'muted'">{{ ['未开始', '进行中', '已完成'][t.status] }}</span>
+            </li>
+          </ul>
+        </section>
+      </template>
+    </template>
+
+    <!-- 弱项 -->
+    <template v-else-if="tab === 'weak'">
+      <p v-if="!data.weak.weakPoints.length" class="empty-note">{{ data.weak.hasData ? '目前没有明显的薄弱点。' : '还没有做题记录。' }}</p>
+      <ul v-else class="list-sheet">
+        <li v-for="k in data.weak.weakPoints" :key="k.kpId" class="kp">
+          <div class="spread">
+            <span class="stack">
+              <span>{{ k.kpName }}</span>
+              <span class="muted small">{{ k.subjectName }} · 累计错 {{ k.errorCount }} 次</span>
+            </span>
+            <span class="serif m" :class="{ low: k.mastery < 0.4 }">{{ mastery(k.mastery) }}</span>
+          </div>
+          <p class="small tip">{{ k.suggestion }}</p>
+        </li>
+      </ul>
+    </template>
+
+    <!-- 周报 -->
+    <template v-else-if="tab === 'reports'">
+      <p v-if="!data.reports.length" class="empty-note">还没有学情报告。每周一 08:00 自动生成上周的周报。</p>
+      <article v-for="r in data.reports" :key="r.id" class="sheet report">
+        <p class="muted small">{{ monthDay(r.generatedAt) }} 生成 · {{ { WEEK: '周报', MONTH: '月报', ALL: '全部' }[r.period] }}</p>
+        <div class="nums">
+          <div><span class="big-num">{{ r.wrongTotal }}</span><span class="muted small">新增错题</span></div>
+          <div><span class="big-num">{{ r.correctRate == null ? '—' : Math.round(r.correctRate) }}</span><span class="muted small">正确率 %</span></div>
+          <div><span class="big-num">{{ r.planRate == null ? '—' : Math.round(r.planRate) }}</span><span class="muted small">方案完成 %</span></div>
+        </div>
+        <p v-if="r.weakSnapshot.length" class="small">薄弱点：{{ r.weakSnapshot.map((w) => w.kpName).join('、') }}</p>
+        <p class="small">{{ r.suggestion }}</p>
+        <p v-if="r.teacherComment" class="small comment">老师：{{ r.teacherComment }}</p>
+      </article>
+    </template>
+
+    <!-- 错题 -->
+    <template v-else-if="tab === 'wrong'">
+      <p v-if="!data.wrong.records.length" class="empty-note">错题本是空的。</p>
+      <ul v-else class="list-sheet">
+        <li v-for="w in data.wrong.records" :key="w.id" class="kp">
+          <span class="stem">{{ w.stem }}</span>
+          <span class="muted small">{{ w.subjectName }} · {{ TYPE_LABEL[w.questionType] || '—' }} · {{ MASTERY_LABEL[w.masteryStatus] }} · {{ monthDay(w.firstAt) }}</span>
+        </li>
+      </ul>
+      <p class="muted small">共 {{ data.wrong.total }} 道</p>
+    </template>
+  </MobilePage>
+</template>
+
+<style scoped>
+.goal {
+  margin: 6px 0;
+  font-family: var(--font-serif);
+}
+
+.sheet .bar {
+  margin-top: 6px;
+}
+
+.day {
+  margin-top: 14px;
+}
+
+.day-title {
+  margin: 0 0 6px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.task,
+.kp {
+  padding: 11px 0;
+}
+
+.kp {
+  display: flex;
+  flex-direction: column;
+}
+
+.done {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+.m {
+  font-size: 20px;
+}
+
+.m.low {
+  color: var(--red);
+}
+
+.tip {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+}
+
+.report p {
+  margin: 4px 0;
+}
+
+.nums {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 8px 0;
+  text-align: center;
+}
+
+.nums > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.nums > div + div {
+  border-left: 1px solid var(--rule);
+}
+
+.comment {
+  padding-left: 8px;
+  border-left: 2px solid var(--accent);
+}
+
+.stem {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+</style>
