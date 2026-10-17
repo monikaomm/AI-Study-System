@@ -1,6 +1,10 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
+const S = (name) => () => import(`@/views/student/${name}.vue`)
+const T = (name) => () => import(`@/views/teacher/${name}.vue`)
+const P = (name) => () => import(`@/views/parent/${name}.vue`)
+
 const routes = [
   { path: '/', redirect: () => useAuthStore().homePath },
   { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { public: true } },
@@ -9,25 +13,37 @@ const routes = [
     component: () => import('@/layouts/StudentLayout.vue'),
     meta: { role: 'STUDENT' },
     children: [
-      { path: '', name: 'student-home', component: () => import('@/views/student/HomeView.vue'), meta: { tab: 'home' } },
-      { path: 'wrong-book', name: 'wrong-book', component: () => import('@/views/PendingView.vue'), meta: { tab: 'wrong', title: '错题本' } },
-      { path: 'practice', name: 'practice', component: () => import('@/views/PendingView.vue'), meta: { tab: 'practice', title: '练习' } },
-      { path: 'plan', name: 'plan', component: () => import('@/views/PendingView.vue'), meta: { tab: 'plan', title: '学习方案' } },
-      { path: 'photo', name: 'photo-entry', component: () => import('@/views/PendingView.vue'), meta: { title: '拍照录题' } },
-      { path: 'analysis', name: 'analysis', component: () => import('@/views/PendingView.vue'), meta: { title: '弱项分析' } },
-      { path: 'assignments/:id', name: 'assignment', component: () => import('@/views/PendingView.vue'), meta: { title: '作业' } },
-      { path: 'wrong-book/:id', name: 'wrong-detail', component: () => import('@/views/PendingView.vue'), meta: { title: '错题详情' } },
+      { path: '', name: 'student-home', component: S('HomeView'), meta: { tab: 'home' } },
+      { path: 'wrong-book', component: S('WrongBookView'), meta: { tab: 'wrong' } },
+      { path: 'wrong-book/:id', component: S('WrongDetailView') },
+      { path: 'practice', component: S('PracticeSetupView'), meta: { tab: 'practice' } },
+      { path: 'practice/:id', component: S('PracticePaperView') },
+      { path: 'plan', component: S('PlanView'), meta: { tab: 'plan' } },
+      { path: 'photo', component: S('PhotoEntryView') },
+      { path: 'analysis', component: S('AnalysisView') },
+      { path: 'assignments', component: S('AssignmentsView') },
+      { path: 'assignments/:id', component: S('AssignmentView') },
     ],
   },
   {
     path: '/teacher',
+    component: () => import('@/layouts/TeacherLayout.vue'),
     meta: { role: 'TEACHER' },
-    component: () => import('@/views/PendingView.vue'),
+    children: [
+      { path: '', redirect: '/teacher/classes' },
+      { path: 'classes', component: T('ClassesView'), meta: { nav: 'classes' } },
+      { path: 'papers', component: T('PapersView'), meta: { nav: 'papers' } },
+      { path: 'papers/:id', component: T('PaperDetailView'), meta: { nav: 'papers' } },
+    ],
   },
   {
     path: '/parent',
+    component: () => import('@/layouts/ParentLayout.vue'),
     meta: { role: 'PARENT' },
-    component: () => import('@/views/PendingView.vue'),
+    children: [
+      { path: '', component: P('HomeView') },
+      { path: 'children/:id', component: P('ChildView') },
+    ],
   },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]

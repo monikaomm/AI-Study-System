@@ -87,4 +87,8 @@
   --el-border-radius-small: 2px;
   --el-font-family: var(--font-sans);
   --el-box-shadow-light: 0 1px 2px rgba(30, 36, 32, 0.08);
+  --el-table-header-bg-color: var(--paper-sunk);
+  --el-table-row-hover-bg-color: var(--paper);
+  --el-table-border-color: var(--rule);
+  --el-dialog-border-radius: 6px;
 }

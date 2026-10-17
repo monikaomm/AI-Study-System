@@ -1,0 +1,156 @@
+<script setup>
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import AppIcon from '@/components/AppIcon.vue'
+
+const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
+const nav = [
+  { key: 'classes', to: '/teacher/classes', label: '班级', icon: 'users' },
+  { key: 'papers', to: '/teacher/papers', label: '试卷与作业', icon: 'file' },
+]
+
+function logout() {
+  auth.clear()
+  router.replace('/login')
+}
+</script>
+
+<template>
+  <div class="console">
+    <aside class="side">
+      <div class="brand serif">错题本<span class="muted">教师</span></div>
+      <nav>
+        <router-link v-for="n in nav" :key="n.key" :to="n.to" class="nav" :class="{ on: route.meta.nav === n.key }">
+          <AppIcon :name="n.icon" :size="18" />
+          {{ n.label }}
+        </router-link>
+      </nav>
+      <div class="me">
+        <span>{{ auth.user?.nickname }}</span>
+        <button class="link-btn small" type="button" @click="logout">退出</button>
+      </div>
+    </aside>
+    <main class="main">
+      <router-view />
+    </main>
+  </div>
+</template>
+
+<style scoped>
+.console {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  min-height: 100vh;
+}
+
+.side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: 22px 14px;
+  border-right: 1px solid var(--rule);
+  background: var(--sheet);
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 8px 22px;
+  font-size: 21px;
+  font-weight: 600;
+}
+
+.brand .muted {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 10px;
+  margin-bottom: 2px;
+  border-radius: var(--radius);
+  color: var(--ink-2);
+}
+
+.nav:hover {
+  background: var(--paper);
+  text-decoration: none;
+}
+
+.nav.on {
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.me {
+  display: flex;
+  justify-content: space-between;
+  margin-top: auto;
+  padding: 12px 8px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 14px;
+}
+
+.main {
+  min-width: 0;
+  padding: 26px 36px 48px;
+}
+
+@media (max-width: 720px) {
+  .console {
+    grid-template-columns: 1fr;
+  }
+
+  .side {
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    height: auto;
+    padding: 10px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .brand {
+    padding: 0 12px 0 0;
+    font-size: 18px;
+    white-space: nowrap;
+  }
+
+  .brand .muted,
+  .me > span {
+    display: none;
+  }
+
+  nav {
+    display: flex;
+    gap: 4px;
+  }
+
+  .nav {
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  .me {
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .main {
+    padding: 18px 16px 40px;
+  }
+}
+</style>

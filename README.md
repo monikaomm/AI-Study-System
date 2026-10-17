@@ -19,6 +19,7 @@
 | 要改图 | `docs/diagrams/*.drawio`（用 draw.io 打开，见使用说明）**注：09~11 只有 JPG，无源文件** |
 | 建数据库 / 生成 ER 图 | **`sql/README.md`**（用 `schema.sql` 导入，或喂给研构反推 ER 图） |
 | 启动后端 / 跑测试 / 看接口文档 | **`backend/README.md`** |
+| 启动前端 / 演示流程 | **`frontend/README.md`** |
 | 技术选型依据 | `docs/02-决策记录与后端选型.md`（后端已按 A 方案 Spring Boot 实现） |
 | 做实验七测试用例 | `docs/03-用例规约明细.md` 第五节（等价类 / 边界值表） |
 | 文档总索引 | `docs/README.md` |
@@ -55,6 +56,7 @@
 │   ├── _report-*.ps1                ← 报告流水线：dump / 填充 / 缩放 / 校验（Word COM）
 │   ├── _deliver-report.js           ← 报告交付：备份 → 写桌面 → 存档 → 生成 Markdown
 │   └── drawio-legacy/               ← 归档：早期代码生成图的脚本
+├── frontend/                        ← Vue 3 前端（学生 / 家长手机页 + 教师控制台），说明见 frontend/README.md
 ├── backend/                         ← Spring Boot 3 后端（75 个接口），说明见 backend/README.md
 │   ├── run-local.ps1                ← 本地启动（询问 MySQL 密码，不落盘）
 │   ├── run-tests.ps1                ← 跑全部测试（用独立的 study_plan_test 库）
@@ -77,7 +79,7 @@
 | 实验二 | 软件设计基础（类图 / 顺序图） | ✅ 已交付 | 类图 + 6 张顺序图 `diagrams/exports/05~11`；**报告** `docs/reports/`（.doc 已填写 + 正文 .md） |
 | 实验三 | 原型设计 + 数据库设计 | 🟡 建表 SQL 30 张 + 演示数据已完成（用例覆盖 51/51），ER 图 / 原型待做 | `sql/schema.sql`、`sql/seed.sql`；ER 图用研构反推见 `sql/README.md` |
 | 实验四 | Git 与团队协作 | ⏳ 未开始 | 计划：按用例编号建 Issue |
-| 实验五~六 | 敏捷冲刺（编码） | 🟡 后端三轮已完成（178 个测试通过，30/30 张表有实体），前端待做 | `backend/`：三端登录、做题判分、错题整理、拍照录题（Mock OCR）、弱项分析 / 学习方案 / 打卡、家长只读查看学情、**教师主线：班级管理 → 智能组卷 → 分层布置 → 批改讲评**；用例清单见 `backend/README.md` 第一节 |
+| 实验五~六 | 敏捷冲刺（编码） | ✅ 后端三轮（178 个测试通过）+ 前端演示闭环（登录 → 录题 → 错题本 → 练习 → 弱项 / 方案 / 打卡 → 组卷布置 → 提交批阅 → 家长查看） | `backend/`：三端登录、做题判分、错题整理、拍照录题（Mock OCR）、弱项分析 / 学习方案 / 打卡、家长只读查看学情、**教师主线：班级管理 → 智能组卷 → 分层布置 → 批改讲评**；用例清单见 `backend/README.md` 第一节 |
 | 实验七 | 软件测试 | ⏳ 未开始 | 测试素材已备好：`docs/03` 第五节 |
 | 实验八 | 部署、评审、复盘 | ⏳ 未开始 | 架构见 `docs/01` 第 2.3 节 |
 
@@ -100,7 +102,7 @@
 
 | 层 | 选型 |
 |---|---|
-| 前端 | Vue 3 + Vite（单仓库单应用，按 `/student` `/parent` `/teacher` 路由分包） |
+| 前端 | Vue 3 + Vite + Vue Router + Pinia；学生 / 家长端 Vant，教师端 Element Plus（按 `/student` `/parent` `/teacher` 路由分区），见 `frontend/README.md` |
 | 后端 | Java 17 + Spring Boot 3.5 + MyBatis-Plus 3.5 + JWT（jjwt）+ springdoc（Swagger），见 `backend/README.md` |
 | 数据库 | MySQL 8（先本地 Docker，上云阶段改连接串即可） |
 | AI / OCR | 预留接口 + 本地 Mock，实验八前接真实 API |

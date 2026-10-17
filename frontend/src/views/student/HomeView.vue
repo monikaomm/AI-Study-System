@@ -25,8 +25,8 @@ const progress = computed(() => (plan.value ? Math.round(Number(plan.value.compl
 const actions = [
   { label: '拍照录题', icon: 'camera', to: '/student/photo' },
   { label: '错题本', icon: 'notebook', to: '/student/wrong-book' },
-  { label: '去练习', icon: 'pencil', to: '/student/practice' },
   { label: '弱项分析', icon: 'chart', to: '/student/analysis' },
+  { label: '我的作业', icon: 'clipboard', to: '/student/assignments' },
 ]
 
 onMounted(async () => {
@@ -48,9 +48,15 @@ onMounted(async () => {
   loading.value = false
 })
 
-function startTask(t) {
-  if (t.taskType === 'REVIEW') router.push('/student/plan')
-  else router.push({ path: '/student/plan', query: { task: t.id } })
+/** 练习任务直接按任务的知识点与题量出题；复习任务去方案页打卡 */
+async function startTask(t) {
+  if (t.taskType === 'REVIEW') return router.push('/student/plan')
+  try {
+    const paper = await http.post(`/student/plan-tasks/${t.id}/practice`)
+    router.push(`/student/practice/${paper.paperId}`)
+  } catch (e) {
+    showToast(e.message)
+  }
 }
 
 function logout() {
