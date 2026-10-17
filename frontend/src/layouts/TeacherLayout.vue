@@ -10,6 +10,7 @@ const route = useRoute()
 const router = useRouter()
 const nav = [
   { key: 'classes', to: '/teacher/classes', label: '班级', icon: 'users' },
+  { key: 'analytics', to: '/teacher/analytics', label: '学情', icon: 'chart' },
   { key: 'papers', to: '/teacher/papers', label: '试卷与作业', icon: 'file' },
   { key: 'questions', to: '/teacher/questions', label: '题库', icon: 'books' },
   { key: 'notifications', to: '/teacher/notifications', label: '消息', icon: 'bell' },
