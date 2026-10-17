@@ -60,6 +60,30 @@ async function saveKp() {
   }
 }
 
+// 练一练（UC-S-06）：重做原题 / 练同类题，都是一张自主练习卷，交卷后掌握度自动回写
+const starting = ref('')
+const redoBlocked = computed(() => {
+  if (!w.value) return ''
+  if (!w.value.questionId) return '拍照录入的题，题库里没有原题，不能直接重做'
+  if (w.value.questionRemoved) return '原题已下架，不能直接重做'
+  if (w.value.questionType === 'SUBJECTIVE') return '主观题要老师批阅，不能自己重做'
+  return ''
+})
+
+async function practise(mode) {
+  starting.value = mode
+  try {
+    const url = `/student/wrong-questions/${w.value.id}/${mode}` + (mode === 'similar' ? '?count=3' : '')
+    const paper = await http.post(url)
+    if (mode === 'similar' && paper.questionCount < 3) showToast(`这个知识点只找到 ${paper.questionCount} 道其他题`)
+    router.push({ path: `/student/practice/${paper.paperId}`, query: { wrong: w.value.id, mode } })
+  } catch (e) {
+    showToast(e.message)
+  } finally {
+    starting.value = ''
+  }
+}
+
 async function load() {
   try {
     w.value = await http.get(`/student/wrong-questions/${route.params.id}`)
@@ -136,6 +160,23 @@ onMounted(load)
           <span class="muted small">首次录入</span>
           <span>{{ monthDay(w.firstAt) }}</span>
         </div>
+      </section>
+
+      <section class="block">
+        <h2 class="section-title">练一练</h2>
+        <div class="practise">
+          <button class="btn btn--sm" type="button" :disabled="!!redoBlocked || !!starting" @click="practise('redo')">
+            {{ starting === 'redo' ? '出题中…' : '重做这道题' }}
+          </button>
+          <button class="btn btn--ghost btn--sm" type="button" :disabled="!w.kpId || !!starting" @click="practise('similar')">
+            {{ starting === 'similar' ? '出题中…' : '练 3 道同类题' }}
+          </button>
+        </div>
+        <p class="muted small hint">
+          <template v-if="redoBlocked">{{ redoBlocked }}；可以练同类题。</template>
+          <template v-else-if="!w.kpId">先在下面标注知识点，才能找同类题。</template>
+          <template v-else>重做答对，掌握度 +0.3（到 0.8 算已掌握）；答错，答错次数 +1。同类题计入这个知识点的正确率。</template>
+        </p>
       </section>
 
       <section class="block">
@@ -235,6 +276,16 @@ onMounted(load)
 
 .kp {
   margin: 0;
+}
+
+.practise {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.hint {
+  margin: 8px 0 0;
 }
 
 .kp-edit {

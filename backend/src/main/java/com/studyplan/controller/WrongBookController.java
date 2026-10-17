@@ -25,6 +25,8 @@ import com.studyplan.dto.WrongBookDtos.WrongItem;
 import com.studyplan.security.RequireRole;
 import com.studyplan.security.Role;
 import com.studyplan.security.UserContext;
+import com.studyplan.dto.PracticeDtos.PaperView;
+import com.studyplan.service.PracticeService;
 import com.studyplan.service.WrongBookService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -41,9 +43,11 @@ import jakarta.validation.constraints.Pattern;
 public class WrongBookController {
 
     private final WrongBookService wrongBook;
+    private final PracticeService practice;
 
-    public WrongBookController(WrongBookService wrongBook) {
+    public WrongBookController(WrongBookService wrongBook, PracticeService practice) {
         this.wrongBook = wrongBook;
+        this.practice = practice;
     }
 
     @Operation(summary = "错题列表", description = "默认按录入时间倒序（sort=oldest 正序）；chapter=未分类 可筛出未标注章节的错题")
@@ -106,6 +110,24 @@ public class WrongBookController {
     @PostMapping("/{id}/restore")
     public ApiResponse<WrongDetail> restore(@PathVariable Long id) {
         return ApiResponse.ok(wrongBook.restore(UserContext.userId(), id));
+    }
+
+    @Operation(summary = "错题重做（UC-S-06）",
+            description = "用原题出一张 1 题的练习，返回值与 /api/student/practice 相同，交卷走 /api/student/practice/{paperId}/submit；"
+                    + "答对掌握度 +0.3（≥0.8 为已掌握），答错累计次数 +1。拍照录入无原题 400 NO_ORIGINAL，原题下架 400 QUESTION_REMOVED，主观题 400 SUBJECTIVE_REDO")
+    @PostMapping("/{id}/redo")
+    public ApiResponse<PaperView> redo(@PathVariable Long id) {
+        return ApiResponse.ok(practice.redo(UserContext.userId(), id));
+    }
+
+    @Operation(summary = "举一反三（UC-S-06）",
+            description = "在这道错题的知识点（含下级）里抽 count 道其他题（1~10，默认 3），不含原题与主观题，优先没错过的题；"
+                    + "题不够按现有题量出卷，没有题 409 NO_QUESTIONS；未标知识点 400 NO_KNOWLEDGE_POINT")
+    @PostMapping("/{id}/similar")
+    public ApiResponse<PaperView> similar(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "3") @Min(value = 1, message = "题量为 1~10") @Max(value = 10, message = "题量为 1~10") int count) {
+        return ApiResponse.ok(practice.similar(UserContext.userId(), id, count));
     }
 
     @Operation(summary = "合并重复错题", description = "sourceId 并入 targetId；题干差异较大时返回 409 MERGE_NEEDS_CONFIRM，确认后带 confirm=true 重试")
