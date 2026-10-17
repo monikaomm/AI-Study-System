@@ -11,6 +11,12 @@
 --   2) 移除 USE 语句，由客户端指定目标库（适配云数据库）。
 --   3) 题库由 8 题扩充到 30 题（数学 21 / 语文 4 / 英语 5），满足"做题 1~50 题"的冲刺演示。
 --   4) 多选题答案约定：正确选项字母按字母序连写，如 "AC"。
+--
+-- 修订（2026-10-17）：
+--   题库补一道 SUBJECTIVE 演示题（id 101）并入演示作业 paper#1，用于演示"教师人工批阅"。
+--   依据：主观题不做自动判分，学生提交后只记 grade_status=1（待批阅），由教师写分。
+--   连带变更：题库 30 → 31 题（数学 22 / 语文 4 / 英语 5）；paper#1 总分 40 → 50；
+--             新增一条待批阅作答（is_correct / score 为 NULL，不计入得分）。
 -- =============================================================================
 
 SET NAMES utf8mb4;
@@ -70,7 +76,7 @@ INSERT INTO `knowledge_point` (`id`, `subject_id`, `parent_id`, `name`, `level`)
   (13, 3, 12,   '不规则动词', 2),
   (14, 3, NULL, '介词', 1);
 
--- ---------------- 5. 题库（30 题；chapter = 主知识点的顶层章名） ----------------
+-- ---------------- 5. 题库（31 题；chapter = 主知识点的顶层章名） ----------------
 INSERT INTO `question`
   (`id`, `subject_id`, `kp_id`, `chapter`, `type`, `difficulty`, `stem`, `options`, `answer`, `analysis`, `source`, `creator_id`, `clazz_id`) VALUES
   -- 数学 · 原有 8 题（id 1~8 被错题 / 作答 / 作业引用，保持不变）
@@ -138,7 +144,14 @@ INSERT INTO `question`
   (29, 3, 14, '介词', 'CHOICE', 2, 'The meeting will start ____ 9 o''clock.',
       '["A. in","B. on","C. at","D. for"]', 'C', '具体钟点前用 at。', 'PUBLIC', NULL, NULL),
   (30, 3, 14, '介词', 'CHOICE', 2, 'My birthday is ____ May 5th.',
-      '["A. in","B. on","C. at","D. of"]', 'B', '具体某一天前用 on。', 'PUBLIC', NULL, NULL);
+      '["A. in","B. on","C. at","D. of"]', 'B', '具体某一天前用 on。', 'PUBLIC', NULL, NULL),
+  -- 主观题 · 演示"教师人工批阅"（id 从 101 起：避开 1~30，那些 id 已被错题 / 作答 / 作业引用）
+  (101, 1, 2, '一元二次方程', 'SUBJECTIVE', 3,
+      '已知关于 x 的一元二次方程 x² - (2k+1)x + k² + k = 0。（1）求证：无论 k 取何实数，方程总有两个不相等的实数根；（2）若方程的两根为 x₁、x₂，且 x₁² + x₂² = 5，求 k 的值。',
+      NULL,
+      '（1）Δ = 1 > 0，故对任意实数 k 方程总有两个不相等的实数根。（2）k = 1 或 k = -2。',
+      '（1）Δ = (2k+1)² - 4(k²+k) = 1 > 0 恒成立。（2）由韦达定理 x₁+x₂ = 2k+1、x₁x₂ = k²+k，故 x₁²+x₂² = (x₁+x₂)² - 2x₁x₂ = 2k²+2k+1 = 5，解得 k = 1 或 k = -2。',
+      'PUBLIC', NULL, NULL);
 
 -- 题目-知识点关联（每题一个主知识点，与 question.kp_id 一致）
 INSERT INTO `question_kp` (`question_id`, `kp_id`, `is_primary`) VALUES
@@ -146,7 +159,7 @@ INSERT INTO `question_kp` (`question_id`, `kp_id`, `is_primary`) VALUES
   (9, 2, 1), (10, 3, 1), (11, 3, 1), (12, 1, 1), (13, 1, 1), (14, 5, 1), (15, 6, 1), (16, 6, 1),
   (17, 8, 1), (18, 7, 1), (19, 8, 1), (20, 7, 1), (21, 2, 1),
   (22, 10, 1), (23, 10, 1), (24, 11, 1), (25, 10, 1),
-  (26, 13, 1), (27, 12, 1), (28, 13, 1), (29, 14, 1), (30, 14, 1);
+  (26, 13, 1), (27, 12, 1), (28, 13, 1), (29, 14, 1), (30, 14, 1), (101, 2, 1);
 
 -- 题目审核记录（教师自建的第 8 题已提交，待管理员审核）
 INSERT INTO `question_audit` (`question_id`, `submitter_id`, `auditor_id`, `status`, `opinion`, `submit_at`, `audit_at`) VALUES
@@ -161,21 +174,25 @@ INSERT INTO `file_record`
 -- ---------------- 7. 演示作业（教师已发布，已分层） ----------------
 INSERT INTO `paper`
   (`id`, `type`, `title`, `creator_id`, `clazz_id`, `layer`, `total_score`, `deadline`, `status`, `publish_at`, `submit_count`, `student_total`) VALUES
-  (1, 'HOMEWORK', '一元二次方程 · 基础巩固', 2, 1, 'BASIC', 40, DATE_ADD(NOW(), INTERVAL 7 DAY), 1, NOW(), 1, 1);
+  (1, 'HOMEWORK', '一元二次方程 · 基础巩固', 2, 1, 'BASIC', 50, DATE_ADD(NOW(), INTERVAL 7 DAY), 1, NOW(), 1, 1);
 
 INSERT INTO `paper_question` (`paper_id`, `question_id`, `seq`, `score`) VALUES
-  (1, 1, 1, 10), (1, 2, 2, 10), (1, 3, 3, 10), (1, 6, 4, 10);
+  (1, 1, 1, 10), (1, 2, 2, 10), (1, 3, 3, 10), (1, 6, 4, 10), (1, 101, 5, 10);
 
 INSERT INTO `paper_student` (`paper_id`, `student_id`, `layer`, `assign_type`, `submit_status`, `submit_at`, `score`) VALUES
   (1, 1, 'BASIC', 'MANUAL', 1, NOW(), 20);
 
--- ---------------- 8. 作答记录（paper_question 共 4 题，4 条全部作答，2 对 2 错，共 20 分） ----------------
+-- ---------------- 8. 作答记录（paper_question 共 5 题，5 条全部作答：4 条已判分 2 对 2 错共 20 分 + 1 条主观题待批阅） ----------------
 INSERT INTO `answer_record`
   (`student_id`, `paper_id`, `question_id`, `answer`, `is_uncertain`, `is_correct`, `score`, `grade_status`, `cost_ms`, `batch_no`) VALUES
   (1, 1, 1, 'A', 0, 1, 10, 0, 42000,  'b20260920-01'),
   (1, 1, 2, 'B', 1, 0, 0,  0, 91000,  'b20260920-01'),
   (1, 1, 3, '2', 0, 0, 0,  0, 155000, 'b20260920-01'),
-  (1, 1, 6, '2', 0, 1, 10, 0, 68000,  'b20260920-01');
+  (1, 1, 6, '2', 0, 1, 10, 0, 68000,  'b20260920-01'),
+  -- 主观题：学生已作答；后台只记"待批阅"，不自动判分（is_correct / score 为 NULL，不计入得分）
+  (1, 1, 101,
+      '（1）Δ = (2k+1)² - 4(k²+k) = 1 > 0，所以总有两个不相等的实数根。（2）由韦达定理 x₁+x₂ = 2k+1、x₁x₂ = k²+k，代入得 k = 1 或 k = -2。',
+      0, NULL, NULL, 1, 150000, 'b20260920-01');
 
 -- ---------------- 9. 学生错题（3 条已确认 + 1 条待确认） ----------------
 INSERT INTO `wrong_question`
@@ -246,7 +263,7 @@ INSERT INTO `message` (`session_id`, `sender_id`, `content`, `content_type`, `re
 -- ---------------- 14. 通知与提醒 ----------------
 INSERT INTO `notification`
   (`receiver_id`, `type`, `sub_type`, `title`, `content`, `biz_id`, `remind_at`, `read_flag`) VALUES
-  (1, 'HOMEWORK', NULL,     '新作业：一元二次方程 · 基础巩固', '请在 7 天内完成，共 4 题。', 1, NULL, 0),
+  (1, 'HOMEWORK', NULL,     '新作业：一元二次方程 · 基础巩固', '请在 7 天内完成，共 5 题。', 1, NULL, 0),
   (1, 'REMIND',   'PLAN',   '今天的学习计划还没完成', '还剩 2 道判别式练习题，加油！', 1, DATE_ADD(NOW(), INTERVAL 1 HOUR), 0),
   (3, 'WEEKLY',   NULL,     '孩子的学情周报已生成', '本周错题 3 道，薄弱点：根的判别式。', 1, NULL, 0),
   (3, 'REMIND',   'WRONG',  '提醒孩子复习错题', '您设置的复习提醒：每周日晚 19:00。', 1, DATE_ADD(NOW(), INTERVAL 2 DAY), 0);

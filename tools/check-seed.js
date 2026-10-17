@@ -256,6 +256,36 @@ for (const p of papers) {
   }
 }
 
+// ---- 3b. 主观题必须"人工批阅"：作答不得被自动判分 ----
+// 依据：课程内定「主观题不做生成式 / 自动判分」，学生提交后只置 grade_status=1（待批阅），
+// 由教师人工写 score / grade_status=2 / graded_at / grader_id。详见 sql/README.md 第八节。
+const subjectiveIds = new Set(A('question').filter((q) => q.type === 'SUBJECTIVE').map((q) => q.id));
+const subjAns = ansRec.filter((x) => subjectiveIds.has(x.question_id));
+if (!subjectiveIds.size) {
+  ok('seed 里没有主观题，跳过"主观题待批阅"校验');
+} else if (!subjAns.length) {
+  ok(`seed 有 ${subjectiveIds.size} 道主观题但无作答记录，跳过`);
+} else {
+  for (const ar of subjAns) {
+    const g = Number(ar.grade_status);
+    if (g === 1) {
+      const bad = [];
+      if (ar.is_correct != null) bad.push(`is_correct=${ar.is_correct}`);
+      if (ar.score != null) bad.push(`score=${ar.score}`);
+      if (bad.length) {
+        fail(`主观题 question#${ar.question_id} 待批阅却已判分（${bad.join('、')}），违反"主观题不自动判分"`);
+      } else {
+        ok(`主观题 question#${ar.question_id}：待批阅、未判分（grade_status=1）`);
+      }
+    } else if (g === 2) {
+      if (num(ar.score) == null) fail(`主观题 question#${ar.question_id} 已批阅（grade_status=2）但没有 score`);
+      else ok(`主观题 question#${ar.question_id}：已人工批阅，得分 ${ar.score}`);
+    } else {
+      fail(`主观题 question#${ar.question_id} 的 grade_status=${ar.grade_status}，主观题只能是 1 待批阅或 2 已批阅`);
+    }
+  }
+}
+
 // ==================== 4. 错题分类统计与明细对齐 ====================
 console.log('\n=== 4. wrong_category 统计与 wrong_question 明细是否对得上 ===');
 // 注意列名：wrong_question 用 question_type，wrong_category 用 type
