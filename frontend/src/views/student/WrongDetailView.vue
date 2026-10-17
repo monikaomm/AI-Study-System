@@ -1,0 +1,189 @@
+<script setup>
+import { onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { showToast, showConfirmDialog } from 'vant'
+import { http } from '@/api/http'
+import MobilePage from '@/components/MobilePage.vue'
+import AuthImage from '@/components/AuthImage.vue'
+import { TYPE_LABEL, MASTERY_LABEL, monthDay, mastery } from '@/utils/format'
+
+const route = useRoute()
+const router = useRouter()
+const w = ref(null)
+const error = ref('')
+const REASONS = ['概念不清', '计算失误', '审题错误', '其他']
+const SOURCE = { PHOTO: '拍照录入', EXAM: '做题答错', MANUAL: '手动录入' }
+
+async function load() {
+  try {
+    w.value = await http.get(`/student/wrong-questions/${route.params.id}`)
+  } catch (e) {
+    error.value = e.message
+  }
+}
+
+async function setReason(r) {
+  try {
+    w.value = await http.put(`/student/wrong-questions/${w.value.id}/reason`, { wrongReason: r })
+  } catch (e) {
+    showToast(e.message)
+  }
+}
+
+async function remove() {
+  try {
+    await showConfirmDialog({ title: '删除这道错题', message: '删除后 30 天内可以恢复。', confirmButtonText: '删除' })
+  } catch {
+    return
+  }
+  try {
+    await http.post('/student/wrong-questions/batch-delete', { ids: [w.value.id] })
+    showToast('已删除')
+    router.replace('/student/wrong-book')
+  } catch (e) {
+    showToast(e.message)
+  }
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <MobilePage title="错题详情">
+    <p v-if="error" class="empty-note">{{ error }}</p>
+    <template v-else-if="w">
+      <div class="tags">
+        <span class="tag">{{ w.subjectName || '未分科' }}</span>
+        <span class="tag">{{ TYPE_LABEL[w.questionType] || '未标题型' }}</span>
+        <span class="tag">{{ w.kpName || w.chapter }}</span>
+        <span class="tag">{{ SOURCE[w.source] }}</span>
+      </div>
+
+      <article class="sheet paper">
+        <p class="stem">{{ w.stem }}</p>
+        <ul v-if="w.options?.length" class="opts">
+          <li v-for="(o, i) in w.options" :key="i">{{ o }}</li>
+        </ul>
+        <AuthImage v-if="w.imageUrl" :src="w.imageUrl" class="img" alt="错题原图" />
+        <p v-if="w.questionRemoved" class="muted small">原题已下架，这里显示的是收录时的题干。</p>
+
+        <div class="answers">
+          <p><span class="muted">我的答案</span><span class="red-mark">{{ w.myAnswer || '（未记录）' }}</span></p>
+          <p><span class="muted">正确答案</span><span class="correct">{{ w.correctAnswer || '（未记录）' }}</span></p>
+        </div>
+        <div v-if="w.analysis" class="analysis">
+          <p class="muted small">解析</p>
+          <p>{{ w.analysis }}</p>
+        </div>
+      </article>
+
+      <section class="block meta">
+        <div class="spread">
+          <span class="muted small">掌握情况</span>
+          <span>{{ MASTERY_LABEL[w.masteryStatus] }} · <span class="num">{{ mastery(w.mastery) }}</span></span>
+        </div>
+        <div class="spread">
+          <span class="muted small">答错次数</span>
+          <span :class="{ red: w.repeatCount > 1 }">{{ w.repeatCount }} 次</span>
+        </div>
+        <div class="spread">
+          <span class="muted small">首次录入</span>
+          <span>{{ monthDay(w.firstAt) }}</span>
+        </div>
+      </section>
+
+      <section class="block">
+        <h2 class="section-title">错因</h2>
+        <div class="reasons">
+          <button v-for="r in REASONS" :key="r" type="button" class="reason" :class="{ on: w.wrongReason === r }" @click="setReason(r)">{{ r }}</button>
+        </div>
+      </section>
+
+      <button class="btn btn--danger btn--block" type="button" @click="remove">删除这道错题</button>
+    </template>
+  </MobilePage>
+</template>
+
+<style scoped>
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.paper {
+  margin-bottom: 20px;
+}
+
+.stem {
+  margin: 0 0 10px;
+  font-size: 16px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.opts {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+}
+
+.img {
+  max-height: 260px;
+  margin: 8px 0;
+  object-fit: contain;
+}
+
+.answers {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--rule-strong);
+}
+
+.answers p {
+  display: flex;
+  gap: 14px;
+  margin: 4px 0;
+}
+
+.analysis {
+  margin-top: 10px;
+}
+
+.analysis p {
+  margin: 0 0 2px;
+}
+
+.meta .spread {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.red {
+  color: var(--red);
+}
+
+.reasons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.reason {
+  height: 36px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink-2);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.reason.on {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+</style>

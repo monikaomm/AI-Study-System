@@ -1,0 +1,72 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+
+const S = (name) => () => import(`@/views/student/${name}.vue`)
+const T = (name) => () => import(`@/views/teacher/${name}.vue`)
+const P = (name) => () => import(`@/views/parent/${name}.vue`)
+
+const routes = [
+  { path: '/', redirect: () => useAuthStore().homePath },
+  { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { public: true } },
+  {
+    path: '/student',
+    component: () => import('@/layouts/StudentLayout.vue'),
+    meta: { role: 'STUDENT' },
+    children: [
+      { path: '', name: 'student-home', component: S('HomeView'), meta: { tab: 'home' } },
+      { path: 'wrong-book', component: S('WrongBookView'), meta: { tab: 'wrong' } },
+      { path: 'wrong-book/:id', component: S('WrongDetailView') },
+      { path: 'practice', component: S('PracticeSetupView'), meta: { tab: 'practice' } },
+      { path: 'practice/:id', component: S('PracticePaperView') },
+      { path: 'plan', component: S('PlanView'), meta: { tab: 'plan' } },
+      { path: 'photo', component: S('PhotoEntryView') },
+      { path: 'analysis', component: S('AnalysisView') },
+      { path: 'assignments', component: S('AssignmentsView') },
+      { path: 'assignments/:id', component: S('AssignmentView') },
+    ],
+  },
+  {
+    path: '/teacher',
+    component: () => import('@/layouts/TeacherLayout.vue'),
+    meta: { role: 'TEACHER' },
+    children: [
+      { path: '', redirect: '/teacher/classes' },
+      { path: 'classes', component: T('ClassesView'), meta: { nav: 'classes' } },
+      { path: 'papers', component: T('PapersView'), meta: { nav: 'papers' } },
+      { path: 'papers/:id', component: T('PaperDetailView'), meta: { nav: 'papers' } },
+    ],
+  },
+  {
+    path: '/parent',
+    component: () => import('@/layouts/ParentLayout.vue'),
+    meta: { role: 'PARENT' },
+    children: [
+      { path: '', component: P('HomeView') },
+      { path: 'children/:id', component: P('ChildView') },
+    ],
+  },
+  { path: '/:pathMatch(.*)*', redirect: '/' },
+]
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes,
+  scrollBehavior: (to, from, saved) => saved || { top: 0 },
+})
+
+/** 未登录去登录页（记住原目标）；角色不对回到自己的首页 */
+router.beforeEach((to) => {
+  const auth = useAuthStore()
+  if (to.meta.public) {
+    if (to.name === 'login' && auth.loggedIn) return auth.homePath
+    return true
+  }
+  if (!auth.loggedIn) {
+    return { name: 'login', query: to.fullPath !== '/' ? { redirect: to.fullPath } : {} }
+  }
+  const role = to.matched.find((r) => r.meta.role)?.meta.role
+  if (role && role !== auth.role) return auth.homePath
+  return true
+})
+
+export default router

@@ -1,0 +1,49 @@
+export const TYPE_LABEL = { CHOICE: '单选', MULTI: '多选', FILL: '填空', SUBJECTIVE: '主观' }
+export const MASTERY_LABEL = ['未掌握', '复习中', '已掌握']
+const WEEK = ['日', '一', '二', '三', '四', '五', '六']
+
+/** 后端时间为北京时间的 "2026-10-24T18:00:00"，按字面解析，不做时区换算 */
+function parts(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(s || '')
+  return m ? { y: +m[1], mo: +m[2], d: +m[3], h: m[4], mi: m[5] } : null
+}
+
+export function monthDay(s) {
+  const p = parts(s)
+  return p ? `${p.mo}月${p.d}日` : ''
+}
+
+export function monthDayTime(s) {
+  const p = parts(s)
+  return p ? `${p.mo}月${p.d}日 ${p.h ?? '00'}:${p.mi ?? '00'}` : ''
+}
+
+/** 北京时间的今天：{iso: '2026-10-17', label: '10月17日 星期五'}；设备时区不同也不会错位 */
+export function today(date = new Date()) {
+  const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' })
+  const iso = f.format(date)
+  const [y, m, d] = iso.split('-').map(Number)
+  return { iso, label: `${m}月${d}日 星期${WEEK[new Date(y, m - 1, d).getDay()]}` }
+}
+
+export function weekday(s) {
+  const p = parts(s)
+  if (!p) return ''
+  return '周' + WEEK[new Date(p.y, p.mo - 1, p.d).getDay()]
+}
+
+export function isToday(s, today) {
+  return (s || '').slice(0, 10) === today
+}
+
+/** 距离截止不足 24 小时 */
+export function dueSoon(s, now = Date.now()) {
+  const p = parts(s)
+  if (!p) return false
+  const due = Date.UTC(p.y, p.mo - 1, p.d, +(p.h ?? 0) - 8, +(p.mi ?? 0))
+  return due - now < 24 * 3600 * 1000
+}
+
+export function mastery(v) {
+  return v == null ? '—' : Number(v).toFixed(2)
+}
