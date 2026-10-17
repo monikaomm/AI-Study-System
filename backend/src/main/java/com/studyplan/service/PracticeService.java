@@ -26,6 +26,7 @@ import com.studyplan.entity.PaperQuestion;
 import com.studyplan.entity.Question;
 import com.studyplan.entity.StudentProfile;
 import com.studyplan.entity.Subject;
+import com.studyplan.entity.WrongQuestion;
 import com.studyplan.mapper.PaperMapper;
 import com.studyplan.mapper.PaperQuestionMapper;
 import com.studyplan.mapper.QuestionMapper;
@@ -51,17 +52,19 @@ public class PracticeService {
     private final StudentProfileMapper profileMapper;
     private final CatalogService catalog;
     private final AnswerSheetService sheets;
+    private final WrongBookService wrongBook;
     private final Clock clock;
 
     public PracticeService(PaperMapper paperMapper, PaperQuestionMapper pqMapper, QuestionMapper questionMapper,
                            StudentProfileMapper profileMapper, CatalogService catalog, AnswerSheetService sheets,
-                           Clock clock) {
+                           WrongBookService wrongBook, Clock clock) {
         this.paperMapper = paperMapper;
         this.pqMapper = pqMapper;
         this.questionMapper = questionMapper;
         this.profileMapper = profileMapper;
         this.catalog = catalog;
         this.sheets = sheets;
+        this.wrongBook = wrongBook;
         this.clock = clock;
     }
 
@@ -85,11 +88,60 @@ public class PracticeService {
         }
         int n = (int) Math.min(req.count(), available);
         List<Question> picked = questionMapper.selectPracticePool(subject.getId(), studentId, kpIds, n);
+        return createPaper(studentId, scope + " · 自主练习", picked);
+    }
 
+    /**
+     * 错题重做（UC-S-06）：用原题出一张只有这一道题的练习。交卷后走同一套判分，
+     * 答对时这道错题的掌握度上升、答错时累计次数 +1（见 WrongBookService.recordCorrectAnswer / recordWrongAnswer）。
+     */
+    @Transactional
+    public PaperView redo(Long studentId, Long wrongId) {
+        WrongQuestion w = wrongBook.requireActive(studentId, wrongId);
+        requireGrade(studentId);
+        if (w.getQuestionId() == null) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "NO_ORIGINAL", "这道错题是拍照录入的，题库里没有原题，不能重做；可以练同类题");
+        }
+        Question q = questionMapper.selectById(w.getQuestionId());
+        if (q == null || q.getDeletedAt() != null || q.getAuditStatus() == null || q.getAuditStatus() == 0) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "QUESTION_REMOVED", "原题已下架，不能重做；可以练同类题");
+        }
+        if ("SUBJECTIVE".equals(q.getType())) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "SUBJECTIVE_REDO", "主观题需要老师批阅，不能自己重做；可以练同类题");
+        }
+        return createPaper(studentId, "错题重做 · " + Texts.truncate(oneLine(q.getStem()), 24), List.of(q));
+    }
+
+    /**
+     * 举一反三（UC-S-06）：在这道错题的知识点（含下级）里抽 count 道其他题，不含原题和主观题，
+     * 优先没错过的题。题不够时按现有题量出卷，一题都没有返回 409 NO_QUESTIONS。
+     */
+    @Transactional
+    public PaperView similar(Long studentId, Long wrongId, int count) {
+        WrongQuestion w = wrongBook.requireActive(studentId, wrongId);
+        requireGrade(studentId);
+        if (w.getKpId() == null) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "NO_KNOWLEDGE_POINT", "先给这道错题标注知识点，才能找同类题");
+        }
+        KnowledgePoint kp = catalog.kpMap(List.of(w.getKpId())).get(w.getKpId());
+        if (kp == null) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "NO_KNOWLEDGE_POINT", "先给这道错题标注知识点，才能找同类题");
+        }
+        List<Long> kpIds = catalog.subtreeIds(kp);
+        long exclude = w.getQuestionId() == null ? -1L : w.getQuestionId();
+        if (questionMapper.countSimilarPool(kp.getSubjectId(), studentId, kpIds, exclude) == 0) {
+            throw BizException.conflict("NO_QUESTIONS", "「" + kp.getName() + "」暂时没有其他可练的题目", 0);
+        }
+        List<Question> picked = questionMapper.selectSimilarPool(kp.getSubjectId(), studentId, kpIds, exclude, count);
+        return createPaper(studentId, "举一反三 · " + kp.getName(), picked);
+    }
+
+    /** 建一张自主练习卷（type=PRACTICE）并返回作答视图；自主练习、错题重做、举一反三共用 */
+    private PaperView createPaper(Long studentId, String scope, List<Question> picked) {
         LocalDateTime now = LocalDateTime.now(clock);
         Paper paper = new Paper();
         paper.setType("PRACTICE");
-        paper.setTitle(Texts.truncate(scope + " · 自主练习 · " + now.format(TITLE_TIME), 64));
+        paper.setTitle(Texts.truncate(scope + " · " + now.format(TITLE_TIME), 64));
         paper.setCreatorId(studentId);
         paper.setTotalScore(picked.size() * SCORE_PER_QUESTION);
         paper.setStatus(1);
@@ -142,6 +194,10 @@ public class PracticeService {
                 .eq(Paper::getId, paperId)
                 .set(Paper::getSubmitCount, 1));
         return sheets.buildResult(studentId, sheet, saved, false);
+    }
+
+    private static String oneLine(String s) {
+        return s == null ? "" : s.replaceAll("\\s+", " ").trim();
     }
 
     /** 首次做题前必须补全年级（UC-S-01） */

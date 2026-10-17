@@ -37,4 +37,21 @@ public interface QuestionMapper extends BaseMapper<Question> {
     @Select("<script>SELECT q.* FROM question q WHERE " + POOL_WHERE + " ORDER BY RAND() LIMIT #{limit}</script>")
     List<Question> selectPracticePool(@Param("subjectId") Long subjectId, @Param("studentId") Long studentId,
                                       @Param("kpIds") List<Long> kpIds, @Param("limit") int limit);
+
+    /**
+     * 举一反三（UC-S-06）的同类题：与练习同一个题池，去掉原题和主观题（需要老师批阅，没有即时反馈）；
+     * 不在该学生错题本里的题排在前面，不够再用错题本里的题补。
+     */
+    String SIMILAR_WHERE = POOL_WHERE + " AND q.id != #{excludeId} AND q.type != 'SUBJECTIVE'";
+
+    @Select("<script>SELECT COUNT(*) FROM question q WHERE " + SIMILAR_WHERE + "</script>")
+    long countSimilarPool(@Param("subjectId") Long subjectId, @Param("studentId") Long studentId,
+                          @Param("kpIds") List<Long> kpIds, @Param("excludeId") Long excludeId);
+
+    @Select("<script>SELECT q.* FROM question q WHERE " + SIMILAR_WHERE
+            + " ORDER BY (q.id IN (SELECT w.question_id FROM wrong_question w WHERE w.student_id = #{studentId}"
+            + " AND w.deleted_at IS NULL AND w.question_id IS NOT NULL)), RAND() LIMIT #{limit}</script>")
+    List<Question> selectSimilarPool(@Param("subjectId") Long subjectId, @Param("studentId") Long studentId,
+                                     @Param("kpIds") List<Long> kpIds, @Param("excludeId") Long excludeId,
+                                     @Param("limit") int limit);
 }
