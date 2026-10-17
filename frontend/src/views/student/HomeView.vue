@@ -19,11 +19,14 @@ const weak = ref(null)
 const assignments = ref([])
 const recent = ref([])
 const classes = ref(null)
+const bindings = ref(null)
 
 const todayTasks = computed(() => (plan.value?.tasks || []).filter((t) => t.planDate === (plan.value?.today || day.iso)))
 const pendingHomework = computed(() => assignments.value.filter((a) => a.status === 'TODO'))
 const inClass = computed(() => (classes.value || []).some((c) => c.status === 'MEMBER'))
 const pendingJoin = computed(() => (classes.value || []).some((c) => c.status === 'PENDING'))
+const pendingBind = computed(() => (bindings.value || []).filter((b) => b.status === 'PENDING'))
+const boundParents = computed(() => (bindings.value || []).filter((b) => b.status === 'BOUND').length)
 const progress = computed(() => (plan.value ? Math.round(Number(plan.value.completionRate)) : 0))
 
 const actions = [
@@ -35,13 +38,14 @@ const actions = [
 
 onMounted(async () => {
   // 几个接口并行取；某一块失败不影响其他块
-  const [p, s, w, a, r, c] = await Promise.allSettled([
+  const [p, s, w, a, r, c, b] = await Promise.allSettled([
     http.get('/student/plans/current'),
     http.get('/student/wrong-questions/stats'),
     http.get('/student/analysis/weakness', { period: 'ALL', top: 3 }),
     http.get('/student/assignments'),
     http.get('/student/wrong-questions', { size: 3 }),
     http.get('/student/classes'),
+    http.get('/student/bindings'),
   ])
   plan.value = p.status === 'fulfilled' ? p.value : null
   stats.value = s.status === 'fulfilled' ? s.value : null
@@ -49,6 +53,7 @@ onMounted(async () => {
   assignments.value = a.status === 'fulfilled' ? a.value : []
   recent.value = r.status === 'fulfilled' ? r.value.records : []
   classes.value = c.status === 'fulfilled' ? c.value : null
+  bindings.value = b.status === 'fulfilled' ? b.value : null
   const failed = [p, s, w, a, r].find((x) => x.status === 'rejected' && x.reason?.status !== 401)
   if (failed) showToast(failed.reason.message)
   loading.value = false
@@ -132,6 +137,16 @@ function logout() {
       </router-link>
     </nav>
 
+    <!-- 有家长发来绑定申请：放在显眼处，24 小时内不确认就失效 -->
+    <router-link v-if="pendingBind.length" to="/student/parents" class="join-row">
+      <AppIcon name="users" :size="20" />
+      <span class="row-main">
+        <span>{{ pendingBind[0].parentNickname || '家长' }}{{ pendingBind.length > 1 ? ` 等 ${pendingBind.length} 人` : '' }}申请绑定你的账号</span>
+        <span class="muted small">24 小时内确认或拒绝，过期后需要家长重新发起</span>
+      </span>
+      <AppIcon name="chevron" :size="18" class="muted" />
+    </router-link>
+
     <!-- 还没进班：提示用邀请码加入（老师布置的作业要进班后才收得到） -->
     <router-link v-if="classes && !inClass" to="/student/classes" class="join-row">
       <AppIcon name="users" :size="20" />
@@ -210,10 +225,20 @@ function logout() {
         </li>
       </ul>
     </section>
+
+    <router-link v-if="bindings" class="foot-link small" to="/student/parents">
+      家长绑定{{ boundParents ? ` · 已绑定 ${boundParents} 位家长` : '' }}
+    </router-link>
   </div>
 </template>
 
 <style scoped>
+.foot-link {
+  display: block;
+  margin-top: 8px;
+  text-align: center;
+}
+
 .home {
   padding: 20px var(--gutter) 28px;
 }
