@@ -3,7 +3,7 @@
 Java 17 + Spring Boot 3.5 + MyBatis-Plus 3.5 + MySQL，鉴权用 JWT，接口文档用 springdoc（Swagger UI）。
 选型依据见 `docs/02-决策记录与后端选型.md`（A 方案）。
 
-## 一、已实现的用例（84 个接口）
+## 一、已实现的用例（91 个接口）
 
 | 用例 | 接口前缀 | 说明 |
 |---|---|---|
@@ -24,6 +24,7 @@ Java 17 + Spring Boot 3.5 + MyBatis-Plus 3.5 + MySQL，鉴权用 JWT，接口文
 | **UC-T-08 作业批改与讲评** | `/api/teacher/papers/{id}/submissions`、`/grading`、`/review`、`/api/teacher/answers/{id}/grade` | 提交情况、主观题批阅队列与给分、讲评清单 |
 | **UC-T-09 / 10 班级题库与上传题目** | `/api/teacher/classes/{id}/questions` | 本班自建题的录入 / 修改 / 删除（逻辑删除），必填校验，选择题答案规范为字母；题干重复先 409 `DUPLICATE_STEM` 再确认；已组卷的题不能改题干与答案；CSV 批量导入（≤1000 行、UTF-8 / GBK，任一行不合格整批不导入并返回行号，重复行 409 确认）；新题记一条待审核（管理员审核为 P2，题目照常可用） |
 | **UC-C-05 消息中心** | `/api/notifications` | 三端共用：列表（按类型 / 只看未读）、未读数、标为已读、全部已读；计划提醒到点后才显示；学生申请加入班级时通知教师，通过 / 拒绝时通知学生 |
+| **UC-P-02 绑定 / 解绑学生账号** | `/api/parent/bindings`、`/api/student/bindings` | 家长凭孩子手机号或学号发起 → 孩子 24 小时内确认 / 拒绝 → 任一方解绑（二次确认）；1 名学生最多 3 位家长、1 位家长最多 5 个孩子；重复申请幂等；双方都收到 `BIND` 通知 |
 | 家长首页 | `/api/parent/children` | 已绑定的孩子 |
 | 字典 | `/api/catalog` | 科目、知识点 |
 
@@ -53,7 +54,7 @@ powershell -ExecutionPolicy Bypass -File .\run-tests.ps1 -Test PlanApiTest      
 ```
 
 - 测试连本机 MySQL 的 **`study_plan_test`** 库（不存在会自动创建），用仓库里的 `sql/schema.sql` + `seed.sql` 建库，每个测试前重置数据；**不会动 `study_plan`**。
-- 当前 194 个测试，覆盖上面各用例的主流程、`docs/03-用例规约明细.md` 中的异常流与边界值，以及安全测试 S1、S2、S4~S10。实验七可直接引用测试名作为用例。
+- 当前 207 个测试，覆盖上面各用例的主流程、`docs/03-用例规约明细.md` 中的异常流与边界值，以及安全测试 S1、S2、S4~S10。实验七可直接引用测试名作为用例。
 
 | 测试类 | 覆盖 |
 |---|---|
@@ -64,6 +65,7 @@ powershell -ExecutionPolicy Bypass -File .\run-tests.ps1 -Test PlanApiTest      
 | `AnalysisApiTest` | UC-S-08 掌握度公式、时间衰减、周期、周报 |
 | `PlanApiTest` | UC-S-09 / 10：弱项 6/7/8 个、时长 9/10/120/121、连续 3 天规则、替换方案、打卡完成度 |
 | `ParentChildApiTest` | UC-P-04~06、S2、S4、可见范围 |
+| `FamilyBindingApiTest` | UC-P-02：手机号 / 学号发起、未注册与非学生账号、学生绑定 2/3/4 位家长、家长绑定 4/5/6 个孩子（发起与确认都校验）、24 小时边界 23:59/24:00/24:01、拒绝后重申请、重复申请幂等、双方解绑后立即失去访问、他人的绑定 403、家长不能替孩子确认或调学生写接口（E8） |
 | `ClassApiTest` | UC-T-02 / UC-S-11：班级名 0/20/21 字、邀请码正确 / 错误 / 大小写、重复加入、移除后数据保留、S6 |
 | `PaperApiTest` | UC-T-06：题量 0/1/50/51、难度分布 99/100/101%、题目不足三选项、班级题优先、覆盖率 80%、超时、并发编辑、已发布不可改、S6 |
 | `AssignmentApiTest` | UC-T-07 / UC-S-12 / UC-T-08：截止时间 = 当前 / 早 1 分钟、空班级、空层确认、重复发布、撤回与重发、主观题待批阅与批阅、讲评清单 |
@@ -124,7 +126,13 @@ src/main/java/com/studyplan/
   - 已有进行中的方案时保存返回 409 `PLAN_EXISTS` → 确认后带 `replaceExisting: true` 重试，旧方案标记为已放弃。（规约 E4 的"合并"未实现，只支持替换。）
   - 没有弱项时返回 400 `NO_WEAKNESS`，引导去做题。
   - 打卡：日期已到的任务才能打卡，当天重复打卡覆盖当天记录；练习任务累计完成题量达到推荐题量即完成，复习任务打卡即完成；全部完成后方案自动变为已完成。
-- **家长**：所有家长接口都是 GET。只能看已绑定（BOUND）的孩子；孩子在 `family_binding.visibility_scope` 或 `user_visibility` 里关闭的部分返回 403 `SCOPE_HIDDEN`。
+- **家长**：除绑定 / 解绑外，家长接口都是 GET，孩子的学习数据没有任何写接口（决策 D1）。只能看已绑定（BOUND）的孩子；孩子在 `family_binding.visibility_scope` 或 `user_visibility` 里关闭的部分返回 403 `SCOPE_HIDDEN`。
+- **绑定孩子**（UC-P-02）：
+  - 家长 `POST /api/parent/bindings`，`account` 为 11 位手机号或学号，`relation` 选填（≤16 字）。未注册 400 `STUDENT_NOT_FOUND`，不是学生账号 400 `NOT_STUDENT`；孩子已有 3 位家长 409 `PARENT_LIMIT`，家长已绑 5 个孩子 409 `CHILD_LIMIT`。已在审核中 / 已绑定时幂等返回 `duplicate: true`，不再发通知。
+  - 孩子确认前，家长端只看得到孩子的昵称和打码手机号，真实姓名与年级在绑定后才返回。
+  - 申请满 24 小时失效（`expire_at` 当刻起不能确认：23:59 可以，24:00 不行），返回 409 `BIND_EXPIRED`；不跑定时任务，查询列表时把过期的改为 `EXPIRED`。被拒绝、失效、解绑后都可以重新发起（复用原记录，重新计时）。确认时再查一次人数上限。
+  - 解绑：`DELETE /api/parent/bindings/{id}` 或 `/api/student/bindings/{id}`，先返回 409 `CONFIRM_REQUIRED`，带 `?confirm=true` 后生效；状态变为 `UNBOUND`，家长立即无法查看，历史通知保留。
+  - 通知 `type=BIND`：发起 → 孩子（`BIND_REQUEST`），确认 / 拒绝 → 家长（`BIND_APPROVED` / `BIND_REJECTED`），解绑 → 另一方（`BIND_UNBOUND`）；`bizId` 为绑定记录 id。
 - **班级**（UC-T-02 / S-11）：移除成员、撤回作业都要二次确认：先返回 409 `CONFIRM_REQUIRED`，前端确认后带 `?confirm=true` 重试。非本人班级 / 试卷与不存在的一样返回 403（S6）。
 - **组卷编辑**（UC-T-06）：换题、增删题、改标题都要带上次拿到的 `version`；返回 409 `VERSION_CONFLICT` 时刷新后再改。题目不足返回 409 `INSUFFICIENT_QUESTIONS`，`data.options` 是可选的补救方式（`LOWER_DIFFICULTY` / `FEWER` / `CROSS_KP`），对应请求里的 `allowLowerDifficulty` / `allowFewer` / `allowCrossKp`。
 - **发布作业**（UC-T-07）：`deadline` 传 `yyyy-MM-ddTHH:mm:00`（秒为 0）；有层没选学生时先返回 409 `EMPTY_LAYER_CONFIRM`，确认后带 `confirmEmptyLayers: true`。
@@ -140,7 +148,6 @@ src/main/java/com/studyplan/
 | 方案"合并" | 只支持替换已有方案 | 如老师要求再做 |
 | 教师端 | 主线已完成（UC-T-02/06/07/08）；班级学情（UC-T-03/04/05）、班级题库与上传审核（UC-T-09/10）、家校沟通（UC-T-12）、数据导出（UC-T-13）未做 | 下一轮可做 UC-T-04 班级学情（已有 `classWeakPoints` 可复用） |
 | 主观题判分规则 | 待任课老师确认（docs/03 第六节）；目前只支持教师手动给分，不自动判分 | 老师确认后再定是否需要"参考答案 + 自评" |
-| 家长端写操作 | 绑定 / 解绑 / 审核（UC-P-02）未做 | 实体已就绪 |
 | 消息 / 通知中心 | 方案提醒与周报会写入 `notification` 表，但没有查看接口 | UC-C-05 通知列表 / 已读 |
 | AI 答疑 | 未做（`qa_record` 实体已就绪） | UC-S-13，需要在 `ai/` 下新增 `QaService` 接口 + Mock |
 | 短信 / OCR / AI | 均为 Mock | 实验八接真实服务，改为新实现类即可 |

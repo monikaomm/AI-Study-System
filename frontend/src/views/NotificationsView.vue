@@ -32,7 +32,9 @@ function linkFor(n) {
     if (n.type === 'REMIND') return '/student/plan'
     if (n.type === 'SYSTEM' && n.subType?.startsWith('JOIN_')) return '/student/classes'
     if (n.type === 'WEEKLY') return '/student/analysis'
+    if (n.type === 'BIND') return '/student/parents'
   }
+  if (auth.role === 'PARENT' && n.type === 'BIND') return '/parent/bindings'
   if (auth.role === 'PARENT' && ['HOMEWORK', 'WEEKLY', 'REMIND'].includes(n.type)) return '/parent'
   return null
 }
@@ -85,7 +87,7 @@ onMounted(load)
       <button v-if="unread" type="button" class="link-btn" @click="readAll">全部已读</button>
     </template>
     <p v-if="error" class="empty-note">{{ error }}</p>
-    <p v-else-if="loaded && !items.length" class="empty-note">还没有消息。作业、学习提醒、周报和班级通知会出现在这里。</p>
+    <p v-else-if="loaded && !items.length" class="empty-note">还没有消息。作业、学习提醒、周报、班级和家长绑定的通知会出现在这里。</p>
     <ul v-else class="list-sheet">
       <li v-for="n in items" :key="n.id">
         <button type="button" class="row" :class="{ unread: !n.read }" @click="open(n)">
