@@ -40,6 +40,8 @@ public class AppProperties {
         private int halfLifeDays = 14;
         /** 每周一 08:00 为所有学生生成上周学情周报（UC-P-04） */
         private boolean weeklyJobEnabled = true;
+        /** 班级学情结果缓存秒数（UC-T-04 业务规则：统计结果缓存 ≤ 5 分钟）；0 = 不缓存（测试环境） */
+        private int classCacheSeconds = 300;
     }
 
     @Data

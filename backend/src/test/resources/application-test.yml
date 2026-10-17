@@ -15,6 +15,7 @@ app:
     retry-job-enabled: false
   analysis:
     weekly-job-enabled: false
+    class-cache-seconds: 0
 
 logging:
   level:

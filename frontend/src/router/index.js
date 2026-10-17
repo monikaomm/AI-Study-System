@@ -38,6 +38,8 @@ const routes = [
       { path: 'classes', component: T('ClassesView'), meta: { nav: 'classes' } },
       { path: 'papers', component: T('PapersView'), meta: { nav: 'papers' } },
       { path: 'papers/:id', component: T('PaperDetailView'), meta: { nav: 'papers' } },
+      { path: 'analytics', component: T('AnalyticsView'), meta: { nav: 'analytics' } },
+      { path: 'classes/:clazzId/students/:studentId', component: T('StudentAnalyticsView'), meta: { nav: 'analytics' } },
       { path: 'questions', component: T('QuestionBankView'), meta: { nav: 'questions' } },
       { path: 'notifications', component: T('NotificationsView'), meta: { nav: 'notifications' } },
     ],
