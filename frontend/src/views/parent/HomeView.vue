@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { http } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import AppIcon from '@/components/AppIcon.vue'
+import BellButton from '@/components/BellButton.vue'
 import { today } from '@/utils/format'
 
 const auth = useAuthStore()
@@ -33,7 +34,10 @@ function logout() {
         <p class="muted small date">{{ day.label }}</p>
         <h1 class="serif">{{ auth.user?.nickname || '家长' }}</h1>
       </div>
-      <button class="icon-btn" type="button" aria-label="退出登录" @click="logout"><AppIcon name="logout" :size="20" /></button>
+      <span class="head-actions">
+        <BellButton to="/parent/notifications" />
+        <button class="icon-btn" type="button" aria-label="退出登录" @click="logout"><AppIcon name="logout" :size="20" /></button>
+      </span>
     </header>
 
     <h2 class="section-title">我的孩子</h2>
@@ -65,6 +69,11 @@ function logout() {
 
 .head h1 {
   font-size: 24px;
+}
+
+.head-actions {
+  display: flex;
+  gap: 2px;
 }
 
 .icon-btn {

@@ -5,6 +5,7 @@ import { showToast } from 'vant'
 import { http } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import AppIcon from '@/components/AppIcon.vue'
+import BellButton from '@/components/BellButton.vue'
 import { TYPE_LABEL, MASTERY_LABEL, monthDay, monthDayTime, dueSoon, mastery, today } from '@/utils/format'
 
 const auth = useAuthStore()
@@ -77,9 +78,12 @@ function logout() {
         <p class="date muted">{{ day.label }}</p>
         <h1 class="serif">{{ auth.user?.nickname || '同学' }}</h1>
       </div>
-      <button class="icon-btn" type="button" aria-label="退出登录" @click="logout">
-        <AppIcon name="logout" :size="20" />
-      </button>
+      <span class="head-actions">
+        <BellButton to="/student/notifications" />
+        <button class="icon-btn" type="button" aria-label="退出登录" @click="logout">
+          <AppIcon name="logout" :size="20" />
+        </button>
+      </span>
     </header>
 
     <!-- 今天的任务（学习方案） -->
@@ -228,6 +232,11 @@ function logout() {
 
 .head h1 {
   font-size: 24px;
+}
+
+.head-actions {
+  display: flex;
+  gap: 2px;
 }
 
 .icon-btn {

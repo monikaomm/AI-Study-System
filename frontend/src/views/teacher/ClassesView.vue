@@ -1,12 +1,13 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { http } from '@/api/http'
 import { useCatalogStore } from '@/stores/catalog'
 import { withConfirm } from '@/utils/confirm'
 import { monthDayTime } from '@/utils/format'
 
+const route = useRoute()
 const router = useRouter()
 const catalog = useCatalogStore()
 const classes = ref([])
@@ -24,7 +25,11 @@ const selected = computed(() => classes.value.find((c) => c.id === selectedId.va
 
 async function loadClasses() {
   classes.value = await http.get('/teacher/classes')
+  // 从消息点进来时带 ?clazzId=&tab=requests，直接打开那个班的待确认申请
+  const wanted = Number(route.query.clazzId)
+  if (!selectedId.value && wanted && classes.value.some((c) => c.id === wanted)) selectedId.value = wanted
   if (!selectedId.value && classes.value.length) selectedId.value = classes.value[0].id
+  if (['members', 'requests', 'weak'].includes(route.query.tab)) tab.value = route.query.tab
 }
 
 async function loadDetail() {

@@ -224,7 +224,7 @@ class PaperApiTest extends ApiTestBase {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PAPER_LOCKED"));
         JsonNode copy = body(postJson(P + "/1/copy", t, Map.of()).andExpect(status().isOk())).get("data");
         assertThat(copy.get("status").asInt()).isZero();
-        assertThat(copy.get("questionCount").asInt()).isEqualTo(4);
+        assertThat(copy.get("questionCount").asInt()).isEqualTo(5); // seed 作业 1：4 道客观题 + 主观题 101
         assertThat(copy.get("title").asText()).endsWith("（副本）");
         assertThat(body(getWith(P, t)).get("data")).hasSize(2);
     }
