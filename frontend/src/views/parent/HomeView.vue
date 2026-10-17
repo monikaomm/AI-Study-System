@@ -40,9 +40,15 @@ function logout() {
       </span>
     </header>
 
-    <h2 class="section-title">我的孩子</h2>
+    <h2 class="section-title">
+      我的孩子
+      <router-link class="more" to="/parent/bindings">绑定孩子</router-link>
+    </h2>
     <p v-if="error" class="empty-note">{{ error }}</p>
-    <p v-else-if="children && !children.length" class="empty-note">还没有绑定孩子。绑定后可以看孩子的学习方案、弱项和周报。</p>
+    <div v-else-if="children && !children.length" class="empty-note">
+      <p>还没有绑定孩子。绑定后可以看孩子的学习方案、弱项和周报。</p>
+      <router-link class="btn btn--sm bind-btn" to="/parent/bindings">绑定孩子</router-link>
+    </div>
     <ul v-else-if="children" class="list-sheet">
       <li v-for="c in children" :key="c.studentId">
         <router-link :to="`/parent/children/${c.studentId}`" class="row">
@@ -102,6 +108,14 @@ function logout() {
 
 .name {
   font-size: 16px;
+}
+
+.bind-btn {
+  margin-top: 8px;
+}
+
+.bind-btn:hover {
+  text-decoration: none;
 }
 
 .note {

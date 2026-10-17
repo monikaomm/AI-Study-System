@@ -25,6 +25,7 @@ const routes = [
       { path: 'assignments', component: S('AssignmentsView') },
       { path: 'assignments/:id', component: S('AssignmentView') },
       { path: 'classes', component: S('ClassesView') },
+      { path: 'parents', component: S('ParentsView') },
       { path: 'notifications', component: () => import('@/views/NotificationsView.vue') },
     ],
   },
@@ -48,6 +49,7 @@ const routes = [
     children: [
       { path: '', component: P('HomeView') },
       { path: 'children/:id', component: P('ChildView') },
+      { path: 'bindings', component: P('BindingsView') },
       { path: 'notifications', component: () => import('@/views/NotificationsView.vue') },
     ],
   },

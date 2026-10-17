@@ -47,3 +47,11 @@ export function dueSoon(s, now = Date.now()) {
 export function mastery(v) {
   return v == null ? '—' : Number(v).toFixed(2)
 }
+
+/** 距离某个北京时间还剩几小时（向上取整，已过返回 0） */
+export function hoursLeft(s, now = Date.now()) {
+  const p = parts(s)
+  if (!p) return 0
+  const at = Date.UTC(p.y, p.mo - 1, p.d, +(p.h ?? 0) - 8, +(p.mi ?? 0))
+  return Math.max(0, Math.ceil((at - now) / 3600000))
+}
