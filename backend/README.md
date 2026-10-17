@@ -3,7 +3,7 @@
 Java 17 + Spring Boot 3.5 + MyBatis-Plus 3.5 + MySQL，鉴权用 JWT，接口文档用 springdoc（Swagger UI）。
 选型依据见 `docs/02-决策记录与后端选型.md`（A 方案）。
 
-## 一、已实现的用例（75 个接口）
+## 一、已实现的用例（84 个接口）
 
 | 用例 | 接口前缀 | 说明 |
 |---|---|---|
@@ -22,6 +22,8 @@ Java 17 + Spring Boot 3.5 + MyBatis-Plus 3.5 + MySQL，鉴权用 JWT，接口文
 | **UC-T-07 分层布置作业** | `/api/teacher/papers/{id}/publish`、`/withdraw`、`/layer-suggestion` | 基础 / 提升 / 挑战分层（手动或按学情建议）、截止时间精确到分钟、空层需确认、重复发布幂等、撤回（二次确认，作答保留）与撤回重发；通知学生与家长 |
 | **UC-S-12 我的作业** | `/api/student/assignments` | 作业列表、作答、提交（只能一次）、查看批改结果 |
 | **UC-T-08 作业批改与讲评** | `/api/teacher/papers/{id}/submissions`、`/grading`、`/review`、`/api/teacher/answers/{id}/grade` | 提交情况、主观题批阅队列与给分、讲评清单 |
+| **UC-T-09 / 10 班级题库与上传题目** | `/api/teacher/classes/{id}/questions` | 本班自建题的录入 / 修改 / 删除（逻辑删除），必填校验，选择题答案规范为字母；题干重复先 409 `DUPLICATE_STEM` 再确认；已组卷的题不能改题干与答案；CSV 批量导入（≤1000 行、UTF-8 / GBK，任一行不合格整批不导入并返回行号，重复行 409 确认）；新题记一条待审核（管理员审核为 P2，题目照常可用） |
+| **UC-C-05 消息中心** | `/api/notifications` | 三端共用：列表（按类型 / 只看未读）、未读数、标为已读、全部已读；计划提醒到点后才显示；学生申请加入班级时通知教师，通过 / 拒绝时通知学生 |
 | 家长首页 | `/api/parent/children` | 已绑定的孩子 |
 | 字典 | `/api/catalog` | 科目、知识点 |
 
@@ -51,7 +53,7 @@ powershell -ExecutionPolicy Bypass -File .\run-tests.ps1 -Test PlanApiTest      
 ```
 
 - 测试连本机 MySQL 的 **`study_plan_test`** 库（不存在会自动创建），用仓库里的 `sql/schema.sql` + `seed.sql` 建库，每个测试前重置数据；**不会动 `study_plan`**。
-- 当前 178 个测试，覆盖上面各用例的主流程、`docs/03-用例规约明细.md` 中的异常流与边界值，以及安全测试 S1、S2、S4~S10。实验七可直接引用测试名作为用例。
+- 当前 194 个测试，覆盖上面各用例的主流程、`docs/03-用例规约明细.md` 中的异常流与边界值，以及安全测试 S1、S2、S4~S10。实验七可直接引用测试名作为用例。
 
 | 测试类 | 覆盖 |
 |---|---|
@@ -65,6 +67,8 @@ powershell -ExecutionPolicy Bypass -File .\run-tests.ps1 -Test PlanApiTest      
 | `ClassApiTest` | UC-T-02 / UC-S-11：班级名 0/20/21 字、邀请码正确 / 错误 / 大小写、重复加入、移除后数据保留、S6 |
 | `PaperApiTest` | UC-T-06：题量 0/1/50/51、难度分布 99/100/101%、题目不足三选项、班级题优先、覆盖率 80%、超时、并发编辑、已发布不可改、S6 |
 | `AssignmentApiTest` | UC-T-07 / UC-S-12 / UC-T-08：截止时间 = 当前 / 早 1 分钟、空班级、空层确认、重复发布、撤回与重发、主观题待批阅与批阅、讲评清单 |
+| `QuestionBankApiTest` | UC-T-09 / 10：必填与答案格式、重复题干确认、只有班主任可用（S6）、已组卷限制、班级题只给本班学生练、导入 0 / 1 / 1000 / 1001 行、错误行号、GBK 文件、重复行确认 |
+| `NotificationApiTest` | UC-C-05：未到点的提醒不显示、单条 / 全部已读、不能读别人的通知、类型筛选、加入班级的申请与结果通知 |
 | `EntityMappingTest`、`ClockConsistencyTest` | 30 张表映射、应用时钟与数据库一致 |
 
 ## 四、配置（全部来自环境变量，仓库里没有任何真实密码）
@@ -149,7 +153,7 @@ src/main/java/com/studyplan/
 
 **UC-T-02 / UC-S-11 班级**
 1. 班级名称按去掉首尾空格后的字符数计 1~20 字（中文、英文都按 1 个字计）。
-2. 邀请码由 6 位大小写字母 + 数字随机生成，但**校验时不区分大小写**：库的排序规则 `utf8mb4_general_ci` 下唯一键本就不区分大小写，两个只差大小写的码不可能同时存在，区分大小写不会更安全，只会让学生输错。
+2. 邀请码由 6 位大小写字母 + 数字随机生成，但**校验时不区分大小写**：表的排序规则 `utf8mb4_0900_ai_ci`（不区分大小写）下唯一键本就不区分大小写，两个只差大小写的码不可能同时存在，区分大小写不会更安全，只会让学生输错。
 3. `class_member` 只记录已通过的成员（`join_status=1`）；待确认的申请只在 `class_join_request` 里。
 4. `class_join_request` 的唯一键是（班级, 学生, 状态）：被移除后重新申请再通过、被拒后再申请再拒绝时，会先删除同状态的旧申请记录再更新。删除的只是申请流水，不是学习数据。
 5. 移除成员只删除 `class_member` 记录；该生的错题、作答、已布置的作业（`paper_student`）都保留。

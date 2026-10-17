@@ -1,5 +1,7 @@
 <script setup>
+import { onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useNotificationStore } from '@/stores/notifications'
 import { useAuthStore } from '@/stores/auth'
 import AppIcon from '@/components/AppIcon.vue'
 
@@ -9,7 +11,12 @@ const router = useRouter()
 const nav = [
   { key: 'classes', to: '/teacher/classes', label: '班级', icon: 'users' },
   { key: 'papers', to: '/teacher/papers', label: '试卷与作业', icon: 'file' },
+  { key: 'questions', to: '/teacher/questions', label: '题库', icon: 'books' },
+  { key: 'notifications', to: '/teacher/notifications', label: '消息', icon: 'bell' },
 ]
+
+const notes = useNotificationStore()
+onMounted(() => notes.refresh())
 
 function logout() {
   auth.clear()
@@ -25,6 +32,7 @@ function logout() {
         <router-link v-for="n in nav" :key="n.key" :to="n.to" class="nav" :class="{ on: route.meta.nav === n.key }">
           <AppIcon :name="n.icon" :size="18" />
           {{ n.label }}
+          <span v-if="n.key === 'notifications' && notes.unread" class="count num">{{ notes.unread > 99 ? '99+' : notes.unread }}</span>
         </router-link>
       </nav>
       <div class="me">
@@ -85,6 +93,19 @@ function logout() {
 .nav:hover {
   background: var(--paper);
   text-decoration: none;
+}
+
+.count {
+  margin-left: auto;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  text-align: center;
 }
 
 .nav.on {
