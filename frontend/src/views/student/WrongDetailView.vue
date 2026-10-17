@@ -1,10 +1,11 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showToast, showConfirmDialog } from 'vant'
 import { http } from '@/api/http'
 import MobilePage from '@/components/MobilePage.vue'
 import AuthImage from '@/components/AuthImage.vue'
+import { useCatalogStore, kpOptions } from '@/stores/catalog'
 import { TYPE_LABEL, MASTERY_LABEL, monthDay, mastery } from '@/utils/format'
 
 const route = useRoute()
@@ -13,6 +14,51 @@ const w = ref(null)
 const error = ref('')
 const REASONS = ['概念不清', '计算失误', '审题错误', '其他']
 const SOURCE = { PHOTO: '拍照录入', EXAM: '做题答错', MANUAL: '手动录入' }
+
+// 改知识点：已分科的错题只能在本科目里选；未分科的先选科目
+const catalog = useCatalogStore()
+const editingKp = ref(false)
+const kpSubjectId = ref('')
+const kpId = ref('')
+const kpList = ref([])
+const savingKp = ref(false)
+const kpChoices = computed(() => kpOptions(kpList.value))
+
+async function startEditKp() {
+  editingKp.value = true
+  kpSubjectId.value = w.value.subjectId || ''
+  kpId.value = w.value.kpId || ''
+  catalog.loadSubjects().catch((e) => showToast(e.message))
+  await loadKpList()
+}
+
+async function loadKpList() {
+  try {
+    kpList.value = kpSubjectId.value ? await catalog.loadKps(kpSubjectId.value) : []
+  } catch (e) {
+    showToast(e.message)
+  }
+}
+
+watch(kpSubjectId, (v, old) => {
+  if (old === undefined || !editingKp.value) return
+  if (v !== w.value.subjectId) kpId.value = ''
+  loadKpList()
+})
+
+async function saveKp() {
+  if (!kpId.value) return showToast('请选择知识点')
+  savingKp.value = true
+  try {
+    w.value = await http.put(`/student/wrong-questions/${w.value.id}/knowledge-point`, { kpId: Number(kpId.value) })
+    editingKp.value = false
+    showToast('已修改，分类统计已更新')
+  } catch (e) {
+    showToast(e.message)
+  } finally {
+    savingKp.value = false
+  }
+}
 
 async function load() {
   try {
@@ -93,6 +139,28 @@ onMounted(load)
       </section>
 
       <section class="block">
+        <h2 class="section-title">
+          知识点
+          <button class="more link-btn" type="button" @click="editingKp ? (editingKp = false) : startEditKp()">{{ editingKp ? '取消' : '修改' }}</button>
+        </h2>
+        <p v-if="!editingKp" class="kp">
+          {{ w.kpName || '未标注知识点' }}<span v-if="w.chapter" class="muted small"> · {{ w.chapter }}</span>
+        </p>
+        <div v-else class="kp-edit">
+          <select v-model="kpSubjectId" class="select" aria-label="科目" :disabled="!!w.subjectId">
+            <option value="" disabled>选择科目</option>
+            <option v-for="s in catalog.subjects" :key="s.id" :value="s.id">{{ s.name }}</option>
+          </select>
+          <select v-model="kpId" class="select" aria-label="知识点" :disabled="!kpChoices.length">
+            <option value="" disabled>{{ kpSubjectId ? '选择知识点' : '先选科目' }}</option>
+            <option v-for="k in kpChoices" :key="k.id" :value="k.id">{{ k.label }}</option>
+          </select>
+          <p v-if="w.subjectId" class="muted small">只能改成本科目（{{ w.subjectName }}）下的知识点，章节会跟着更新。</p>
+          <button class="btn btn--sm" type="button" :disabled="savingKp || !kpId || kpId === w.kpId" @click="saveKp">保存</button>
+        </div>
+      </section>
+
+      <section class="block">
         <h2 class="section-title">错因</h2>
         <div class="reasons">
           <button v-for="r in REASONS" :key="r" type="button" class="reason" :class="{ on: w.wrongReason === r }" @click="setReason(r)">{{ r }}</button>
@@ -163,6 +231,23 @@ onMounted(load)
 
 .red {
   color: var(--red);
+}
+
+.kp {
+  margin: 0;
+}
+
+.kp-edit {
+  display: grid;
+  gap: 8px;
+}
+
+.kp-edit p {
+  margin: 0;
+}
+
+.kp-edit .btn {
+  justify-self: start;
 }
 
 .reasons {

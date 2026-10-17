@@ -40,8 +40,16 @@ export const useAuthStore = defineStore('auth', {
     async loginBySms(phone, code) {
       this.applyLogin(await http.post('/auth/login-sms', { phone, code }))
     },
-    sendLoginCode(phone) {
-      return http.post('/auth/sms-code', { phone, scene: 'LOGIN' })
+    /** scene：LOGIN 验证码登录 / REGISTER 注册 / RESET 忘记密码 */
+    sendCode(phone, scene) {
+      return http.post('/auth/sms-code', { phone, scene })
+    },
+    /** 注册成功直接返回登录态 */
+    async register(form) {
+      this.applyLogin(await http.post('/auth/register', form))
+    },
+    resetPassword(form) {
+      return http.post('/auth/reset-password', form)
     },
     clear() {
       this.token = null

@@ -54,6 +54,7 @@
   --van-toast-background: rgba(30, 36, 32, 0.88);
   --van-toast-radius: var(--radius);
   --van-dialog-radius: 6px;
+  --van-popup-round-radius: 6px; /* 底部弹出层（ActionSheet 等）与对话框同为 6px，不用默认的大圆角 */
   --van-font-family: var(--font-sans);
 
   /* Element Plus（教师端）主题：主色与红色的深浅档按与白 / 黑混合计算 */
