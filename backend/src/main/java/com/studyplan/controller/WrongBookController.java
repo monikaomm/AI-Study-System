@@ -1,7 +1,9 @@
 package com.studyplan.controller;
 
+import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -63,11 +65,28 @@ public class WrongBookController {
             @Pattern(regexp = "^(PHOTO|EXAM|MANUAL)$", message = "来源不正确") String source,
             @RequestParam(defaultValue = "newest")
             @Pattern(regexp = "^(newest|oldest)$", message = "排序方式不正确") String sort,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "1") @Min(value = 1, message = "页码从 1 开始") long page,
             @RequestParam(defaultValue = "20")
             @Min(value = 1, message = "每页 1~50 条") @Max(value = 50, message = "每页 1~50 条") long size) {
         return ApiResponse.ok(wrongBook.list(UserContext.userId(), subjectId, questionType, chapter, masteryStatus,
-                source, "oldest".equals(sort), page, size));
+                source, from, to, "oldest".equals(sort), page, size));
+    }
+
+    @Operation(summary = "导出 / 打印错题（UC-S-07）",
+            description = "按科目 / 题型 / 掌握情况 / 录入日期筛选，返回完整内容（含答案与解析），按录入时间正序；一次最多 200 道，"
+                    + "超过返回 400 EXPORT_TOO_MANY。前端排成 A4 打印页，用浏览器\"打印 / 另存为 PDF\"")
+    @GetMapping("/export")
+    public ApiResponse<List<WrongDetail>> export(
+            @RequestParam(required = false) Long subjectId,
+            @RequestParam(required = false)
+            @Pattern(regexp = "^(CHOICE|MULTI|FILL|SUBJECTIVE)$", message = "题型不正确") String questionType,
+            @RequestParam(required = false)
+            @Min(value = 0, message = "掌握状态不正确") @Max(value = 2, message = "掌握状态不正确") Integer masteryStatus,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return ApiResponse.ok(wrongBook.export(UserContext.userId(), subjectId, questionType, masteryStatus, from, to));
     }
 
     @Operation(summary = "分类统计", description = "按科目合计 + 科目 × 题型 × 章节明细")

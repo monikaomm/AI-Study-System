@@ -1,5 +1,8 @@
 package com.studyplan.controller;
 
+import com.studyplan.dto.WrongBookDtos.WrongDetail;
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.web.bind.annotation.GetMapping;
@@ -84,10 +87,29 @@ public class ParentChildController {
     public ApiResponse<PageResult<WrongItem>> wrongQuestions(
             @PathVariable Long studentId,
             @RequestParam(required = false) Long subjectId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "1") @Min(value = 1, message = "页码从 1 开始") long page,
             @RequestParam(defaultValue = "20")
             @Min(value = 1, message = "每页 1~50 条") @Max(value = 50, message = "每页 1~50 条") long size) {
         access.requireChild(UserContext.userId(), studentId, Scope.wrong);
-        return ApiResponse.ok(wrongBook.list(studentId, subjectId, null, null, null, null, false, page, size));
+        return ApiResponse.ok(wrongBook.list(studentId, subjectId, null, null, null, null, from, to, false, page, size));
+    }
+
+    @Operation(summary = "孩子错题打印 / 导出（UC-P-05）",
+            description = "只读；按科目 / 录入日期筛选，返回完整内容，一次最多 200 道；原图只有孩子本人能看，这里不返回图片地址")
+    @GetMapping("/wrong-questions/export")
+    public ApiResponse<List<WrongDetail>> exportWrong(
+            @PathVariable Long studentId,
+            @RequestParam(required = false) Long subjectId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        access.requireChild(UserContext.userId(), studentId, Scope.wrong);
+        return ApiResponse.ok(wrongBook.export(studentId, subjectId, null, null, from, to).stream()
+                .map(d -> new WrongDetail(d.id(), d.stem(), d.options(), d.myAnswer(), d.correctAnswer(), d.analysis(),
+                        d.questionRemoved(), d.questionId(), d.subjectId(), d.subjectName(), d.questionType(), d.chapter(),
+                        d.kpId(), d.kpName(), d.source(), null, d.wrongReason(), d.mastery(), d.masteryStatus(),
+                        d.repeatCount(), d.firstAt(), d.lastReviewAt(), d.mergedFromId()))
+                .toList());
     }
 }

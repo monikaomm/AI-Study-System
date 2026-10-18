@@ -14,6 +14,7 @@ const day = today()
 
 const loading = ref(true)
 const plan = ref(null)
+const growth = ref(null)
 const stats = ref(null)
 const weak = ref(null)
 const assignments = ref([])
@@ -37,6 +38,7 @@ const actions = [
 ]
 
 onMounted(async () => {
+  http.get('/student/growth').then((g) => (growth.value = g)).catch(() => {})
   // 几个接口并行取；某一块失败不影响其他块
   const [p, s, w, a, r, c, b] = await Promise.allSettled([
     http.get('/student/plans/current'),
@@ -80,7 +82,8 @@ function logout() {
   <div class="home">
     <header class="head">
       <div>
-        <p class="date muted">{{ day.label }}</p>
+        <p class="date muted">{{ day.label }}<router-link v-if="growth" to="/student/growth" class="streak">
+          {{ growth.currentStreak ? `已连续学习 ${growth.currentStreak} 天` : '今天开始连续学习' }}</router-link></p>
         <h1 class="serif">{{ auth.user?.nickname || '同学' }}</h1>
       </div>
       <span class="head-actions">
@@ -254,6 +257,10 @@ function logout() {
 .date {
   margin: 0 0 2px;
   font-size: 13px;
+}
+
+.streak {
+  margin-left: 8px;
 }
 
 .head h1 {
