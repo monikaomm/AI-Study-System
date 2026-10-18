@@ -129,4 +129,4 @@ docker compose ps           # 三个服务都是 healthy / running 后
 - **接口文档**：默认关闭；演示时在 `.env` 设 `SWAGGER_ENABLED=true`，`docker compose up -d app` 后访问 http://localhost:8000/swagger-ui.html。
 - **健康检查**：`GET /api/health`（免登录，数据库可用才 200），compose 用它判断后端就绪，nginx 等后端就绪后才启动。
 - **时区**：`app`、`db` 容器都设 `TZ=Asia/Shanghai`；后端连库另外固定会话时区 +08:00，业务时钟固定 Asia/Shanghai。
-- **状态**：compose 栈尚未在有 Docker 的机器上实际跑通（编写时的机器没有 Docker），验收步骤见 `backend/README.md` 第七节。
+- **状态**：已在 Windows 11 + Docker Desktop 4.95.0（引擎 29.8.2，WSL2，compose v5.6.0）、MySQL 8.4.11，2026-10-18 上按上面的步骤验收通过（含 `down` / `up -d` 后数据与图片保留），详见 `backend/README.md` 第七节假设 96。

@@ -173,7 +173,7 @@ src/main/java/com/studyplan/
 | 教师端 | 已完成 UC-T-02~10、UC-T-12（班级、学情、组卷、布置、批改、题库与上传、家校沟通）；数据导出（UC-T-13，P2）未做；题目审核要等管理员后台（P2），新题先"未审核可用" | UC-T-04 规约里的"导出"与 E4（超过 1 万行提示缩小范围）随 UC-T-13 一起做 |
 | 主观题判分规则 | 待任课老师确认（docs/03 第六节）；目前只支持教师手动给分，不自动判分 | 老师确认后再定是否需要"参考答案 + 自评" |
 | 短信 / OCR / AI（识题、讲解） | 均为 Mock（`service/sms`、`ai/`） | 实验八接真实服务，改为新实现类即可 |
-| 工程化 | 已有 Dockerfile（前后端）、docker compose、prod 配置、健康检查；compose 栈尚未在有 Docker 的机器上跑通（见假设 96）；CI 暂缓（见假设 95） | 在有 Docker 的机器上按假设 96 验收；CI 随实验八云端部署一起做 |
+| 工程化 | 已有 Dockerfile（前后端）、docker compose、prod 配置、健康检查；compose 栈已验收通过（见假设 96）；CI 暂缓（见假设 95） | CI 随实验八云端部署一起做 |
 | Spring Boot 版本 | 3.5 是 3.x 最后一个版本，官方免费支持预计已在 2026 年中结束（以 spring.io 为准） | 课程期内可用；长期维护再升级 4.x |
 
 ### 实现中所做的假设（教师主线，2026-10-16）
@@ -313,7 +313,7 @@ src/main/java/com/studyplan/
 
 ### 实现中所做的假设（部署，2026-10-18）
 
-88. 部署形态：`docker-compose.yml` 三个服务——`db`（mysql:8.4）、`app`（本目录 `Dockerfile`，Maven 构建 → JRE 17 alpine，非 root 运行）、`web`（`frontend/Dockerfile`，Node 24 构建 → nginx 1.27 托管 `dist`，`/api` 与 Swagger 路径转发到 `app:8080`）。只有 `web` 映射端口；数据库与后端只在 compose 内部网络可达。本地开发用的 MySQL 是 26.7，镜像用 8.4 LTS，`schema.sql` 只用到 JSON 列、STORED 生成列、utf8mb4 等 MySQL 5.7 / 8.0 起就有的特性，但尚未在 8.4 上实际导入过（见假设 96）。
+88. 部署形态：`docker-compose.yml` 三个服务——`db`（mysql:8.4）、`app`（本目录 `Dockerfile`，Maven 构建 → JRE 17 alpine，非 root 运行）、`web`（`frontend/Dockerfile`，Node 24 构建 → nginx 1.27 托管 `dist`，`/api` 与 Swagger 路径转发到 `app:8080`）。只有 `web` 映射端口；数据库与后端只在 compose 内部网络可达。本地开发用的 MySQL 是 26.7，镜像用 8.4 LTS，`schema.sql` 只用到 JSON 列、STORED 生成列、utf8mb4 等 MySQL 5.7 / 8.0 起就有的特性，已在 MySQL 8.4.11 上导入通过（30 张表，见假设 96）。
 89. 同源与跨域：前端与接口经 nginx 同源访问，prod 默认不放行任何跨域来源（`CORS_ORIGINS` 默认空）。关键是 nginx 必须把浏览器看到的主机与端口传给后端（`proxy_set_header Host $http_host` 与 `X-Forwarded-Host`，后端开启 `server.forward-headers-strategy=framework`）；nginx 默认的 `Host: app:8080` 会让所有带 Origin 的 POST 被判为跨域、返回 403 "Invalid CORS request"。`DeploymentApiTest` 与本机 prod 实测都覆盖了这一点。
 90. nginx：`client_max_body_size 100m`（拍照录题 9 张 × 10MB，nginx 默认 1MB 会 413）；前端路由是 history 模式，`try_files $uri $uri/ /index.html` 让刷新深层地址不 404；`/assets/` 长缓存、`index.html` 不缓存；`proxy_read_timeout 60s`（AI 8 秒、OCR 10 秒有余量）。
 91. 启动顺序：`db` 健康检查用 `mysqladmin ping -h 127.0.0.1`（走 TCP；初始化阶段的临时实例只开 socket，ping socket 会在建表完成前就报健康）；`app` 用 `depends_on: condition: service_healthy` 等 `db`；`app` 自己的健康检查打 `GET /api/health`（免登录，`SELECT 1` 成功才 200，否则 503），`web` 等 `app` 健康后才启动。没有引入 actuator。
@@ -321,4 +321,4 @@ src/main/java/com/studyplan/
 93. 配置：`application-prod.yml` 只覆盖与开发不同的部分（验证码不随接口返回、Swagger 默认关、CORS 默认空、转发头），由 compose 设 `SPRING_PROFILES_ACTIVE=prod` 启用——`spring.profiles.active` 不能写在 profile 专属文件里，Spring Boot 会启动报错。所有密码与密钥只来自 `.env`（模板 `.env.example` 已提交、不含真实值；`.env` 在 `.gitignore` 中），必填项为空时 compose 直接报错。Swagger 演示时设 `SWAGGER_ENABLED=true` 后重启 `app`。
 94. 时区：`app` 与 `db` 容器都设 `TZ=Asia/Shanghai`（后端镜像装了 tzdata）；后端连接串仍固定会话时区 +08:00、业务时钟固定 Asia/Shanghai，所以即使容器时区没生效，业务时间也不会错，只影响日志与 seed 里 `NOW()` 的值。不改宿主机或本机 MySQL 的时区设置。
 95. **CI 暂缓**：仓库在 Gitee，GitHub Actions 不会运行；Gitee Go 流水线要有 MySQL 服务才能跑本项目的集成测试（测试连真实 MySQL），本轮先保证 compose 栈可用，CI 留到实验八与云端部署一起做。目前在本机用 `run-tests.ps1` 跑全部测试。
-96. **验收待执行**：编写本轮时的机器没有安装 Docker，compose 栈未实际启动过。已在本机验证的部分：后端按 Dockerfile 的命令打包、以 prod 配置运行（健康检查、同源登录、跨域拒绝、验证码不返回、Swagger 404）、前端 `vite build`、compose 与 prod 配置的 YAML 解析。待在有 Docker 的机器上执行：`cp .env.example .env` 并填写 → `docker compose up -d --build` → `docker compose ps` 三个服务正常 → 浏览器打开 http://localhost:8000，以 `13800000001` / `Test1234` 登录、学生首页出现 → 刷新 `/student/plan` 不 404 → 上传一张错题图片 → `docker compose down && docker compose up -d` 后数据与图片仍在。
+96. **验收通过**（Windows 11 + Docker Desktop 4.95.0（引擎 29.8.2，WSL2，compose v5.6.0）、MySQL 8.4.11，2026-10-18）：从干净检出 `cp .env.example .env` 并填写 → `docker compose up -d --build`（首次约 12 分钟，主要是下载 Maven 依赖）→ `db`、`app` healthy，`web` 映射 8000；数据卷首次初始化建出 30 张表并导入演示数据；`/`、`/login`、`/student/plan` 均返回前端页面（history 回落正常），`/api/health` 200，未登录访问业务接口 401；三个演示账号经 nginx 登录成功且响应不含 `devCode`；在浏览器里用登录页输入 `13800000001` / `Test1234` 登录后学生首页正常显示（生产构建不显示"演示账号"提示）；经 nginx 上传 3.4MB 错题图片成功（超过 nginx 默认 1MB 上限）；`docker compose down`（不带 `-v`）后 `up -d`，用户、文件记录与草稿数量不变，图片字节完全一致；`docker compose logs app` 无 ERROR / Exception；MySQL 容器 `system_time_zone` 为 CST，`NOW()` 为北京时间。Linux 服务器与云端尚未部署（实验八）。
