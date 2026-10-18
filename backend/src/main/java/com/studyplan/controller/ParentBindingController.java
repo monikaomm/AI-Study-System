@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -15,6 +16,7 @@ import com.studyplan.common.ApiResponse;
 import com.studyplan.dto.BindingDtos.BindRequest;
 import com.studyplan.dto.BindingDtos.BindResult;
 import com.studyplan.dto.BindingDtos.ParentBindingView;
+import com.studyplan.dto.BindingDtos.RelationRequest;
 import com.studyplan.security.RequireRole;
 import com.studyplan.security.Role;
 import com.studyplan.security.UserContext;
@@ -49,6 +51,12 @@ public class ParentBindingController {
     @GetMapping
     public ApiResponse<List<ParentBindingView>> list() {
         return ApiResponse.ok(bindingService.parentBindings(UserContext.userId()));
+    }
+
+    @Operation(summary = "改关系称呼", description = "如 父亲 / 母亲 / 外婆，≤16 字，空表示不填；只能改已绑定的孩子（UC-P-09）")
+    @PutMapping("/{id}/relation")
+    public ApiResponse<ParentBindingView> relation(@PathVariable Long id, @Valid @RequestBody RelationRequest req) {
+        return ApiResponse.ok(bindingService.setRelation(UserContext.userId(), id, req.relation()));
     }
 
     @Operation(summary = "解绑孩子", description = "需二次确认：未带 confirm=true 返回 409 CONFIRM_REQUIRED；解绑后立即不能查看孩子学情，历史消息保留")

@@ -207,6 +207,46 @@ public class FamilyBindingService {
                 "已无法再查看该孩子的学习数据；如需继续关注，可重新发起绑定。", b.getId());
     }
 
+    /** 家长改与某个孩子的关系称呼（UC-P-09）；只能改自己已绑定的，否则 403 / 409 NOT_BOUND */
+    @Transactional
+    public ParentBindingView setRelation(Long parentId, Long bindingId, String relation) {
+        FamilyBinding b = requireOwn(bindingId, FamilyBinding::getParentId, parentId);
+        if (!BOUND.equals(b.getStatus())) {
+            throw BizException.conflict("NOT_BOUND", "当前未处于绑定状态", b.getStatus());
+        }
+        bindingMapper.update(null, new LambdaUpdateWrapper<FamilyBinding>()
+                .eq(FamilyBinding::getId, bindingId)
+                .set(FamilyBinding::getRelation, relation == null || relation.isBlank() ? null : relation.trim()));
+        return parentView(bindingMapper.selectById(bindingId));
+    }
+
+    /**
+     * 账号注销时调用（UC-C-04）：已绑定的全部解绑并通知对方；还在等确认的申请一律作废（记为拒绝，原因"账号已注销"）。
+     */
+    @Transactional
+    public void releaseForDeletedUser(User user) {
+        boolean parent = "PARENT".equals(user.getRole());
+        SFunction<FamilyBinding, ?> mine = parent ? FamilyBinding::getParentId : FamilyBinding::getStudentId;
+        List<FamilyBinding> rows = bindingMapper.selectList(new LambdaQueryWrapper<FamilyBinding>()
+                .eq(mine, user.getId())
+                .in(FamilyBinding::getStatus, PENDING, BOUND));
+        for (FamilyBinding b : rows) {
+            if (BOUND.equals(b.getStatus())) {
+                markUnbound(b);
+                Long other = parent ? b.getStudentId() : b.getParentId();
+                notifications.send(other, "BIND", "BIND_UNBOUND",
+                        nickname(user, parent ? "一位家长" : "孩子") + " 已注销账号，绑定已解除",
+                        parent ? "对方已不能再查看你的学习数据。" : "已无法再查看该孩子的学习数据。", b.getId());
+            } else {
+                bindingMapper.update(null, new LambdaUpdateWrapper<FamilyBinding>()
+                        .eq(FamilyBinding::getId, b.getId())
+                        .eq(FamilyBinding::getStatus, PENDING)
+                        .set(FamilyBinding::getStatus, "REJECTED")
+                        .set(FamilyBinding::getRejectReason, "账号已注销"));
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ 内部
 
     /** 11 位数字按手机号查，其余按学号查；找不到、已注销、已禁用都提示未找到（E1） */

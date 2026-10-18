@@ -27,6 +27,8 @@ const routes = [
       { path: 'classes', component: S('ClassesView') },
       { path: 'parents', component: S('ParentsView') },
       { path: 'notifications', component: () => import('@/views/NotificationsView.vue') },
+      { path: 'account', component: () => import('@/views/AccountView.vue') },
+      { path: 'privacy', component: S('PrivacyView') },
     ],
   },
   {
@@ -42,6 +44,7 @@ const routes = [
       { path: 'classes/:clazzId/students/:studentId', component: T('StudentAnalyticsView'), meta: { nav: 'analytics' } },
       { path: 'questions', component: T('QuestionBankView'), meta: { nav: 'questions' } },
       { path: 'notifications', component: T('NotificationsView'), meta: { nav: 'notifications' } },
+      { path: 'account', component: T('AccountView'), meta: { nav: 'account' } },
     ],
   },
   {
@@ -52,6 +55,7 @@ const routes = [
       { path: '', component: P('HomeView') },
       { path: 'children/:id', component: P('ChildView') },
       { path: 'bindings', component: P('BindingsView') },
+      { path: 'account', component: () => import('@/views/AccountView.vue') },
       { path: 'notifications', component: () => import('@/views/NotificationsView.vue') },
     ],
   },

@@ -63,6 +63,28 @@ async function apply() {
   }
 }
 
+// 改称呼：底部弹出选择，选"不填"清空。Vant 先关面板再触发 select，所以目标孩子单独存，不随面板关闭清空
+const relationFor = ref(null)
+const relationOpen = ref(false)
+const relationActions = computed(() => [...RELATIONS.map((r) => ({ name: r })), { name: '不填', color: 'var(--ink-3)' }])
+
+function openRelation(b) {
+  relationFor.value = b
+  relationOpen.value = true
+}
+
+async function setRelation(action) {
+  const b = relationFor.value
+  if (!b) return
+  try {
+    await http.put(`/parent/bindings/${b.id}/relation`, { relation: action.name === '不填' ? '' : action.name })
+    showToast('已修改')
+    load()
+  } catch (e) {
+    showToast(e.message)
+  }
+}
+
 async function unbind(b) {
   try {
     const r = await withMobileConfirm(
@@ -145,6 +167,7 @@ onMounted(load)
                 {{ [b.grade, b.relation ? '我是' + b.relation : null, monthDay(b.boundAt) + '绑定'].filter(Boolean).join(' · ') }}
               </span>
             </router-link>
+            <button type="button" class="link-btn small" @click="openRelation(b)">改称呼</button>
             <button type="button" class="link-btn danger small" @click="unbind(b)">解绑</button>
           </li>
         </ul>
@@ -182,6 +205,8 @@ onMounted(load)
         <p class="muted small hint">可以和孩子确认手机号或学号后，在上面重新发起。</p>
       </section>
     </template>
+    <van-action-sheet v-model:show="relationOpen" :title="relationFor ? `我是${relationFor.realName || relationFor.nickname}的` : ''"
+      :actions="relationActions" cancel-text="取消" close-on-click-action @select="setRelation" />
   </MobilePage>
 </template>
 
