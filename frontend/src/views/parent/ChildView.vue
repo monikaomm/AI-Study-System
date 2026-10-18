@@ -37,6 +37,18 @@ const URL = {
   qa: `/parent/children/${sid}/qa`,
 }
 
+// 错题按科目 / 录入时间筛选（UC-P-05）
+const wf = ref({ subjectId: '', from: '', to: '' })
+const subjects = ref([])
+
+async function filterWrong() {
+  try {
+    data.value = { ...data.value, wrong: await http.get(URL.wrong, { ...wf.value, size: 50 }) }
+  } catch (e) {
+    errors.value = { ...errors.value, wrong: e.message }
+  }
+}
+
 // 答疑记录按知识点筛选：选项取自已有记录里出现过的知识点
 const qaKp = ref('')
 const qaKps = ref([])
@@ -77,7 +89,10 @@ function days(plan) {
   return out
 }
 
-watch(tab, load)
+watch(tab, (k) => {
+  load(k)
+  if (k === 'wrong' && !subjects.value.length) http.get('/catalog/subjects').then((r) => (subjects.value = r)).catch(() => {})
+})
 onMounted(() => {
   load('plan')
   http.get('/parent/children').then((r) => (children.value = r)).catch(() => {})
@@ -159,7 +174,18 @@ onMounted(() => {
 
     <!-- 错题 -->
     <template v-else-if="tab === 'wrong'">
-      <p v-if="!data.wrong.records.length" class="empty-note">错题本是空的。</p>
+      <form class="wf" novalidate @submit.prevent="filterWrong">
+        <select v-model="wf.subjectId" class="select" aria-label="科目" @change="filterWrong">
+          <option value="">全部科目</option>
+          <option v-for="s in subjects" :key="s.id" :value="s.id">{{ s.name }}</option>
+        </select>
+        <router-link :to="`/parent/children/${sid}/print`" class="small print-link">打印错题</router-link>
+        <span class="range small muted">
+          从 <input v-model="wf.from" type="date" class="input" aria-label="录入从" @change="filterWrong" />
+          到 <input v-model="wf.to" type="date" class="input" aria-label="录入到" @change="filterWrong" />
+        </span>
+      </form>
+      <p v-if="!data.wrong.records.length" class="empty-note">{{ wf.subjectId || wf.from || wf.to ? '没有符合条件的错题。' : '错题本是空的。' }}</p>
       <ul v-else class="list-sheet">
         <li v-for="w in data.wrong.records" :key="w.id" class="kp">
           <span class="stem">{{ w.stem }}</span>
@@ -280,5 +306,34 @@ onMounted(() => {
   height: 36px;
   margin-bottom: 10px;
   font-size: 14px;
+}
+
+.wf {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.wf .range {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 6px;
+}
+
+.wf .range .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.wf .select,
+.wf .input {
+  height: 34px;
+  font-size: 13px;
+}
+
+.print-link {
+  align-self: center;
 }
 </style>

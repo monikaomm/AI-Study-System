@@ -134,6 +134,7 @@ onMounted(async () => {
       <h1 class="serif">错题本</h1>
       <span class="top-links small">
         <button v-if="items.length" type="button" class="link-btn" @click="togglePicking">{{ picking ? '完成' : '选择' }}</button>
+        <router-link v-if="!picking" to="/student/wrong-book/print">打印</router-link>
         <router-link v-if="!picking" to="/student/wrong-book/trash">回收站</router-link>
         <router-link v-if="!picking" to="/student/photo">拍照录题</router-link>
       </span>
