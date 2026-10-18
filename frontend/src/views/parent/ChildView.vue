@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { http } from '@/api/http'
 import MobilePage from '@/components/MobilePage.vue'
+import QaAnswer from '@/components/QaAnswer.vue'
 import { TYPE_LABEL, MASTERY_LABEL, monthDay, weekday, mastery } from '@/utils/format'
 
 // 家长只读查看（决策 D1：不能修改学习方案与错题；受孩子设置的可见范围约束）
@@ -21,6 +22,7 @@ const TABS = [
   { k: 'weak', label: '弱项' },
   { k: 'reports', label: '周报' },
   { k: 'wrong', label: '错题' },
+  { k: 'qa', label: '答疑' },
 ]
 const data = ref({})
 const hidden = ref({})
@@ -32,13 +34,31 @@ const URL = {
   weak: `/parent/children/${sid}/weakness`,
   reports: `/parent/children/${sid}/reports`,
   wrong: `/parent/children/${sid}/wrong-questions`,
+  qa: `/parent/children/${sid}/qa`,
+}
+
+// 答疑记录按知识点筛选：选项取自已有记录里出现过的知识点
+const qaKp = ref('')
+const qaKps = ref([])
+
+async function filterQa() {
+  try {
+    data.value = { ...data.value, qa: await http.get(URL.qa, { kpId: qaKp.value || undefined, size: 50 }) }
+  } catch (e) {
+    errors.value = { ...errors.value, qa: e.message }
+  }
 }
 
 async function load(k) {
   if (k in data.value || hidden.value[k] || errors.value[k]) return
   loading.value = true
   try {
-    data.value = { ...data.value, [k]: await http.get(URL[k], k === 'weak' ? { period: 'ALL' } : undefined) }
+    data.value = { ...data.value, [k]: await http.get(URL[k], k === 'weak' ? { period: 'ALL' } : k === 'qa' ? { size: 50 } : undefined) }
+    if (k === 'qa') {
+      const seen = new Map()
+      data.value.qa.records.forEach((q) => q.kpId && seen.set(q.kpId, q.kpName))
+      qaKps.value = [...seen].map(([id, name]) => ({ id, name }))
+    }
   } catch (e) {
     if (e.code === 'SCOPE_HIDDEN') hidden.value = { ...hidden.value, [k]: true }
     else errors.value = { ...errors.value, [k]: e.message }
@@ -148,6 +168,19 @@ onMounted(() => {
       </ul>
       <p class="muted small">共 {{ data.wrong.total }} 道</p>
     </template>
+
+    <!-- 答疑记录：只读，没有回复入口（决策 D2） -->
+    <template v-else-if="tab === 'qa'">
+      <select v-if="qaKps.length" v-model="qaKp" class="select qa-filter" aria-label="按知识点筛选" @change="filterQa">
+        <option value="">全部知识点</option>
+        <option v-for="k in qaKps" :key="k.id" :value="k.id">{{ k.name }}</option>
+      </select>
+      <p v-if="!data.qa.records.length" class="empty-note">{{ qaKp ? '这个知识点没有答疑记录。' : '孩子还没有向 AI 提过问题。' }}</p>
+      <ul v-else class="list-sheet">
+        <li v-for="q in data.qa.records" :key="q.id"><QaAnswer :qa="q" /></li>
+      </ul>
+      <p class="muted small">家长只能查看，不能回复或继续提问。</p>
+    </template>
   </MobilePage>
 </template>
 
@@ -241,5 +274,11 @@ onMounted(() => {
   color: var(--ink);
   font: inherit;
   font-size: 13px;
+}
+
+.qa-filter {
+  height: 36px;
+  margin-bottom: 10px;
+  font-size: 14px;
 }
 </style>

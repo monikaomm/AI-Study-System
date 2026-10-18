@@ -195,6 +195,7 @@ onBeforeUnmount(() => clearInterval(timer))
           <li><router-link to="/student/privacy" class="row"><span>家长能看哪些学情</span><AppIcon name="chevron" :size="18" class="muted" /></router-link></li>
           <li><router-link to="/student/parents" class="row"><span>我的家长</span><AppIcon name="chevron" :size="18" class="muted" /></router-link></li>
           <li><router-link to="/student/classes" class="row"><span>我的班级</span><AppIcon name="chevron" :size="18" class="muted" /></router-link></li>
+          <li><router-link to="/student/qa" class="row"><span>AI 答疑记录</span><AppIcon name="chevron" :size="18" class="muted" /></router-link></li>
         </template>
         <li v-else><router-link to="/parent/bindings" class="row"><span>绑定、解绑与称呼</span><AppIcon name="chevron" :size="18" class="muted" /></router-link></li>
       </ul>
