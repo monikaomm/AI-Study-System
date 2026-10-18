@@ -17,6 +17,7 @@ public class AppProperties {
     private Sms sms = new Sms();
     private Upload upload = new Upload();
     private Ocr ocr = new Ocr();
+    private Ai ai = new Ai();
     private Cors cors = new Cors();
     private Analysis analysis = new Analysis();
     private Plan plan = new Plan();
@@ -93,6 +94,14 @@ public class AppProperties {
         private int maxRetries = 3;
         private Duration retryDelay = Duration.ofMinutes(1);
         private boolean retryJobEnabled = true;
+    }
+
+    @Data
+    public static class Ai {
+        /** 大模型超过该时长未返回视为超时，提示稍后再试（UC-S-13 E2） */
+        private Duration timeout = Duration.ofSeconds(8);
+        /** 每个学生 1 分钟内最多提问次数，超过限流（E4） */
+        private int questionsPerMinute = 10;
     }
 
     @Data

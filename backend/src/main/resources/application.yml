@@ -55,6 +55,9 @@ app:
     dir: ${UPLOAD_DIR:./uploads}
     max-files: 9
     max-file-bytes: 10485760
+  ai:
+    timeout: 8s
+    questions-per-minute: 10
   ocr:
     timeout: 10s
     max-retries: 3
