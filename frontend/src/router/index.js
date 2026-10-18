@@ -16,6 +16,7 @@ const routes = [
       { path: '', name: 'student-home', component: S('HomeView'), meta: { tab: 'home' } },
       { path: 'wrong-book', component: S('WrongBookView'), meta: { tab: 'wrong' } },
       { path: 'wrong-book/trash', component: S('WrongTrashView') },
+      { path: 'wrong-book/print', component: () => import('@/views/WrongPrintView.vue') },
       { path: 'wrong-book/:id', component: S('WrongDetailView') },
       { path: 'practice', component: S('PracticeSetupView'), meta: { tab: 'practice' } },
       { path: 'practice/:id', component: S('PracticePaperView') },
@@ -30,6 +31,8 @@ const routes = [
       { path: 'account', component: () => import('@/views/AccountView.vue') },
       { path: 'privacy', component: S('PrivacyView') },
       { path: 'qa', component: S('QaView') },
+      { path: 'scores', component: S('ScoresView') },
+      { path: 'growth', component: S('GrowthView') },
     ],
   },
   {
@@ -56,6 +59,7 @@ const routes = [
     children: [
       { path: '', component: P('HomeView') },
       { path: 'children/:id', component: P('ChildView') },
+      { path: 'children/:id/print', component: () => import('@/views/WrongPrintView.vue') },
       { path: 'bindings', component: P('BindingsView') },
       { path: 'messages', component: P('MessagesView') },
       { path: 'messages/:id', component: P('ConversationView') },

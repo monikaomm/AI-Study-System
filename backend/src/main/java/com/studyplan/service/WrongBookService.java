@@ -3,6 +3,7 @@ package com.studyplan.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -49,6 +50,7 @@ public class WrongBookService {
 
     /** 逻辑删除后可恢复的天数 */
     public static final int RESTORE_DAYS = 30;
+    public static final int EXPORT_MAX = 200;
 
     private static final BigDecimal ONE = BigDecimal.ONE.setScale(3);
     private static final BigDecimal CORRECT_GAIN = new BigDecimal("0.300");
@@ -160,7 +162,17 @@ public class WrongBookService {
 
     public PageResult<WrongItem> list(Long studentId, Long subjectId, String questionType, String chapter,
                                       Integer masteryStatus, String source, boolean oldestFirst, long page, long size) {
+        return list(studentId, subjectId, questionType, chapter, masteryStatus, source, null, null, oldestFirst, page, size);
+    }
+
+    /** 同上，另可按首次录入日期筛选（含首尾两天，UC-S-07 / UC-P-05 按时间筛选） */
+    public PageResult<WrongItem> list(Long studentId, Long subjectId, String questionType, String chapter,
+                                      Integer masteryStatus, String source, LocalDate from, LocalDate to,
+                                      boolean oldestFirst, long page, long size) {
+        checkRange(from, to);
         LambdaQueryWrapper<WrongQuestion> q = active(studentId)
+                .ge(from != null, WrongQuestion::getFirstAt, from == null ? null : from.atStartOfDay())
+                .lt(to != null, WrongQuestion::getFirstAt, to == null ? null : to.plusDays(1).atStartOfDay())
                 .eq(subjectId != null, WrongQuestion::getSubjectId, subjectId)
                 .eq(questionType != null, WrongQuestion::getQuestionType, questionType)
                 .eq(masteryStatus != null, WrongQuestion::getMasteryStatus, masteryStatus)
@@ -187,6 +199,34 @@ public class WrongBookService {
                 w.getSource(), w.getMasteryStatus(), w.getMastery(), w.getRepeatCount(), w.getWrongReason(),
                 w.getFirstAt(), w.getFileId() != null)).toList();
         return new PageResult<>(items, p.getTotal(), p.getCurrent(), p.getSize());
+    }
+
+    /**
+     * 导出 / 打印用（UC-S-07 / UC-P-05）：按筛选条件取完整的错题（题干、选项、我的答案、正确答案、解析），
+     * 按录入时间正序；一次最多 {@value #EXPORT_MAX} 道，超过返回 400 提示缩小范围。
+     */
+    public List<WrongDetail> export(Long studentId, Long subjectId, String questionType, Integer masteryStatus,
+                                    LocalDate from, LocalDate to) {
+        checkRange(from, to);
+        LambdaQueryWrapper<WrongQuestion> q = active(studentId)
+                .eq(subjectId != null, WrongQuestion::getSubjectId, subjectId)
+                .eq(questionType != null, WrongQuestion::getQuestionType, questionType)
+                .eq(masteryStatus != null, WrongQuestion::getMasteryStatus, masteryStatus)
+                .ge(from != null, WrongQuestion::getFirstAt, from == null ? null : from.atStartOfDay())
+                .lt(to != null, WrongQuestion::getFirstAt, to == null ? null : to.plusDays(1).atStartOfDay());
+        long count = wrongMapper.selectCount(q);
+        if (count > EXPORT_MAX) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "EXPORT_TOO_MANY",
+                    "符合条件的错题有 " + count + " 道，一次最多导出 " + EXPORT_MAX + " 道，请缩小科目或时间范围", count);
+        }
+        q.orderByAsc(WrongQuestion::getFirstAt, WrongQuestion::getId);
+        return wrongMapper.selectList(q).stream().map(this::toDetail).toList();
+    }
+
+    private static void checkRange(LocalDate from, LocalDate to) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw BizException.badRequest("开始日期不能晚于结束日期");
+        }
     }
 
     public WrongDetail detail(Long studentId, Long id) {
