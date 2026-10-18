@@ -195,6 +195,24 @@ public class MessageService {
         return sessionId;
     }
 
+    /**
+     * 家长就某个孩子给这个孩子的任课老师发消息（UC-P-06 向教师提建议），附该孩子的学情卡片；返回会话 id。
+     * 老师不教这个孩子时 403（与不存在的老师一样）。调用方已校验家长绑定着该孩子。
+     */
+    @Transactional
+    public Long sendAboutStudent(Long parentId, Long studentId, Long teacherId, String content) {
+        boolean teaches = teacherId != null && classMemberMapper.selectCount(new LambdaQueryWrapper<ClassMember>()
+                .eq(ClassMember::getStudentId, studentId)
+                .eq(ClassMember::getJoinStatus, 1)
+                .inSql(ClassMember::getClazzId, "SELECT id FROM clazz WHERE teacher_id = " + teacherId + " AND deleted_at IS NULL")) > 0;
+        if (!teaches) {
+            throw BizException.forbidden();
+        }
+        Long sessionId = findOrCreatePrivate(teacherId, parentId);
+        deliver(sessionId, parentId, teacherId, content, studentId);
+        return sessionId;
+    }
+
     /** 在已有会话里回复：私聊双方都要仍满足"家长绑定着该老师班上的孩子"，否则不投递（E4）；群聊只有创建者能发 */
     @Transactional
     public MessageView reply(Long userId, Long sessionId, String content) {
