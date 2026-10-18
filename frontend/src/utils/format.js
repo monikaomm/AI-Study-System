@@ -55,3 +55,12 @@ export function hoursLeft(s, now = Date.now()) {
   const at = Date.UTC(p.y, p.mo - 1, p.d, +(p.h ?? 0) - 8, +(p.mi ?? 0))
   return Math.max(0, Math.ceil((at - now) / 3600000))
 }
+
+/** 北京时间的此刻，datetime-local 格式 "2026-10-17T18:05"；设备时区不同也不会错位 */
+export function beijingNow(date = new Date()) {
+  const f = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  })
+  const p = Object.fromEntries(f.formatToParts(date).map((x) => [x.type, x.value]))
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`
+}

@@ -36,6 +36,8 @@ function linkFor(n) {
   }
   if (auth.role === 'PARENT' && n.type === 'BIND') return '/parent/bindings'
   if (auth.role === 'PARENT' && n.type === 'FEEDBACK' && n.bizId) return `/parent/messages/${n.bizId}`
+  // 家长给自己设的提醒（UC-P-06）：bizId 是孩子
+  if (auth.role === 'PARENT' && n.type === 'REMIND' && n.subType === 'PARENT' && n.bizId) return `/parent/children/${n.bizId}`
   if (auth.role === 'PARENT' && ['HOMEWORK', 'WEEKLY', 'REMIND'].includes(n.type)) return '/parent'
   return null
 }
