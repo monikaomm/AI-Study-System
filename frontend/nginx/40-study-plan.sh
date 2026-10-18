@@ -43,7 +43,17 @@ if [ -n "${BASIC_AUTH_USER:-}" ]; then
     [ "$tls" = yes ] && secure="; Secure"
     echo 'auth_basic "错题本 · 演示站点";' > "$S/basic-auth.conf"
     echo 'auth_basic_user_file /etc/nginx/.htpasswd;' >> "$S/basic-auth.conf"
-    echo "add_header Set-Cookie \"sp_gate=$gate; Path=/; HttpOnly; SameSite=Strict$secure\" always;" > "$S/gate-cookie.conf"
+    # 只有通过 Basic Auth（$remote_user 非空）才下发 cookie。
+    # 不能用无条件的 add_header ... always：那样 401 响应里也会带着 cookie，
+    # 任何人请求一次首页就能拿到接口通行证，站点访问密码对 /api/ 形同虚设。
+    # map 必须放在 http 级，所以写到 conf.d 而不是 snippets。
+    cat > /etc/nginx/conf.d/00-gate-cookie.conf <<GATEMAP
+map \$remote_user \$sp_gate_cookie {
+    ""      "";
+    default "sp_gate=$gate; Path=/; HttpOnly; SameSite=Strict$secure";
+}
+GATEMAP
+    echo 'add_header Set-Cookie $sp_gate_cookie always;' > "$S/gate-cookie.conf"
     # default_type 只影响 nginx 自己返回的内容（这里的 403），转发给后端的响应仍用后端的 Content-Type
     cat > "$S/api-gate.conf" <<GATE
 default_type "application/json; charset=utf-8";
@@ -56,6 +66,7 @@ else
     : > "$S/basic-auth.conf"
     : > "$S/gate-cookie.conf"
     : > "$S/api-gate.conf"
+    rm -f /etc/nginx/conf.d/00-gate-cookie.conf
 fi
 
 # ---- server 块
