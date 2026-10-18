@@ -15,6 +15,7 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -52,6 +53,9 @@ import com.studyplan.service.ClassService.StudentInfo;
  */
 @Service
 public class TeacherAnalyticsService {
+
+    /** 导出上限（UC-T-04 E4：超过 1 万行提示缩小范围） */
+    public static final int EXPORT_MAX_ROWS = 10_000;
 
     static final int MIN_SAMPLE = 3;
     private static final int KP_TOP = 10;
@@ -223,6 +227,35 @@ public class TeacherAnalyticsService {
 
     public PageResult<ClassWrongItem> classWrongQuestions(Long teacherId, Long clazzId, Long studentId, Long questionId,
                                                           Long kpId, LocalDate from, LocalDate to, long page, long size) {
+        LambdaQueryWrapper<WrongQuestion> q = classWrongQuery(teacherId, clazzId, studentId, questionId, kpId, from, to);
+        if (q == null) {
+            return new PageResult<>(List.of(), 0, page, size);
+        }
+        Page<WrongQuestion> p = wrongMapper.selectPage(new Page<>(page, size), q);
+        return new PageResult<>(toItems(p.getRecords()), p.getTotal(), page, size);
+    }
+
+    /**
+     * 班级错题导出（UC-T-13，UC-T-04 E4）：与「班级错题集合」同样的筛选，不分页；超过 {@value #EXPORT_MAX_ROWS} 行
+     * 返回 400 EXPORT_TOO_LARGE（data 为实际行数），提示缩小范围。
+     */
+    public List<ClassWrongItem> classWrongExport(Long teacherId, Long clazzId, Long studentId, Long questionId,
+                                                 Long kpId, LocalDate from, LocalDate to) {
+        LambdaQueryWrapper<WrongQuestion> q = classWrongQuery(teacherId, clazzId, studentId, questionId, kpId, from, to);
+        if (q == null) {
+            return List.of();
+        }
+        long count = wrongMapper.selectCount(q);
+        if (count > EXPORT_MAX_ROWS) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "EXPORT_TOO_LARGE",
+                    "符合条件的错题有 " + count + " 条，一次最多导出 " + EXPORT_MAX_ROWS + " 条，请按学生、知识点或日期缩小范围", count);
+        }
+        return toItems(wrongMapper.selectList(q));
+    }
+
+    /** 班级错题的筛选条件（按录入时间倒序）；班里没有学生时返回 null */
+    private LambdaQueryWrapper<WrongQuestion> classWrongQuery(Long teacherId, Long clazzId, Long studentId, Long questionId,
+                                                              Long kpId, LocalDate from, LocalDate to) {
         Clazz c = classService.requireOwned(teacherId, clazzId);
         if (from != null && to != null && from.isAfter(to)) {
             throw BizException.badRequest("开始日期不能晚于结束日期");
@@ -235,7 +268,7 @@ public class TeacherAnalyticsService {
             ids = classService.approvedMembers(c.getId()).stream().map(ClassMember::getStudentId).toList();
         }
         if (ids.isEmpty()) {
-            return new PageResult<>(List.of(), 0, page, size);
+            return null;
         }
         LambdaQueryWrapper<WrongQuestion> q = confirmed(c, ids)
                 .eq(questionId != null, WrongQuestion::getQuestionId, questionId)
@@ -248,13 +281,15 @@ public class TeacherAnalyticsService {
             }
             q.in(WrongQuestion::getKpId, catalog.subtreeIds(kp));
         }
-        q.orderByDesc(WrongQuestion::getFirstAt).orderByDesc(WrongQuestion::getId);
-        Page<WrongQuestion> p = wrongMapper.selectPage(new Page<>(page, size), q);
-        Map<Long, StudentInfo> students = classService.students(p.getRecords().stream().map(WrongQuestion::getStudentId).toList());
+        return q.orderByDesc(WrongQuestion::getFirstAt).orderByDesc(WrongQuestion::getId);
+    }
+
+    private List<ClassWrongItem> toItems(List<WrongQuestion> rows) {
+        Map<Long, StudentInfo> students = classService.students(rows.stream().map(WrongQuestion::getStudentId).toList());
         Map<Long, Subject> subjects = catalog.subjectMap();
-        Map<Long, KnowledgePoint> kps = catalog.kpMap(p.getRecords().stream().map(WrongQuestion::getKpId)
+        Map<Long, KnowledgePoint> kps = catalog.kpMap(rows.stream().map(WrongQuestion::getKpId)
                 .filter(Objects::nonNull).distinct().toList());
-        List<ClassWrongItem> items = p.getRecords().stream().map(w -> {
+        return rows.stream().map(w -> {
             StudentInfo s = students.get(w.getStudentId());
             KnowledgePoint kp = w.getKpId() == null ? null : kps.get(w.getKpId());
             return new ClassWrongItem(w.getId(), w.getStudentId(), s == null ? null : s.displayName(), w.getQuestionId(),
@@ -264,7 +299,6 @@ public class TeacherAnalyticsService {
                     w.getRepeatCount() == null ? 1 : w.getRepeatCount(), w.getMasteryStatus() == null ? 0 : w.getMasteryStatus(),
                     w.getSource(), w.getFirstAt());
         }).toList();
-        return new PageResult<>(items, p.getTotal(), page, size);
     }
 
     // ------------------------------------------------------------------ UC-T-05 学生个人学情

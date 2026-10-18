@@ -2,11 +2,11 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { http } from '@/api/http'
+import { http, download } from '@/api/http'
 import ClassWrongTable from '@/components/ClassWrongTable.vue'
 import { TYPE_LABEL, monthDayTime, mastery } from '@/utils/format'
 
-// UC-T-04 班级学情分析 + UC-T-03 班级错题集合
+// UC-T-04 班级学情分析 + UC-T-03 班级错题集合 + UC-T-13 导出（CSV / 打印成 PDF）
 const route = useRoute()
 const router = useRouter()
 const classes = ref([])
@@ -49,6 +49,24 @@ function compose() {
   router.push({ path: '/teacher/papers', query: { compose: 1, clazzId: clazzId.value, kpIds } })
 }
 
+const exporting = ref(false)
+async function exportCsv() {
+  exporting.value = true
+  try {
+    await download(`/teacher/classes/${clazzId.value}/export/analysis`, { period: period.value })
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    exporting.value = false
+  }
+}
+
+function printPdf() {
+  window.print()
+}
+
+const periodLabel = computed(() => PERIODS.find((p) => p.value === period.value)?.label)
+
 function showQuestion(q) {
   questionFilter.value = q.questionId
   tab.value = 'wrongs'
@@ -71,18 +89,23 @@ onMounted(async () => {
           <el-option v-for="c in classes" :key="c.id" :label="c.name" :value="c.id" />
         </el-select>
       </div>
+      <div v-if="clazz && tab === 'analysis'" class="tools no-print">
+        <el-button :loading="exporting" :disabled="!data" @click="exportCsv">导出 Excel</el-button>
+        <el-button :disabled="!data" @click="printPdf">打印 / 导出 PDF</el-button>
+      </div>
     </header>
+    <p v-if="clazz && data" class="print-only print-title serif">{{ clazz.name }} · 班级学情（{{ periodLabel }}）</p>
 
     <p v-if="!classes.length" class="empty-note">先创建班级、邀请学生，这里会汇总全班的错题和薄弱知识点。</p>
     <template v-else-if="clazz">
-      <div class="seg" role="tablist">
+      <div class="seg no-print" role="tablist">
         <button type="button" role="tab" :class="{ on: tab === 'analysis' }" @click="tab = 'analysis'">班级学情</button>
         <button type="button" role="tab" :class="{ on: tab === 'wrongs' }" @click="tab = 'wrongs'">班级错题</button>
       </div>
 
       <section v-if="tab === 'analysis'" v-loading="loading">
         <div class="period-line">
-          <div class="periods" role="radiogroup" aria-label="统计周期">
+          <div class="periods no-print" role="radiogroup" aria-label="统计周期">
             <button v-for="p in PERIODS" :key="p.value" type="button" role="radio" :aria-checked="period === p.value"
               :class="{ on: period === p.value }" @click="period = p.value">{{ p.label }}</button>
           </div>
@@ -118,7 +141,7 @@ onMounted(async () => {
             <section>
               <h2 class="section-title">
                 薄弱知识点
-                <el-button v-if="data.weakPoints.length" class="more" link type="primary" @click="compose">用这些知识点组卷</el-button>
+                <el-button v-if="data.weakPoints.length" class="more no-print" link type="primary" @click="compose">用这些知识点组卷</el-button>
               </h2>
               <el-table :data="data.weakPoints" empty-text="这个周期没有学生达到弱项标准（同一知识点累计错 3 次）。">
                 <el-table-column prop="kpName" label="知识点" min-width="110" />
@@ -163,8 +186,10 @@ onMounted(async () => {
 <style scoped>
 .page-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   margin-bottom: 16px;
 }
 
@@ -176,6 +201,7 @@ onMounted(async () => {
 
 .page-head h1 {
   font-size: 24px;
+  white-space: nowrap;
 }
 
 .class-pick {
@@ -302,6 +328,50 @@ onMounted(async () => {
 
   .figures > div:nth-child(n + 3) {
     border-top: 1px solid var(--rule);
+  }
+}
+
+.tools {
+  display: flex;
+  gap: 8px;
+}
+
+.print-only {
+  display: none;
+}
+
+/* 打印 / 另存为 PDF：只留学情内容，去掉侧栏和操作按钮 */
+@media print {
+  .no-print,
+  :global(.console > .side) {
+    display: none !important;
+  }
+
+  :global(.console) {
+    display: block !important;
+  }
+
+  .print-only {
+    display: block;
+  }
+
+  .print-title {
+    margin: 0 0 10px;
+    font-size: 20px;
+  }
+
+  .page-head h1,
+  .class-pick {
+    display: none;
+  }
+
+  .two-col {
+    display: block !important;
+  }
+
+  @page {
+    size: A4;
+    margin: 14mm 12mm;
   }
 }
 </style>

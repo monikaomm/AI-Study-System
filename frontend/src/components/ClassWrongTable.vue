@@ -1,7 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { http } from '@/api/http'
+import { http, download } from '@/api/http'
 import { useCatalogStore, kpOptions } from '@/stores/catalog'
 import { TYPE_LABEL, MASTERY_LABEL, monthDay } from '@/utils/format'
 
@@ -30,18 +30,20 @@ function iso(d) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 
+function query() {
+  return {
+    studentId: props.studentId ?? filters.studentId,
+    questionId: props.questionId,
+    kpId: filters.kpId,
+    from: filters.dates ? iso(filters.dates[0]) : undefined,
+    to: filters.dates ? iso(filters.dates[1]) : undefined,
+  }
+}
+
 async function load() {
   loading.value = true
   try {
-    const r = await http.get(`/teacher/classes/${props.clazzId}/wrong-questions`, {
-      studentId: props.studentId ?? filters.studentId,
-      questionId: props.questionId,
-      kpId: filters.kpId,
-      from: filters.dates ? iso(filters.dates[0]) : undefined,
-      to: filters.dates ? iso(filters.dates[1]) : undefined,
-      page: page.value,
-      size: SIZE,
-    })
+    const r = await http.get(`/teacher/classes/${props.clazzId}/wrong-questions`, { ...query(), page: page.value, size: SIZE })
     rows.value = r.records
     total.value = r.total
   } catch (e) {
@@ -54,6 +56,19 @@ async function load() {
 function reload() {
   page.value = 1
   load()
+}
+
+// UC-T-13：按当前筛选导出 CSV（Excel 可直接打开）；超过 1 万条时后端提示缩小范围
+const exporting = ref(false)
+async function exportCsv() {
+  exporting.value = true
+  try {
+    await download(`/teacher/classes/${props.clazzId}/export/wrong-questions`, query())
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    exporting.value = false
+  }
 }
 
 watch(() => [props.clazzId, props.questionId, props.studentId], reload)
@@ -81,6 +96,7 @@ defineExpose({ reload })
         只看题目 #{{ questionId }}
         <el-button link type="primary" @click="emit('clear-question')">取消</el-button>
       </span>
+      <el-button class="f-export" :loading="exporting" :disabled="!total" @click="exportCsv">导出 Excel（{{ total }} 条）</el-button>
     </div>
 
     <el-table v-loading="loading" :data="rows" row-key="id" empty-text="没有符合条件的错题。">
@@ -171,5 +187,9 @@ defineExpose({ reload })
 
 .pager {
   margin-top: 14px;
+}
+
+.f-export {
+  margin-left: auto;
 }
 </style>

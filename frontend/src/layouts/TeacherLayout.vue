@@ -13,7 +13,7 @@ const nav = [
   { key: 'analytics', to: '/teacher/analytics', label: '学情', icon: 'chart' },
   { key: 'papers', to: '/teacher/papers', label: '试卷与作业', icon: 'file' },
   { key: 'questions', to: '/teacher/questions', label: '题库', icon: 'books' },
-  { key: 'messages', to: '/teacher/messages', label: '家校', icon: 'chat' },
+  { key: 'messages', to: '/teacher/messages', label: '沟通', icon: 'chat' },
   { key: 'notifications', to: '/teacher/notifications', label: '消息', icon: 'bell' },
 ]
 

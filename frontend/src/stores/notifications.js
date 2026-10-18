@@ -12,7 +12,7 @@ export const useNotificationStore = defineStore('notifications', {
         // 角标取不到不影响页面
       }
     },
-    /** 家校消息未读数（教师 / 家长） */
+    /** 私聊消息未读数（教师 / 家长 / 学生） */
     async refreshMessages() {
       try {
         this.messages = (await http.get('/conversations/unread-count')).count

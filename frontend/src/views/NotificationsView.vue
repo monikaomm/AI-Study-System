@@ -33,6 +33,7 @@ function linkFor(n) {
     if (n.type === 'SYSTEM' && n.subType?.startsWith('JOIN_')) return '/student/classes'
     if (n.type === 'WEEKLY') return '/student/analysis'
     if (n.type === 'BIND') return '/student/parents'
+    if (n.type === 'FEEDBACK' && n.bizId) return `/student/messages/${n.bizId}`
   }
   if (auth.role === 'PARENT' && n.type === 'BIND') return '/parent/bindings'
   if (auth.role === 'PARENT' && n.type === 'FEEDBACK' && n.bizId) return `/parent/messages/${n.bizId}`

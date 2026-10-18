@@ -60,7 +60,7 @@
 ├── .env.example                     ← 部署用环境变量模板（复制为 .env 填写，.env 不提交）
 ├── deploy/mysql/02-demo-seed.sh     ← 数据库首次初始化时按开关导入演示数据
 ├── frontend/                        ← Vue 3 前端（学生 / 家长手机页 + 教师控制台），说明见 frontend/README.md；Dockerfile + nginx.conf
-├── backend/                         ← Spring Boot 3 后端（130 个接口），说明见 backend/README.md；Dockerfile
+├── backend/                         ← Spring Boot 3 后端（140 个接口），说明见 backend/README.md；Dockerfile
 │   ├── run-local.ps1                ← 本地启动（询问 MySQL 密码，不落盘）
 │   ├── run-tests.ps1                ← 跑全部测试（用独立的 study_plan_test 库）
 │   └── src/                         ← main：controller / service / mapper / entity；test：接口级集成测试
@@ -82,7 +82,7 @@
 | 实验二 | 软件设计基础（类图 / 顺序图） | ✅ 已交付 | 类图 + 6 张顺序图 `diagrams/exports/05~11`；**报告** `docs/reports/`（.doc 已填写 + 正文 .md） |
 | 实验三 | 原型设计 + 数据库设计 | 🟡 建表 SQL 30 张 + 演示数据已完成（用例覆盖 51/51），ER 图 / 原型待做 | `sql/schema.sql`、`sql/seed.sql`；ER 图用研构反推见 `sql/README.md` |
 | 实验四 | Git 与团队协作 | ⏳ 未开始 | 计划：按用例编号建 Issue |
-| 实验五~六 | 敏捷冲刺（编码） | ✅ 后端三轮 + 题库、消息中心、家长绑定、班级学情、错题重做、账号与隐私、家校沟通、AI 答疑、成绩 / 错题打印 / 成长档案、家长方案监督、Docker Compose 部署（270 个测试通过）+ 前端演示闭环（登录 → 录题 → 错题本 → 练习 → 弱项 / 方案 / 打卡 → 组卷布置 → 提交批阅 → 家长查看） | `backend/`：三端登录、做题判分、错题整理、拍照录题（Mock OCR）、弱项分析 / 学习方案 / 打卡、家长只读查看学情、**教师主线：班级管理 → 智能组卷 → 分层布置 → 批改讲评**；用例清单见 `backend/README.md` 第一节 |
+| 实验五~六 | 敏捷冲刺（编码） | ✅ 后端三轮 + 题库、消息中心、家长绑定、班级学情、错题重做、账号与隐私、家校沟通、AI 答疑、成绩 / 错题打印 / 成长档案、家长方案监督、Docker Compose 部署、师生通讯 / 消息确认 / 教学数据导出（282 个测试通过）+ 前端演示闭环（登录 → 录题 → 错题本 → 练习 → 弱项 / 方案 / 打卡 → 组卷布置 → 提交批阅 → 家长查看） | `backend/`：三端登录、做题判分、错题整理、拍照录题（Mock OCR）、弱项分析 / 学习方案 / 打卡、家长只读查看学情、**教师主线：班级管理 → 智能组卷 → 分层布置 → 批改讲评**；用例清单见 `backend/README.md` 第一节 |
 | 实验七 | 软件测试 | ⏳ 未开始 | 测试素材已备好：`docs/03` 第五节 |
 | 实验八 | 部署、评审、复盘 | ⏳ 未开始 | 架构见 `docs/01` 第 2.3 节 |
 
@@ -129,4 +129,4 @@ docker compose ps           # 三个服务都是 healthy / running 后
 - **接口文档**：默认关闭；演示时在 `.env` 设 `SWAGGER_ENABLED=true`，`docker compose up -d app` 后访问 http://localhost:8000/swagger-ui.html。
 - **健康检查**：`GET /api/health`（免登录，数据库可用才 200），compose 用它判断后端就绪，nginx 等后端就绪后才启动。
 - **时区**：`app`、`db` 容器都设 `TZ=Asia/Shanghai`；后端连库另外固定会话时区 +08:00，业务时钟固定 Asia/Shanghai。
-- **状态**：compose 栈尚未在有 Docker 的机器上实际跑通（编写时的机器没有 Docker），验收步骤见 `backend/README.md` 第七节。
+- **状态**：已在 Windows 11 + Docker Desktop 4.95.0（引擎 29.8.2，WSL2，compose v5.6.0）、MySQL 8.4.11，2026-10-18 上按上面的步骤验收通过（含 `down` / `up -d` 后数据与图片保留），详见 `backend/README.md` 第七节假设 96。
