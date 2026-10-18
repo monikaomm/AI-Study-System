@@ -160,7 +160,7 @@ public class AuthService {
         return toView(user);
     }
 
-    private void ensureNotLocked(User user, LocalDateTime now) {
+    void ensureNotLocked(User user, LocalDateTime now) {
         if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(now)) {
             long minutes = Math.max(1, (Duration.between(now, user.getLockedUntil()).toSeconds() + 59) / 60);
             throw new BizException(HttpStatus.TOO_MANY_REQUESTS, "ACCOUNT_LOCKED",
@@ -176,6 +176,11 @@ public class AuthService {
 
     /** 连续失败达到上限（默认 5 次）锁定 15 分钟，计数清零（UC-C-02 E3） */
     private void recordFailure(User user, LocalDateTime now) {
+        recordFailure(user, now, "BAD_CREDENTIALS", BAD_CREDENTIALS);
+    }
+
+    /** 同上，提示语可换（账号设置里核对登录密码时用，与登录共用同一个失败计数） */
+    void recordFailure(User user, LocalDateTime now, String code, String message) {
         int fails = (user.getFailCount() == null ? 0 : user.getFailCount()) + 1;
         if (fails >= loginCfg.getMaxFails()) {
             LocalDateTime until = now.plus(loginCfg.getLockDuration());
@@ -190,7 +195,7 @@ public class AuthService {
         userMapper.update(null, new LambdaUpdateWrapper<User>()
                 .eq(User::getId, user.getId())
                 .setSql("fail_count = fail_count + 1"));
-        throw new BizException(HttpStatus.BAD_REQUEST, "BAD_CREDENTIALS", BAD_CREDENTIALS);
+        throw new BizException(HttpStatus.BAD_REQUEST, code, message);
     }
 
     private LoginResponse loginSucceeded(User user, LocalDateTime now) {
@@ -202,7 +207,7 @@ public class AuthService {
         return issue(user);
     }
 
-    private LoginResponse issue(User user) {
+    LoginResponse issue(User user) {
         Role role = Role.valueOf(user.getRole());
         String token = jwtService.issue(user.getId(), role, user.getTokenVersion());
         return new LoginResponse(token, jwtService.ttlSeconds(), role.homePath(), toView(user));
@@ -218,7 +223,7 @@ public class AuthService {
         return new UserView(user.getId(), maskPhone(user.getPhone()), user.getRole(), user.getNickname());
     }
 
-    static String maskPhone(String phone) {
+    public static String maskPhone(String phone) {
         if (phone == null || phone.length() != 11) {
             return phone;
         }
