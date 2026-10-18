@@ -69,7 +69,8 @@ for (const [name, t] of Object.entries(tables)) {
 
 // ---------- 2) seed.sql ----------
 const seedPath = path.join(SQL_DIR, 'seed.sql');
-const seed = fs.readFileSync(seedPath, 'utf8');
+// catalog.sql（科目 / 知识点 / 公共题库）与 seed.sql（演示数据）一起检查
+const seed = [path.join(SQL_DIR, 'catalog.sql'), seedPath].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
 const insRe = /INSERT INTO\s+`([^`]+)`\s*\(([^)]*)\)\s*VALUES\s*([\s\S]*?);/g;
 let insCount = 0;
 while ((m = insRe.exec(seed))) {

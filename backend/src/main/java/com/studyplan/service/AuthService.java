@@ -14,6 +14,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.studyplan.common.BizException;
 import com.studyplan.config.AppProperties;
+import com.studyplan.dto.AuthDtos;
 import com.studyplan.dto.AuthDtos.LoginRequest;
 import com.studyplan.dto.AuthDtos.LoginResponse;
 import com.studyplan.dto.AuthDtos.RegisterRequest;
@@ -102,6 +103,38 @@ public class AuthService {
             profileMapper.insert(profile);
         }
         return issue(user);
+    }
+
+    /**
+     * 空库时创建首个账号（部署时不导入演示数据用，见 BootstrapAccount）：库里已有任何用户（含已注销）就不创建，返回 null。
+     * 手机号、密码规则与注册相同；学生同样建一条空档案。
+     */
+    @Transactional
+    public User createInitialAccount(String phone, String password, Role role, String nickname) {
+        if (!phone.matches(AuthDtos.PHONE_REGEX)) {
+            throw new IllegalArgumentException("BOOTSTRAP_PHONE 需为 11 位手机号");
+        }
+        if (!password.matches(AuthDtos.PASSWORD_REGEX)) {
+            throw new IllegalArgumentException("BOOTSTRAP_PASSWORD 需为 8~20 位、同时含字母和数字、不含空格");
+        }
+        if (userMapper.selectCount(null) > 0) {
+            return null;
+        }
+        User user = new User();
+        user.setPhone(phone);
+        user.setPasswordHash(passwordEncoder.encode(password));
+        user.setRole(role.name());
+        user.setNickname(blankToNull(nickname));
+        user.setStatus(1);
+        user.setFailCount(0);
+        user.setTokenVersion(1);
+        userMapper.insert(user);
+        if (role == Role.STUDENT) {
+            StudentProfile profile = new StudentProfile();
+            profile.setUserId(user.getId());
+            profileMapper.insert(profile);
+        }
+        return user;
     }
 
     /** 不加事务：失败计数必须立即落库，不能随异常回滚 */

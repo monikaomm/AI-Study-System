@@ -84,7 +84,7 @@
 │   ├── check-entity-schema.js    ← 自检：后端实体 ↔ schema.sql 表名/字段一致性
 │   ├── use-reference-diagrams.js ← 用参考版覆盖正式图（换版用）
 │   └── drawio-legacy/            ← 归档：早期用代码批量出图的生成器
-├── sql/                          ← schema.sql / seed.sql / README.md
+├── sql/                          ← schema.sql / catalog.sql / seed.sql / README.md
 ├── _archive/                     ← 历史版本与备份台账
 └── _temp/                        ← requirements/（原始材料）+ report/（报告流水线中间产物）
 ```

@@ -1,0 +1,17 @@
+# 云服务器用的叠加文件：docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# - 不在服务器上构建：镜像由本机 deploy/build-images.sh 打包、服务器上 docker load，按 .env 的 IMAGE_TAG 选版本；
+# - web 额外开 443，挂上 Let's Encrypt 证书目录与证书验证目录（宿主机上的 certbot 负责签发与续期）。
+# 需要 Docker Compose 2.24.4 及以上（!reset 语法）。
+services:
+  app:
+    build: !reset null
+    pull_policy: never
+
+  web:
+    build: !reset null
+    pull_policy: never
+    ports:
+      - "${WEB_TLS_PORT:-443}:443"
+    volumes:
+      - ${LETSENCRYPT_DIR:-/etc/letsencrypt}:/etc/letsencrypt:ro
+      - ${ACME_WEBROOT:-/var/www/certbot}:/var/www/certbot:ro

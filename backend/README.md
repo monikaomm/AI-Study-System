@@ -48,7 +48,7 @@ Java 17 + Spring Boot 3.5 + MyBatis-Plus 3.5 + MySQL，鉴权用 JWT，接口文
 
 ## 二、本地运行
 
-**准备**：JDK 17、本机 MySQL（已按 `sql/README.md` 建好 `study_plan` 库并导入 schema + seed）。不需要单独安装 Maven，`mvnw.cmd` 首次运行会自动下载。
+**准备**：JDK 17、本机 MySQL（已按 `sql/README.md` 建好 `study_plan` 库并导入 schema + catalog + seed）。不需要单独安装 Maven，`mvnw.cmd` 首次运行会自动下载。
 
 ```powershell
 cd backend
@@ -70,15 +70,15 @@ powershell -ExecutionPolicy Bypass -File .\run-tests.ps1                  # 全�
 powershell -ExecutionPolicy Bypass -File .\run-tests.ps1 -Test PlanApiTest       # 只跑一个类
 ```
 
-- 测试连本机 MySQL 的 **`study_plan_test`** 库（不存在会自动创建），用仓库里的 `sql/schema.sql` + `seed.sql` 建库，每个测试前重置数据；**不会动 `study_plan`**。
-- 当前 282 个测试，覆盖上面各用例的主流程、`docs/03-用例规约明细.md` 中的异常流与边界值，以及安全测试 S1、S2、S4~S10。实验七可直接引用测试名作为用例。
+- 测试连本机 MySQL 的 **`study_plan_test`** 库（不存在会自动创建），用仓库里的 `sql/schema.sql` + `catalog.sql` + `seed.sql` 建库，每个测试前重置数据；**不会动 `study_plan`**。
+- 当前 288 个测试，覆盖上面各用例的主流程、`docs/03-用例规约明细.md` 中的异常流与边界值，以及安全测试 S1、S2、S4~S10。实验七可直接引用测试名作为用例。
 
 | 测试类 | 覆盖 |
 |---|---|
 | `AuthApiTest`、`SecurityApiTest` | UC-C-01~03、S1、S8~S10 |
 | `PracticeApiTest`、`GradingServiceTest` | UC-S-02 判分规则与异常流 |
 | `WrongBookApiTest` | UC-S-04、S7 |
-| `PhotoEntryApiTest` | UC-S-05、S5 |
+| `PhotoEntryApiTest` | UC-S-05、S5；演示原图从安装包还原（只补缺、不覆盖、无记录不复制） |
 | `AnalysisApiTest` | UC-S-08 掌握度公式、时间衰减、周期、周报 |
 | `PlanApiTest` | UC-S-09 / 10：弱项 6/7/8 个、时长 9/10/120/121、连续 3 天规则、替换方案、打卡完成度 |
 | `ParentChildApiTest` | UC-P-04~06、S2、S4、可见范围 |
@@ -99,6 +99,8 @@ powershell -ExecutionPolicy Bypass -File .\run-tests.ps1 -Test PlanApiTest      
 | `DeploymentApiTest` | 部署（prod 配置叠加）：`/api/health` 免登录且其余接口仍要登录、验证码不随接口返回、Swagger 404、经代理同源（Host 或 X-Forwarded-Host 带浏览器主机）登录正常、代理改写 Host 且不带转发头时 403、开发来源 5173 不再放行 |
 | `CommsApiTest` | UC-T-11 / UC-P-10：师生私聊（双方称呼、同一会话复用、通知）、学生只能联系本班老师与老师只能联系本班学生（S6：班外与不存在同样 403）、长度 500/501、学生敏感词拦截不保存、离班后私聊 409 且历史可看；建群（默认全班、群名、30/31 字、班外学生 400、空班 409）、学生在群里发言、群消息不通知、家长不是成员 403、家校群家长只读、离班后群消失 / 403 / 409；拉人移人与不能移出群主、别人的群与不存在的群同样 403；确认收到（幂等、老师端"已确认"与通知、列表预览、新消息未确认再确认、自己的消息不算）、老师不能确认、群不需要确认、非成员 403、没有可确认的 409、学生确认、解绑后 409 |
 | `ExportApiTest` | UC-T-13：班级学情 CSV（BOM、文件名、各部分与学生行）、周期参数校验；班级错题 CSV 表头与行数、按日期 / 学生 / 知识点筛选、日期颠倒 400；引号转义与防公式注入；E4 恰好 1 万条可导出、10001 条 400 `EXPORT_TOO_LARGE` 且缩小范围后可导出；别的老师与不存在的班级同样 403、学生 / 家长 403、非本班学生 403 |
+| `BootstrapApiTest` | 不要演示数据的部署：空库（只有基础数据）按 `BOOTSTRAP_*` 创建首个账号并能登录、学生账号带空档案、已有用户时不创建、没配置时什么也不做、密码 / 手机号 / 角色（含 ADMIN）不合法时启动失败 |
+| `DemoServerConfigTest` | prod 配置下仍可用 `SMS_EXPOSE_CODE=true` 打开"验证码随接口返回"（演示服务器） |
 | `EntityMappingTest`、`ClockConsistencyTest` | 30 张表映射、应用时钟与数据库一致 |
 
 ## 四、配置（全部来自环境变量，仓库里没有任何真实密码）
@@ -322,7 +324,7 @@ src/main/java/com/studyplan/
 89. 同源与跨域：前端与接口经 nginx 同源访问，prod 默认不放行任何跨域来源（`CORS_ORIGINS` 默认空）。关键是 nginx 必须把浏览器看到的主机与端口传给后端（`proxy_set_header Host $http_host` 与 `X-Forwarded-Host`，后端开启 `server.forward-headers-strategy=framework`）；nginx 默认的 `Host: app:8080` 会让所有带 Origin 的 POST 被判为跨域、返回 403 "Invalid CORS request"。`DeploymentApiTest` 与本机 prod 实测都覆盖了这一点。
 90. nginx：`client_max_body_size 100m`（拍照录题 9 张 × 10MB，nginx 默认 1MB 会 413）；前端路由是 history 模式，`try_files $uri $uri/ /index.html` 让刷新深层地址不 404；`/assets/` 长缓存、`index.html` 不缓存；`proxy_read_timeout 60s`（AI 8 秒、OCR 10 秒有余量）。
 91. 启动顺序：`db` 健康检查用 `mysqladmin ping -h 127.0.0.1`（走 TCP；初始化阶段的临时实例只开 socket，ping socket 会在建表完成前就报健康）；`app` 用 `depends_on: condition: service_healthy` 等 `db`；`app` 自己的健康检查打 `GET /api/health`（免登录，`SELECT 1` 成功才 200，否则 503），`web` 等 `app` 健康后才启动。没有引入 actuator。
-92. 初始化与数据：`sql/schema.sql` 挂为 `docker-entrypoint-initdb.d/01-schema.sql`；演示数据由 `deploy/mysql/02-demo-seed.sh` 按 `LOAD_DEMO_DATA`（`.env.example` 里为 `true`，正式部署改 `false`）决定是否导入 `sql/seed.sql`，只在数据卷第一次初始化时运行。用环境变量开关而不是 compose profile：profile 只能开关整个服务，不能开关某个挂载；单独起一个导入服务又会在每次 `up` 时重复导入。MySQL 数据与上传文件用命名卷 `mysql-data`、`uploads`。后端连库用 `MYSQL_USER` 建的普通账号，不用 root。
+92. 初始化与数据：`sql/schema.sql` 挂为 `docker-entrypoint-initdb.d/01-schema.sql`；演示数据由 `deploy/mysql/03-demo-seed.sh`（原 02，见假设 108）按 `LOAD_DEMO_DATA`（`.env.example` 里为 `true`，正式部署改 `false`）决定是否导入 `sql/seed.sql`，只在数据卷第一次初始化时运行。用环境变量开关而不是 compose profile：profile 只能开关整个服务，不能开关某个挂载；单独起一个导入服务又会在每次 `up` 时重复导入。MySQL 数据与上传文件用命名卷 `mysql-data`、`uploads`。后端连库用 `MYSQL_USER` 建的普通账号，不用 root。
 93. 配置：`application-prod.yml` 只覆盖与开发不同的部分（验证码不随接口返回、Swagger 默认关、CORS 默认空、转发头），由 compose 设 `SPRING_PROFILES_ACTIVE=prod` 启用——`spring.profiles.active` 不能写在 profile 专属文件里，Spring Boot 会启动报错。所有密码与密钥只来自 `.env`（模板 `.env.example` 已提交、不含真实值；`.env` 在 `.gitignore` 中），必填项为空时 compose 直接报错。Swagger 演示时设 `SWAGGER_ENABLED=true` 后重启 `app`。
 94. 时区：`app` 与 `db` 容器都设 `TZ=Asia/Shanghai`（后端镜像装了 tzdata）；后端连接串仍固定会话时区 +08:00、业务时钟固定 Asia/Shanghai，所以即使容器时区没生效，业务时间也不会错，只影响日志与 seed 里 `NOW()` 的值。不改宿主机或本机 MySQL 的时区设置。
 95. **CI 暂缓**：仓库在 Gitee，GitHub Actions 不会运行；Gitee Go 流水线要有 MySQL 服务才能跑本项目的集成测试（测试连真实 MySQL），本轮先保证 compose 栈可用，CI 留到实验八与云端部署一起做。目前在本机用 `run-tests.ps1` 跑全部测试。
@@ -338,3 +340,19 @@ src/main/java/com/studyplan/
 101. 数据导出（UC-T-13）只做 CSV，不引入 Excel / PDF 库：CSV 用 UTF-8 带 BOM、CRLF 换行，Excel 直接双击打开不乱码；文本单元格以 `= + - @` 开头时加单引号，防止学生写的内容在 Excel 里被当成公式执行（CSV 注入）。PDF 由前端学情页"打印 / 导出 PDF"（浏览器另存为 PDF）生成，打印时隐藏侧栏与按钮。
 102. 班级学情导出的数字与页面上的班级学情（UC-T-04）同一套计算（只算本班学科）；"学生"部分每人一行：新增错题、作答题数、正确率、弱项知识点，与教师看到的学生个人学情（UC-T-05）一致。高频错题最多 50 道。
 103. 班级错题导出与"班级错题集合"同样的筛选（学生、题目、知识点含下级、录入日期），不分页；超过 1 万条返回 400 `EXPORT_TOO_LARGE`（`data` 为实际条数），提示按学生、知识点或日期缩小范围——即 UC-T-04 的 E4（假设 37 当时留到本轮）。
+
+### 全面检查后的修正（上云前，2026-10-18）
+
+104. 演示数据里的两张错题原图（`file_record` 1、2）以前在仓库里不存在，导入演示数据后原图一律 404。现在把两张示例图打包在 `src/main/resources/demo-uploads/`，启动时（`service/DemoUploads`）只在"有 `file_record` 指向它、上传目录里还没有"时复制过去，已有文件不覆盖、没有记录指向的不复制；种子里的 `size_bytes` 改成实际大小。附带效果：待确认的那张拍照错题，OCR 重试任务会在启动约 1 分钟后完成识别（仍需学生确认才进错题本）。
+105. 部署加固：nginx 隐藏版本号、加 `X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`、`Referrer-Policy` 响应头（API、静态文件、前端路由回落都带上）；没有加 CSP（Vant / Element Plus 有行内样式，贸然加容易把页面弄坏，留待上线后按需收紧）。容器日志轮转 10MB × 5；后端容器内存上限默认 768MB，避免 JVM 按整机内存定堆、与 MySQL 抢内存。
+106. 备份：`deploy/backup.sh` 导出数据库（`mysqldump --single-transaction`，gzip）与上传目录（tar.gz），每类保留 14 份，任何一步失败都删掉半截文件并报错；已在本机 compose 栈上实测备份与还原（删数据、删图片后还原恢复）。
+107. 本轮检查过、确认无需改的：所有 `/api/student|teacher|parent/**` 接口按路径前缀与 `@RequireRole` 限定角色，共用接口在服务层校验成员 / 归属；业务时间都走注入的北京时间时钟，定时任务指定 Asia/Shanghai；拼接进 SQL 的只有 `Long` 型 id；多步写操作都在事务里（AI 答疑的"先存待回答记录"是有意不放在同一事务）；未处理异常只记日志、不向前端暴露堆栈；上传按文件头判断类型并防路径穿越；JWT 密钥不足 32 字节拒绝启动；`npm audit` 生产依赖 0 漏洞；三端所有页面与页内标签逐一打开，无前端报错与意外的接口错误。
+
+### 上云准备（2026-10-18）
+
+108. 基础数据与演示数据分开：科目、知识点、30 道公共题拆到 `sql/catalog.sql`（id 不变），任何部署都导入（compose 初始化顺序 01 建表 → 02 基础数据 → 03 演示数据开关）；`seed.sql` 只留演示数据。此前 `LOAD_DEMO_DATA=false` 时库里连科目都没有，即使能登录也无法建班、练习。测试库、`run-verify.ps1`、`check-seed.js` / `check-sql.js` 一并改为先 catalog 后 seed。
+109. 首个账号：本系统没有管理后台，不导入演示数据时库里没有任何用户。`.env` 设 `BOOTSTRAP_PHONE` / `BOOTSTRAP_PASSWORD`（可选 `BOOTSTRAP_ROLE`，默认 TEACHER；`BOOTSTRAP_NICKNAME`）后，后端启动时**仅当库里一个用户都没有**才创建该账号，之后学生、家长自行注册；变量留着也不会再起作用，不构成后门。手机号 / 密码规则与注册相同，不合法或角色不是 TEACHER / STUDENT / PARENT 时启动失败（不静默跳过）。
+110. 演示服务器的验证码：prod 配置的 `app.sms.expose-code` 改为读 `SMS_EXPOSE_CODE`（默认仍是 false），演示服务器没有真实短信时可设为 true，注册 / 找回密码页自动填入验证码，页面提示文案改为"演示环境不发短信"。正式上线接真实短信时保持 false。
+111. 站点访问密码（Basic Auth）：`.env` 设 `BASIC_AUTH_USER` / `BASIC_AUTH_PASSWORD` 后，nginx 对页面要求 Basic Auth（密码在容器启动时用 SHA-512 crypt 写入，不落在镜像里）。接口不能再用 Basic Auth——浏览器调接口时 `Authorization` 头已经是登录 token（Bearer），两者会冲突——改为检查打开页面时下发的 HttpOnly、SameSite=Strict（HTTPS 下加 Secure）cookie，值由访问账号密码算出（重启 nginx 不变，不知道密码算不出）；没有这个 cookie 的接口请求返回 403 `SITE_LOCKED`。证书验证路径 `/.well-known/acme-challenge/` 不要密码。
+112. HTTPS：nginx 启动脚本（`frontend/nginx/40-study-plan.sh`）在设置了 `TLS_DOMAIN` 且 `/etc/letsencrypt/live/<域名>/` 下有证书时，生成 443 server（TLS 1.2 / 1.3、HSTS）并把 80 改为跳转 + 证书验证；没有证书时只开 HTTP 并在日志里提示，先启动、再用宿主机 certbot（webroot 方式）签证书、`restart web` 即切到 HTTPS。续期靠 certbot 自带的 systemd 定时器 + deploy hook 里 `nginx -s reload`。
+113. 云服务器不构建镜像：本机 `deploy/build-images.sh` 构建 `study-plan-app:<日期>`、`study-plan-web:<日期>` 并 `docker save | gzip`（约 120 MB），连同配置包上传；服务器叠加 `docker-compose.prod.yml`（去掉 build、开 443、挂证书目录），`.env` 的 `IMAGE_TAG` 选版本，回滚 = 改回上一个标签再 `up -d`（只换程序不动数据）。`.env` 里写 `COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml`，服务器上直接 `docker compose` 即可。以上在本机用独立的 compose 项目按手册完整演练过（自签证书模拟 HTTPS、删掉本地镜像后从镜像包载入、无演示数据 + 首个账号登录并建班、回滚）；真实云主机、DNS、Let's Encrypt 签发与续期要在服务器上按 `deploy/RUNBOOK.md` 执行时才能验证。
