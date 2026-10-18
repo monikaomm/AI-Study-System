@@ -11,6 +11,8 @@ app:
     expose-code: true
   upload:
     dir: target/test-uploads
+  ai:
+    timeout: 500ms
   ocr:
     retry-job-enabled: false
   analysis:

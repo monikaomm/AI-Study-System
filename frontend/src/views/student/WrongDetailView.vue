@@ -5,6 +5,7 @@ import { showToast, showConfirmDialog } from 'vant'
 import { http } from '@/api/http'
 import MobilePage from '@/components/MobilePage.vue'
 import AuthImage from '@/components/AuthImage.vue'
+import AskAi from '@/components/AskAi.vue'
 import { useCatalogStore, kpOptions } from '@/stores/catalog'
 import { TYPE_LABEL, MASTERY_LABEL, monthDay, mastery } from '@/utils/format'
 
@@ -160,6 +161,14 @@ onMounted(load)
           <span class="muted small">首次录入</span>
           <span>{{ monthDay(w.firstAt) }}</span>
         </div>
+      </section>
+
+      <section class="block">
+        <h2 class="section-title">
+          问 AI
+          <router-link class="more" to="/student/qa">全部答疑记录</router-link>
+        </h2>
+        <AskAi :target="{ wrongQuestionId: w.id }" />
       </section>
 
       <section class="block">

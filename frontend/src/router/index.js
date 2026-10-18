@@ -29,6 +29,7 @@ const routes = [
       { path: 'notifications', component: () => import('@/views/NotificationsView.vue') },
       { path: 'account', component: () => import('@/views/AccountView.vue') },
       { path: 'privacy', component: S('PrivacyView') },
+      { path: 'qa', component: S('QaView') },
     ],
   },
   {

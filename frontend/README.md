@@ -49,6 +49,8 @@ npm run dev
 | 教师 | 账号 `/teacher/account`（侧栏底部点名字） | 昵称、头像、修改密码、更换手机号、注销（名下有班级时会提示先处理班级） |
 | 教师 | 家校 `/teacher/messages`（侧栏"家校"带未读数） | 左侧会话、右侧对话；"给家长发反馈"选班级 → 学生 → 家长，可附学情卡片（没有家长时提示）；"班级通知"发给全班学生和家长 |
 | 家长 | 老师消息 `/parent/messages`（首页"老师消息"带未读数） | 会话列表、联系孩子的任课老师；对话页看老师的反馈与学情卡片并回复；消息中心里的老师消息可直接点进对话 |
+| 学生 | 错题详情 → 问 AI；AI 答疑 `/student/qa`（"我的"里也有入口） | 针对这道错题或某个知识点提问，返回分步讲解并标注"AI 生成，仅供参考"；超时时提示稍后再试并可重发；敏感内容、太频繁时给出提示；答疑记录列表 |
+| 家长 | 孩子学情 → 答疑 | 只读查看孩子的 AI 答疑（问题、讲解、时间），按知识点筛选；孩子没开放时提示；没有回复或提问入口 |
 
 ## 三、对接约定
 
@@ -78,8 +80,8 @@ src/
 ├── stores/              auth（登录态）、catalog（科目与知识点缓存）、notifications（未读数）
 ├── router/              路由与角色守卫
 ├── layouts/             学生（底部导航）、教师（侧栏）、家长
-├── components/          AppIcon、MobilePage、AnswerSheet（作答）、ResultSheet（批改结果）、AuthImage、BellButton（消息入口）、ClassWrongTable（班级错题集合）、ChatThread（家校对话）
-├── views/student/       首页、拍照录题、错题本（含回收站）、练习、作业、我的班级、家长绑定、家长可见范围、弱项分析、学习方案
+├── components/          AppIcon、MobilePage、AnswerSheet（作答）、ResultSheet（批改结果）、AuthImage、BellButton（消息入口）、ClassWrongTable（班级错题集合）、ChatThread（家校对话）、AskAi / QaAnswer（AI 答疑）
+├── views/student/       首页、拍照录题、错题本（含回收站）、练习、作业、我的班级、家长绑定、家长可见范围、AI 答疑、弱项分析、学习方案
 ├── views/NotificationsView.vue  学生 / 家长共用的消息页
 ├── views/AccountView.vue        学生 / 家长共用的"我的"（账号管理）
 ├── views/teacher/       班级、试卷列表、组卷弹窗、试卷详情（布置 / 提交 / 批阅 / 讲评）、题库、消息、学情、学生个人学情、账号、家校
@@ -90,6 +92,6 @@ src/
 
 ## 六、还没做
 
-- AI 答疑、管理后台（含题目审核，P2；目前新题都是"未审核可用"）。
+- 管理后台（含题目审核、内容审核，P2；目前新题都是"未审核可用"）。
 - 题目配图上传（录入只支持文字题干）；Excel `.xlsx` 直接导入（目前要先另存为 CSV）。
 - 没有前端自动化测试。
