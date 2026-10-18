@@ -1,7 +1,7 @@
 ﻿<#
   运行后端全部测试（Windows PowerShell 5.1 / PowerShell 7 均可）
 
-  测试连本机 MySQL 的 study_plan_test 库（不存在会自动创建），每个测试前用 sql\schema.sql + seed.sql 重建，
+  测试连本机 MySQL 的 study_plan_test 库（不存在会自动创建），每个测试前用 sql\schema.sql + catalog.sql + seed.sql 重建，
   不会动正式库 study_plan。
 
   用法（在 backend 目录）：

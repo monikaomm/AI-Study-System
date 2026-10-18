@@ -22,6 +22,20 @@ public class AppProperties {
     private Analysis analysis = new Analysis();
     private Plan plan = new Plan();
     private Paper paper = new Paper();
+    private Bootstrap bootstrap = new Bootstrap();
+
+    /**
+     * 首个账号（不导入演示数据的部署用）：库里一个用户都没有时，启动时按这里创建一个账号；已有任何用户则什么也不做。
+     * 只来自环境变量 BOOTSTRAP_PHONE / BOOTSTRAP_PASSWORD / BOOTSTRAP_ROLE / BOOTSTRAP_NICKNAME，用完可从 .env 删掉。
+     */
+    @Data
+    public static class Bootstrap {
+        private String phone;
+        private String password;
+        /** TEACHER（默认）/ STUDENT / PARENT；本系统没有管理员角色，第一个账号一般是老师 */
+        private String role = "TEACHER";
+        private String nickname;
+    }
 
     @Data
     public static class Paper {
