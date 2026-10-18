@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.studyplan.common.ApiResponse;
+import com.studyplan.dto.MessageDtos.AckResult;
 import com.studyplan.dto.MessageDtos.ConversationView;
 import com.studyplan.dto.MessageDtos.MessagePage;
 import com.studyplan.dto.MessageDtos.MessageView;
@@ -25,10 +26,10 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
-@Tag(name = "家校沟通 · 会话", description = "UC-T-12 / UC-P-08：教师与家长共用；只能看自己参与的会话，否则 403")
+@Tag(name = "家校沟通 · 会话", description = "UC-T-12 / UC-P-08 / UC-T-11 / UC-P-10：教师、家长、学生共用；只能看自己参与的会话，否则 403")
 @RestController
 @RequestMapping("/api/conversations")
-@RequireRole({Role.TEACHER, Role.PARENT})
+@RequireRole({Role.TEACHER, Role.PARENT, Role.STUDENT})
 public class ConversationController {
 
     private final MessageService messages;
@@ -57,9 +58,17 @@ public class ConversationController {
 
     @Operation(summary = "回复",
             description = "1~500 字（E2）；每人每分钟最多 10 条，超过 429 TOO_FREQUENT（E3）；家长已解绑 409 PARENT_UNBOUND 不投递（E4）；"
-                    + "对方已注销 409 PEER_GONE；群聊只有创建的老师能发 409 READ_ONLY")
+                    + "对方已注销 409 PEER_GONE；群聊里家长只读 409 READ_ONLY；师生群里学生成员离开班级 409 NOT_IN_CLASS；老师与已离班学生的私聊 409 NOT_IN_CLASS；学生消息含敏感内容 400 SENSITIVE_CONTENT")
     @PostMapping("/{id}/messages")
     public ApiResponse<MessageView> reply(@PathVariable Long id, @Valid @RequestBody SendRequest req) {
         return ApiResponse.ok(messages.reply(UserContext.userId(), id, req.content()));
+    }
+
+    @Operation(summary = "确认收到老师的消息（UC-P-10）",
+            description = "家长 / 学生在私聊里确认此前老师发来的全部消息，老师端对应消息显示「已确认」并收到通知；"
+                    + "没有新消息时幂等返回上一次确认（created=false）；老师不能确认、群消息不需要确认 400；老师还没发消息 409 NOTHING_TO_CONFIRM")
+    @PostMapping("/{id}/ack")
+    public ApiResponse<AckResult> ack(@PathVariable Long id) {
+        return ApiResponse.ok(messages.acknowledge(UserContext.userId(), id));
     }
 }

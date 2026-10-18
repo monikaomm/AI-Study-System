@@ -207,7 +207,9 @@ class MessageApiTest extends ApiTestBase {
         postJson("/api/teacher/feedback", other, feedback(1, 3, "你好", false)).andExpect(status().isForbidden());
         getWith("/api/teacher/classes/1/parents", other).andExpect(status().isForbidden());
         postJson("/api/teacher/classes/1/notices", other, Map.of("title", "x", "content", "y")).andExpect(status().isForbidden());
-        getWith(C, studentToken()).andExpect(status().isForbidden());
+        // UC-T-11 起学生也有会话（与本班老师），但看不到不属于自己的会话
+        getWith(C, studentToken()).andExpect(status().isOk());
+        getWith(C + "/1/messages", studentToken()).andExpect(status().isForbidden());
         getWith(C + "/1/messages", null).andExpect(status().isUnauthorized());
     }
 }

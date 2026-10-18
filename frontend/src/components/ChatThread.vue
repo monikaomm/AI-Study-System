@@ -1,9 +1,11 @@
 <script setup>
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { http } from '@/api/http'
+import { useAuthStore } from '@/stores/auth'
 import { monthDayTime, mastery } from '@/utils/format'
 
-// 家校沟通的一段对话（教师端桌面、家长端手机共用）：不做聊天气泡，按作业本的样子一条条往下记，自己发的左边一道墨绿竖线
+// 一段对话（教师端桌面、家长 / 学生端手机共用）：不做聊天气泡，按作业本的样子一条条往下记，自己发的左边一道墨绿竖线。
+// 私聊里家长 / 学生可以对老师的消息"确认收到"（UC-P-10），老师那边对应消息显示"已确认"。
 const props = defineProps({ conversationId: { type: [Number, String], required: true } })
 const emit = defineEmits(['loaded', 'sent', 'error'])
 
@@ -15,6 +17,25 @@ const text = ref('')
 const sending = ref(false)
 const sendError = ref('')
 const listEl = ref(null)
+const auth = useAuthStore()
+const acking = ref(false)
+
+// 家长 / 学生在私聊里还有老师发来、没确认的消息时，显示"确认收到"
+const needsConfirm = computed(() => auth.role !== 'TEACHER' && conv.value?.type === 'PRIVATE' && conv.value?.canSend
+  && messages.value.some((m) => !m.mine && m.contentType !== 'ACK' && !m.confirmed))
+
+async function confirm() {
+  acking.value = true
+  try {
+    await http.post(`/conversations/${props.conversationId}/ack`)
+    await load()
+    emit('sent')
+  } catch (e) {
+    sendError.value = e.message
+  } finally {
+    acking.value = false
+  }
+}
 
 async function load(older = false) {
   loading.value = true
@@ -69,11 +90,16 @@ defineExpose({ reload: () => load() })
     <div ref="listEl" class="list">
       <button v-if="hasMore" type="button" class="link-btn more small" :disabled="loading" @click="load(true)">更早的消息</button>
       <p v-if="!loading && !messages.length" class="muted small empty">还没有消息。</p>
-      <article v-for="m in messages" :key="m.id" class="msg" :class="{ mine: m.mine }">
+      <template v-for="m in messages" :key="m.id">
+      <p v-if="m.contentType === 'ACK'" class="ack small muted">
+        {{ m.mine ? '我' : m.senderName || '对方' }} 已确认收到 · {{ monthDayTime(m.sendTime) }}
+      </p>
+      <article v-else class="msg" :class="{ mine: m.mine }">
         <header class="meta small">
           <span class="who">{{ m.mine ? '我' : m.senderName || '对方' }}</span>
           <span class="muted">{{ monthDayTime(m.sendTime) }}</span>
           <span v-if="m.mine && conv?.type === 'PRIVATE'" class="muted">· {{ m.read ? '已读' : '未读' }}</span>
+          <span v-if="m.mine && m.confirmed" class="confirmed">· 已确认</span>
         </header>
         <p class="content">{{ m.content }}</p>
         <section v-if="m.contentType === 'CARD'" class="card">
@@ -90,6 +116,12 @@ defineExpose({ reload: () => load() })
           <p v-else class="muted small">学情卡片已不可查看（绑定已解除或学生已离开班级）。</p>
         </section>
       </article>
+      </template>
+    </div>
+
+    <div v-if="needsConfirm" class="confirm-bar">
+      <span class="small muted">看完了可以告诉老师一声</span>
+      <button type="button" class="btn btn--ghost btn--sm" :disabled="acking" @click="confirm">{{ acking ? '确认中…' : '确认收到' }}</button>
     </div>
 
     <form v-if="conv?.canSend !== false" class="composer" novalidate @submit.prevent="send">
@@ -99,7 +131,7 @@ defineExpose({ reload: () => load() })
         <button class="btn btn--sm" type="submit" :disabled="sending">{{ sending ? '发送中…' : '发送' }}</button>
       </div>
     </form>
-    <p v-else class="muted small readonly">{{ conv?.type === 'GROUP' ? '这个群只有建群的老师能发言。' : '对方账号已注销，不能再发送。' }}</p>
+    <p v-else class="muted small readonly">{{ conv?.type === 'GROUP' ? '这个群只有建群的老师能发言。' : '对方账号已注销，或已不在同一个班 / 不再绑定，不能再发送。' }}</p>
   </div>
 </template>
 
@@ -193,5 +225,24 @@ defineExpose({ reload: () => load() })
 
 .readonly {
   margin: 10px 0 0;
+}
+
+/* 确认收到：一行小字，不占一条消息的位置 */
+.ack {
+  margin: 0;
+  padding: 6px 0 6px 12px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.confirmed {
+  color: var(--accent);
+}
+
+.confirm-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
 }
 </style>
