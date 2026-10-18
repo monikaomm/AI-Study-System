@@ -47,6 +47,8 @@ npm run dev
 | 学生 | 家长能看哪些学情 `/student/privacy` | 默认设置四项开关；每位家长"跟随默认 / 单独设置"，单独设置时逐项开关；保存即生效 |
 | 家长 | 绑定页"改称呼"、孩子页右上角切换孩子 | 绑定了多个孩子时，在孩子学情页直接切换 |
 | 教师 | 账号 `/teacher/account`（侧栏底部点名字） | 昵称、头像、修改密码、更换手机号、注销（名下有班级时会提示先处理班级） |
+| 教师 | 家校 `/teacher/messages`（侧栏"家校"带未读数） | 左侧会话、右侧对话；"给家长发反馈"选班级 → 学生 → 家长，可附学情卡片（没有家长时提示）；"班级通知"发给全班学生和家长 |
+| 家长 | 老师消息 `/parent/messages`（首页"老师消息"带未读数） | 会话列表、联系孩子的任课老师；对话页看老师的反馈与学情卡片并回复；消息中心里的老师消息可直接点进对话 |
 
 ## 三、对接约定
 
@@ -76,18 +78,18 @@ src/
 ├── stores/              auth（登录态）、catalog（科目与知识点缓存）、notifications（未读数）
 ├── router/              路由与角色守卫
 ├── layouts/             学生（底部导航）、教师（侧栏）、家长
-├── components/          AppIcon、MobilePage、AnswerSheet（作答）、ResultSheet（批改结果）、AuthImage、BellButton（消息入口）、ClassWrongTable（班级错题集合）
+├── components/          AppIcon、MobilePage、AnswerSheet（作答）、ResultSheet（批改结果）、AuthImage、BellButton（消息入口）、ClassWrongTable（班级错题集合）、ChatThread（家校对话）
 ├── views/student/       首页、拍照录题、错题本（含回收站）、练习、作业、我的班级、家长绑定、家长可见范围、弱项分析、学习方案
 ├── views/NotificationsView.vue  学生 / 家长共用的消息页
 ├── views/AccountView.vue        学生 / 家长共用的"我的"（账号管理）
-├── views/teacher/       班级、试卷列表、组卷弹窗、试卷详情（布置 / 提交 / 批阅 / 讲评）、题库、消息、学情、学生个人学情、账号
-├── views/parent/        孩子列表、绑定孩子、孩子学情（只读）
+├── views/teacher/       班级、试卷列表、组卷弹窗、试卷详情（布置 / 提交 / 批阅 / 讲评）、题库、消息、学情、学生个人学情、账号、家校
+├── views/parent/        孩子列表、绑定孩子、孩子学情（只读）、老师消息与对话
 ├── styles/              tokens.css（设计变量）、base.css（通用样式）
 └── utils/               日期格式（含剩余小时）、批次号、409 确认
 ```
 
 ## 六、还没做
 
-- AI 答疑、管理后台（含题目审核，P2；目前新题都是"未审核可用"）、家校沟通私信。
+- AI 答疑、管理后台（含题目审核，P2；目前新题都是"未审核可用"）。
 - 题目配图上传（录入只支持文字题干）；Excel `.xlsx` 直接导入（目前要先另存为 CSV）。
 - 没有前端自动化测试。

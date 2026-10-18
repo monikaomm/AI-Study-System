@@ -13,11 +13,15 @@ const nav = [
   { key: 'analytics', to: '/teacher/analytics', label: '学情', icon: 'chart' },
   { key: 'papers', to: '/teacher/papers', label: '试卷与作业', icon: 'file' },
   { key: 'questions', to: '/teacher/questions', label: '题库', icon: 'books' },
+  { key: 'messages', to: '/teacher/messages', label: '家校', icon: 'chat' },
   { key: 'notifications', to: '/teacher/notifications', label: '消息', icon: 'bell' },
 ]
 
 const notes = useNotificationStore()
-onMounted(() => notes.refresh())
+onMounted(() => {
+  notes.refresh()
+  notes.refreshMessages()
+})
 
 function logout() {
   auth.clear()
@@ -34,6 +38,7 @@ function logout() {
           <AppIcon :name="n.icon" :size="18" />
           {{ n.label }}
           <span v-if="n.key === 'notifications' && notes.unread" class="count num">{{ notes.unread > 99 ? '99+' : notes.unread }}</span>
+          <span v-if="n.key === 'messages' && notes.messages" class="count num">{{ notes.messages > 99 ? '99+' : notes.messages }}</span>
         </router-link>
       </nav>
       <div class="me">
