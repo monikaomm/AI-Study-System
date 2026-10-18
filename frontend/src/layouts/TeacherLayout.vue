@@ -37,7 +37,7 @@ function logout() {
         </router-link>
       </nav>
       <div class="me">
-        <span>{{ auth.user?.nickname }}</span>
+        <router-link to="/teacher/account" class="me-name" :class="{ on: route.meta.nav === 'account' }">{{ auth.user?.nickname || '账号' }}</router-link>
         <button class="link-btn small" type="button" @click="logout">退出</button>
       </div>
     </aside>
@@ -115,6 +115,15 @@ function logout() {
   font-weight: 600;
 }
 
+.me-name {
+  color: var(--ink);
+}
+
+.me-name.on {
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .me {
   display: flex;
   justify-content: space-between;
@@ -131,7 +140,7 @@ function logout() {
 
 @media (max-width: 720px) {
   .console {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .side {
@@ -151,13 +160,18 @@ function logout() {
   }
 
   .brand .muted,
-  .me > span {
+  .me > .me-name {
     display: none;
   }
 
+  /* 窄屏：导航在一行里横向滚动，不撑宽整页 */
   nav {
     display: flex;
+    flex: 1;
     gap: 4px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
   .nav {

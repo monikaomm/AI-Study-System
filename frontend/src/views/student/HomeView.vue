@@ -85,6 +85,7 @@ function logout() {
       </div>
       <span class="head-actions">
         <BellButton to="/student/notifications" />
+        <router-link to="/student/account" class="icon-btn" aria-label="我的"><AppIcon name="user" :size="20" /></router-link>
         <button class="icon-btn" type="button" aria-label="退出登录" @click="logout">
           <AppIcon name="logout" :size="20" />
         </button>

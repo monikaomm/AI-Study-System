@@ -17,6 +17,10 @@ public final class BindingDtos {
             @Size(max = 16, message = "关系不能超过 16 个字") String relation) {
     }
 
+    /** 家长改"我是孩子的…"（UC-P-09 管理多个孩子）；空字符串表示清空 */
+    public record RelationRequest(@Size(max = 16, message = "关系不能超过 16 个字") String relation) {
+    }
+
     public record RejectBindRequest(@Size(max = 64, message = "拒绝原因不能超过 64 个字符") String reason) {
     }
 

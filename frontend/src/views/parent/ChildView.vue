@@ -1,13 +1,20 @@
 <script setup>
-import { onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { http } from '@/api/http'
 import MobilePage from '@/components/MobilePage.vue'
 import { TYPE_LABEL, MASTERY_LABEL, monthDay, weekday, mastery } from '@/utils/format'
 
 // 家长只读查看（决策 D1：不能修改学习方案与错题；受孩子设置的可见范围约束）
 const route = useRoute()
+const router = useRouter()
 const sid = route.params.id
+const children = ref([])
+const current = computed(() => children.value.find((c) => String(c.studentId) === String(sid)))
+
+function switchChild(e) {
+  router.replace(`/parent/children/${e.target.value}`)
+}
 const tab = ref('plan')
 const TABS = [
   { k: 'plan', label: '学习方案' },
@@ -51,11 +58,19 @@ function days(plan) {
 }
 
 watch(tab, load)
-onMounted(() => load('plan'))
+onMounted(() => {
+  load('plan')
+  http.get('/parent/children').then((r) => (children.value = r)).catch(() => {})
+})
 </script>
 
 <template>
-  <MobilePage title="孩子的学习情况" back="/parent">
+  <MobilePage :title="current ? `${current.realName || current.nickname}的学习` : '孩子的学习情况'" back="/parent">
+    <template v-if="children.length > 1" #right>
+      <select class="switch-child" :value="sid" aria-label="切换孩子" @change="switchChild">
+        <option v-for="c in children" :key="c.studentId" :value="c.studentId">{{ c.realName || c.nickname }}</option>
+      </select>
+    </template>
     <div class="seg">
       <button v-for="t in TABS" :key="t.k" type="button" :class="{ on: tab === t.k }" @click="tab = t.k">{{ t.label }}</button>
     </div>
@@ -214,5 +229,17 @@ onMounted(() => load('plan'))
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+.switch-child {
+  height: 30px;
+  max-width: 110px;
+  padding: 0 6px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
 }
 </style>

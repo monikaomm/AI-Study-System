@@ -51,6 +51,16 @@ export const useAuthStore = defineStore('auth', {
     resetPassword(form) {
       return http.post('/auth/reset-password', form)
     },
+    /** 改了昵称等资料后同步本地的登录用户信息 */
+    patchUser(fields) {
+      if (!this.user) return
+      this.user = { ...this.user, ...fields }
+      try {
+        localStorage.setItem(USER_KEY, JSON.stringify(this.user))
+      } catch {
+        // 忽略
+      }
+    },
     clear() {
       this.token = null
       this.user = null

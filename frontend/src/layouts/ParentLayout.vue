@@ -1,6 +1,6 @@
 <template>
   <div class="parent-shell">
-    <router-view />
+    <router-view :key="$route.fullPath" />
   </div>
 </template>
 
