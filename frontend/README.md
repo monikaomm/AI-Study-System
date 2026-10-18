@@ -54,6 +54,7 @@ npm run dev
 | 学生 | "我的" → 我的成绩 `/student/scores` | 练习 / 作业逐份列出得分、分级与鼓励评语（和上一份比进步还是退步），顶部是已出分份数、平均、最好和最近 10 份走势；可按练习 / 作业筛选，点进去看那份卷子 |
 | 学生 | 首页日期旁"已连续学习 N 天" / "我的" → 成长档案 `/student/growth` | 连续学习天数、最近 30 天学习日历（按周一对齐）、每周 / 每月的做题数与正确率、新错题、掌握、打卡，累计数据；链接到完整的周 / 月学情报告 |
 | 学生 | 错题本 → 打印 `/student/wrong-book/print` | 按科目、题型、掌握情况、录入日期筛选，排成 A4 纸面，可选印答案与解析或留三行空白用来重做；"打印 / 另存为 PDF"调用浏览器打印，打印时隐藏顶栏和筛选 |
+| 家长 | 孩子学情 → 学习方案（下方"学习提醒""向老师提建议"） | 只读看孩子的方案与完成情况，没有方案时显示"孩子暂无学习计划"；设置学习提醒（北京时间，提醒孩子 / 自己 / 都提醒，过去的时间直接提示），列表里看是否送达、孩子是否已读，没送达的可撤回；给孩子的任课老师写建议（自动附方案完成情况），发出后可进入对话；页面没有任何修改计划的入口 |
 | 家长 | 孩子学情 → 错题 | 按科目、录入日期（从 / 到）筛选孩子的错题；"打印错题"进入同一个打印页（只有科目和日期筛选，不印原图）；孩子没开放错题时提示 |
 
 ## 三、对接约定
@@ -84,7 +85,7 @@ src/
 ├── stores/              auth（登录态）、catalog（科目与知识点缓存）、notifications（未读数）
 ├── router/              路由与角色守卫
 ├── layouts/             学生（底部导航）、教师（侧栏）、家长
-├── components/          AppIcon、MobilePage、AnswerSheet（作答）、ResultSheet（批改结果）、AuthImage、BellButton（消息入口）、ClassWrongTable（班级错题集合）、ChatThread（家校对话）、AskAi / QaAnswer（AI 答疑）
+├── components/          AppIcon、MobilePage、AnswerSheet（作答）、ResultSheet（批改结果）、AuthImage、BellButton（消息入口）、ClassWrongTable（班级错题集合）、ChatThread（家校对话）、AskAi / QaAnswer（AI 答疑）、PlanOversight（家长提醒与建议）
 ├── views/student/       首页、拍照录题、错题本（含回收站）、练习、作业、我的班级、家长绑定、家长可见范围、AI 答疑、弱项分析、学习方案、我的成绩、成长档案
 ├── views/NotificationsView.vue  学生 / 家长共用的消息页
 ├── views/AccountView.vue        学生 / 家长共用的"我的"（账号管理）
@@ -92,7 +93,7 @@ src/
 ├── views/teacher/       班级、试卷列表、组卷弹窗、试卷详情（布置 / 提交 / 批阅 / 讲评）、题库、消息、学情、学生个人学情、账号、家校
 ├── views/parent/        孩子列表、绑定孩子、孩子学情（只读）、老师消息与对话
 ├── styles/              tokens.css（设计变量）、base.css（通用样式）
-└── utils/               日期格式（含剩余小时）、批次号、409 确认
+└── utils/               日期格式（含剩余小时、北京时间此刻）、批次号、409 确认
 ```
 
 ## 六、还没做

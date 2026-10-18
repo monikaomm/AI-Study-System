@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { http } from '@/api/http'
 import MobilePage from '@/components/MobilePage.vue'
 import QaAnswer from '@/components/QaAnswer.vue'
+import PlanOversight from '@/components/PlanOversight.vue'
 import { TYPE_LABEL, MASTERY_LABEL, monthDay, weekday, mastery } from '@/utils/format'
 
 // 家长只读查看（决策 D1：不能修改学习方案与错题；受孩子设置的可见范围约束）
@@ -116,7 +117,7 @@ onMounted(() => {
 
     <!-- 学习方案 -->
     <template v-else-if="tab === 'plan'">
-      <p v-if="!data.plan" class="empty-note">孩子目前没有进行中的学习方案。</p>
+      <p v-if="!data.plan" class="empty-note">孩子暂无学习计划</p>
       <template v-else>
         <section class="sheet">
           <p class="muted small">{{ data.plan.period }} · 每天约 {{ data.plan.dailyMinutes }} 分钟</p>
@@ -137,6 +138,8 @@ onMounted(() => {
           </ul>
         </section>
       </template>
+      <!-- UC-P-06：提醒、向老师提建议（不能改计划） -->
+      <PlanOversight :student-id="sid" :child-name="current ? current.realName || current.nickname : '孩子'" />
     </template>
 
     <!-- 弱项 -->
