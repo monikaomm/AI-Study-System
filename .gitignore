@@ -55,3 +55,5 @@ backend/uploads/
 
 # ── 部署：本机环境变量（含密码），模板见 .env.example ──
 .env
+# 部署备份（deploy/backup.sh 的输出，含数据库内容，不提交）
+backups/

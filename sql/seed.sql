@@ -168,8 +168,8 @@ INSERT INTO `question_audit` (`question_id`, `submitter_id`, `auditor_id`, `stat
 -- ---------------- 6. 文件记录（错题原图，演示越权防护与 OCR 重试） ----------------
 INSERT INTO `file_record`
   (`id`, `owner_id`, `biz_type`, `url`, `orig_name`, `mime_type`, `size_bytes`, `batch_id`, `retry_count`) VALUES
-  (1, 1, 'WRONG_PHOTO', '/upload/2026/09/demo-wrong-01.jpg', 'IMG_0001.jpg', 'image/jpeg', 1834523, 'b20260921-01', 0),
-  (2, 1, 'WRONG_PHOTO', '/upload/2026/09/demo-wrong-02.jpg', 'IMG_0002.jpg', 'image/jpeg', 2097152, 'b20260921-01', 1);
+  (1, 1, 'WRONG_PHOTO', '/upload/2026/09/demo-wrong-01.jpg', 'IMG_0001.jpg', 'image/jpeg', 56188, 'b20260921-01', 0),
+  (2, 1, 'WRONG_PHOTO', '/upload/2026/09/demo-wrong-02.jpg', 'IMG_0002.jpg', 'image/jpeg', 59777, 'b20260921-01', 1);
 
 -- ---------------- 7. 演示作业（教师已发布，已分层） ----------------
 INSERT INTO `paper`

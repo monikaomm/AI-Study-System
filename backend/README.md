@@ -71,14 +71,14 @@ powershell -ExecutionPolicy Bypass -File .\run-tests.ps1 -Test PlanApiTest      
 ```
 
 - 测试连本机 MySQL 的 **`study_plan_test`** 库（不存在会自动创建），用仓库里的 `sql/schema.sql` + `seed.sql` 建库，每个测试前重置数据；**不会动 `study_plan`**。
-- 当前 282 个测试，覆盖上面各用例的主流程、`docs/03-用例规约明细.md` 中的异常流与边界值，以及安全测试 S1、S2、S4~S10。实验七可直接引用测试名作为用例。
+- 当前 283 个测试，覆盖上面各用例的主流程、`docs/03-用例规约明细.md` 中的异常流与边界值，以及安全测试 S1、S2、S4~S10。实验七可直接引用测试名作为用例。
 
 | 测试类 | 覆盖 |
 |---|---|
 | `AuthApiTest`、`SecurityApiTest` | UC-C-01~03、S1、S8~S10 |
 | `PracticeApiTest`、`GradingServiceTest` | UC-S-02 判分规则与异常流 |
 | `WrongBookApiTest` | UC-S-04、S7 |
-| `PhotoEntryApiTest` | UC-S-05、S5 |
+| `PhotoEntryApiTest` | UC-S-05、S5；演示原图从安装包还原（只补缺、不覆盖、无记录不复制） |
 | `AnalysisApiTest` | UC-S-08 掌握度公式、时间衰减、周期、周报 |
 | `PlanApiTest` | UC-S-09 / 10：弱项 6/7/8 个、时长 9/10/120/121、连续 3 天规则、替换方案、打卡完成度 |
 | `ParentChildApiTest` | UC-P-04~06、S2、S4、可见范围 |
@@ -338,3 +338,10 @@ src/main/java/com/studyplan/
 101. 数据导出（UC-T-13）只做 CSV，不引入 Excel / PDF 库：CSV 用 UTF-8 带 BOM、CRLF 换行，Excel 直接双击打开不乱码；文本单元格以 `= + - @` 开头时加单引号，防止学生写的内容在 Excel 里被当成公式执行（CSV 注入）。PDF 由前端学情页"打印 / 导出 PDF"（浏览器另存为 PDF）生成，打印时隐藏侧栏与按钮。
 102. 班级学情导出的数字与页面上的班级学情（UC-T-04）同一套计算（只算本班学科）；"学生"部分每人一行：新增错题、作答题数、正确率、弱项知识点，与教师看到的学生个人学情（UC-T-05）一致。高频错题最多 50 道。
 103. 班级错题导出与"班级错题集合"同样的筛选（学生、题目、知识点含下级、录入日期），不分页；超过 1 万条返回 400 `EXPORT_TOO_LARGE`（`data` 为实际条数），提示按学生、知识点或日期缩小范围——即 UC-T-04 的 E4（假设 37 当时留到本轮）。
+
+### 全面检查后的修正（上云前，2026-10-18）
+
+104. 演示数据里的两张错题原图（`file_record` 1、2）以前在仓库里不存在，导入演示数据后原图一律 404。现在把两张示例图打包在 `src/main/resources/demo-uploads/`，启动时（`service/DemoUploads`）只在"有 `file_record` 指向它、上传目录里还没有"时复制过去，已有文件不覆盖、没有记录指向的不复制；种子里的 `size_bytes` 改成实际大小。附带效果：待确认的那张拍照错题，OCR 重试任务会在启动约 1 分钟后完成识别（仍需学生确认才进错题本）。
+105. 部署加固：nginx 隐藏版本号、加 `X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`、`Referrer-Policy` 响应头（API、静态文件、前端路由回落都带上）；没有加 CSP（Vant / Element Plus 有行内样式，贸然加容易把页面弄坏，留待上线后按需收紧）。容器日志轮转 10MB × 5；后端容器内存上限默认 768MB，避免 JVM 按整机内存定堆、与 MySQL 抢内存。
+106. 备份：`deploy/backup.sh` 导出数据库（`mysqldump --single-transaction`，gzip）与上传目录（tar.gz），每类保留 14 份，任何一步失败都删掉半截文件并报错；已在本机 compose 栈上实测备份与还原（删数据、删图片后还原恢复）。
+107. 本轮检查过、确认无需改的：所有 `/api/student|teacher|parent/**` 接口按路径前缀与 `@RequireRole` 限定角色，共用接口在服务层校验成员 / 归属；业务时间都走注入的北京时间时钟，定时任务指定 Asia/Shanghai；拼接进 SQL 的只有 `Long` 型 id；多步写操作都在事务里（AI 答疑的"先存待回答记录"是有意不放在同一事务）；未处理异常只记日志、不向前端暴露堆栈；上传按文件头判断类型并防路径穿越；JWT 密钥不足 32 字节拒绝启动；`npm audit` 生产依赖 0 漏洞；三端所有页面与页内标签逐一打开，无前端报错与意外的接口错误。

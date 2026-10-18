@@ -44,6 +44,21 @@ public class FileStorageService {
         return key;
     }
 
+    /** 按指定的存储路径写入（演示图片还原用）；已存在时不覆盖，返回是否写入 */
+    public boolean saveIfAbsent(String key, byte[] bytes) {
+        Path target = resolve(key);
+        if (Files.exists(target)) {
+            return false;
+        }
+        try {
+            Files.createDirectories(target.getParent());
+            Files.write(target, bytes, StandardOpenOption.CREATE_NEW);
+            return true;
+        } catch (IOException e) {
+            throw new IllegalStateException("保存图片失败", e);
+        }
+    }
+
     public byte[] read(String key) throws IOException {
         return Files.readAllBytes(resolve(key));
     }

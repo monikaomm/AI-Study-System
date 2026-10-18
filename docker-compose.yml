@@ -5,10 +5,18 @@
 # 只有 web 对外暴露端口；数据库与后端只在 compose 内部网络可达。
 name: study-plan
 
+# 容器日志轮转：默认 json-file 不限大小，云服务器磁盘小，长期运行会被日志写满
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   db:
     image: mysql:8.4
     restart: unless-stopped
+    logging: *logging
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 里设置 MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: study_plan
@@ -36,6 +44,9 @@ services:
   app:
     build: ./backend
     restart: unless-stopped
+    logging: *logging
+    # JVM 按容器内存的 75% 定堆大小；不设上限时它会按整台机器的内存算，和 MySQL 抢内存（2G 小机器上尤其明显）
+    mem_limit: ${APP_MEM_LIMIT:-768m}
     depends_on:
       db:
         condition: service_healthy
@@ -62,6 +73,7 @@ services:
   web:
     build: ./frontend
     restart: unless-stopped
+    logging: *logging
     depends_on:
       app:
         condition: service_healthy

@@ -30,6 +30,9 @@ import com.studyplan.support.ApiTestBase;
  */
 class PhotoEntryApiTest extends ApiTestBase {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.studyplan.service.DemoUploads demoUploads;
+
     private static final String BASE = "/api/student/photo-entries";
     private static final int TEN_MB = 10 * 1024 * 1024;
 
@@ -311,9 +314,33 @@ class PhotoEntryApiTest extends ApiTestBase {
 
     @Test
     void seededImageMissingOnDiskIs404ForOwnerOnly() throws Exception {
+        java.nio.file.Files.deleteIfExists(java.nio.file.Path.of("target/test-uploads/upload/2026/09/demo-wrong-01.jpg"));
         mvc.perform(auth(get("/api/files/1"), studentToken())).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("FILE_MISSING"));
         mvc.perform(auth(get("/api/files/1"), teacherToken())).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void seededDemoImagesAreRestoredFromThePackage() throws Exception {
+        java.nio.file.Path f1 = java.nio.file.Path.of("target/test-uploads/upload/2026/09/demo-wrong-01.jpg");
+        java.nio.file.Files.deleteIfExists(f1);
+        java.nio.file.Files.deleteIfExists(java.nio.file.Path.of("target/test-uploads/upload/2026/09/demo-wrong-02.jpg"));
+        assertThat(demoUploads.restore()).isEqualTo(2);
+        byte[] body = mvc.perform(auth(get("/api/files/1"), studentToken())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        byte[] packaged = new org.springframework.core.io.ClassPathResource("demo-uploads/upload/2026/09/demo-wrong-01.jpg")
+                .getInputStream().readAllBytes();
+        assertThat(body).isEqualTo(packaged);
+        // 已有的文件不覆盖；再跑一次什么也不做
+        java.nio.file.Files.write(f1, new byte[] { (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1 });
+        assertThat(demoUploads.restore()).isZero();
+        assertThat(java.nio.file.Files.size(f1)).isEqualTo(4);
+        // 没有 file_record 指向的演示图不复制
+        jdbc.update("UPDATE wrong_question SET file_id = NULL, image_url = NULL WHERE file_id IN (1, 2)");
+        jdbc.update("DELETE FROM file_record WHERE id IN (1, 2)");
+        java.nio.file.Files.deleteIfExists(f1);
+        assertThat(demoUploads.restore()).isZero();
+        assertThat(java.nio.file.Files.exists(f1)).isFalse();
     }
 
     @Test
