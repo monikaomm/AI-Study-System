@@ -9,11 +9,14 @@
 |---|---|---|
 | `create-database.sql` | 建库（`CREATE DATABASE IF NOT EXISTS study_plan`） | 本地首次建库执行一次；云数据库跳过 |
 | `schema.sql` | **30 张表**建表语句（59 条外键、16 个唯一键、字段注释、索引）。**不含建库 / USE**，开头会 `DROP TABLE IF EXISTS` 这 30 张表后重建 | 实验三交付物；本地与云端通用 |
-| `seed.sql` | 演示数据：3 科目、14 知识点、**31 题**（数学 22 / 语文 4 / 英语 5，其中 1 道主观题用于演示人工批阅）、3 账号、班级/作业/方案/打卡/答疑/消息等。按外键依赖排序，全程开启外键检查 | 建完表立刻有三端可看的数据 |
+| `catalog.sql` | **基础数据**：3 科目、14 知识点、**30 道公共题**（数学 21 / 语文 4 / 英语 5，其中 1 道主观题）及题目-知识点关联 | 任何部署都要导入（包括不要演示数据的正式部署），否则无法建班、练习、标注错题 |
+| `seed.sql` | 演示数据：3 账号、班级、教师自建的 1 道班级题（题库合计 **31 题**）、作业/方案/打卡/答疑/消息等。按外键依赖排序，全程开启外键检查；**须在 `catalog.sql` 之后执行** | 建完表立刻有三端可看的数据 |
 | `verify.sql` | 80 项检查：结构、种子数据一致性、约束行为（事务内执行后回滚） | 改表后在真实 MySQL 上验证 |
-| `run-verify.ps1` | Windows 一键验证：新建 `study_plan_verify` 库 → schema → seed → verify，输出到 `verify-output.txt` | 不动正式库 |
+| `run-verify.ps1` | Windows 一键验证：新建 `study_plan_verify` 库 → schema → catalog → seed → verify，输出到 `verify-output.txt` | 不动正式库 |
 
 > **2026-10-16 修订**：移除 schema 开头的删库 / 建库；`user.phone` 放宽到 20 位（注销墓碑值）；补外键 `fk_wq_file`、`fk_wq_merged`；
+
+> **2026-10-18 修订**：科目、知识点、公共题库从 `seed.sql` 拆到 `catalog.sql`（id 不变），不导入演示数据的部署也有题可做；`seed.sql` 只留演示数据，须在 `catalog.sql` 之后执行。
 > `wrong_category.chapter` 改为非空默认"未分类"；`answer_record` 加唯一键 `uk_ar_batch_q`；seed 修复插入顺序（原版会报 1452 中断）。
 > 修订前版本备份在 `_archive/sql-before-step2-2026-10-16/`。冲刺核心表 ER 图见 `docs/diagrams/exports/12-ER图-冲刺核心表.png`。
 
@@ -51,13 +54,14 @@
 cd /d C:\ai-error-collection-and-personalized-study-plan-system
 mysql -u root -p < sql\create-database.sql
 mysql -u root -p --default-character-set=utf8mb4 study_plan < sql\schema.sql
+mysql -u root -p --default-character-set=utf8mb4 study_plan < sql\catalog.sql
 mysql -u root -p --default-character-set=utf8mb4 study_plan < sql\seed.sql
 ```
 
 ### 方式 B：MySQL Workbench（图形界面）
 1. 新建 Schema，名字填 `study_plan`，字符集 `utf8mb4`
 2. 右键该 Schema → **Set as Default Schema**
-3. 依次打开并执行 `schema.sql`、`seed.sql`（两个文件都不含 `USE`，会进入默认 Schema）
+3. 依次打开并执行 `schema.sql`、`catalog.sql`、`seed.sql`（都不含 `USE`，会进入默认 Schema）
 
 ### 方式 C：一键验证（不动正式库）
 ```powershell

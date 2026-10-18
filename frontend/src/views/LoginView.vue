@@ -91,7 +91,7 @@ async function sendCode() {
     }, 1000)
     if (r.devCode) {
       form.code = r.devCode
-      notice.value = '开发环境不发短信，验证码已自动填入'
+      notice.value = '演示环境不发短信，验证码已自动填入'
     } else {
       notice.value = '验证码已发送'
     }

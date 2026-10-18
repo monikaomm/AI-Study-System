@@ -57,3 +57,5 @@ backend/uploads/
 .env
 # 部署备份（deploy/backup.sh 的输出，含数据库内容，不提交）
 backups/
+# 本机打包给服务器的镜像与配置（deploy/build-images.sh 的输出）
+dist-deploy/

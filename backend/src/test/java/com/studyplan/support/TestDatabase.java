@@ -16,7 +16,7 @@ import org.springframework.core.io.support.EncodedResource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 
 /**
- * 用仓库里的 sql/schema.sql + seed.sql 准备测试库，保证测试跑的就是要交付的脚本。
+ * 用仓库里的 sql/schema.sql + catalog.sql + seed.sql 准备测试库，保证测试跑的就是要交付的脚本。
  * 建表（DDL，慢）每次测试运行只做一次；之后每个测试前在一个事务里清空数据并重新导入 seed.sql（快）。
  */
 public final class TestDatabase {
@@ -27,6 +27,15 @@ public final class TestDatabase {
     }
 
     public static synchronized void reset(DataSource dataSource) {
+        reset(dataSource, true);
+    }
+
+    /** 清空所有表、只导入基础数据（catalog.sql）：模拟"不导入演示数据"的全新部署 */
+    public static synchronized void empty(DataSource dataSource) {
+        reset(dataSource, false);
+    }
+
+    private static void reset(DataSource dataSource, boolean withSeed) {
         Path sqlDir = Path.of(System.getProperty("sql.dir", "../sql")).toAbsolutePath().normalize();
         try (Connection conn = dataSource.getConnection()) {
             String db = conn.getCatalog();
@@ -44,7 +53,10 @@ public final class TestDatabase {
                 for (String table : tables(conn, db)) {
                     st.execute("DELETE FROM `" + table + "`");
                 }
-                run(conn, sqlDir.resolve("seed.sql"));
+                run(conn, sqlDir.resolve("catalog.sql"));
+                if (withSeed) {
+                    run(conn, sqlDir.resolve("seed.sql"));
+                }
                 conn.commit();
             } catch (Exception e) {
                 conn.rollback();

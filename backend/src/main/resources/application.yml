@@ -8,6 +8,7 @@
 #   CORS_ORIGINS  允许跨域的前端地址，逗号分隔（默认 http://localhost:5173）
 #   SMS_EXPOSE_CODE  开发环境设为 true：验证码直接在接口响应里返回（生产必须 false）
 #   SWAGGER_ENABLED  是否开放 Swagger 接口文档（默认 true，上线可关）
+#   BOOTSTRAP_PHONE / BOOTSTRAP_PASSWORD / BOOTSTRAP_ROLE / BOOTSTRAP_NICKNAME  空库时创建首个账号（见 BootstrapAccount）
 # 本地启动见 backend/README.md 的 run-local.ps1。
 # =============================================================================
 server:
@@ -65,6 +66,11 @@ app:
     retry-job-enabled: true
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
+  bootstrap:
+    phone: ${BOOTSTRAP_PHONE:}
+    password: ${BOOTSTRAP_PASSWORD:}
+    role: ${BOOTSTRAP_ROLE:TEACHER}
+    nickname: ${BOOTSTRAP_NICKNAME:}
 
 springdoc:
   api-docs:

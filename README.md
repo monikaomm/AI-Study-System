@@ -58,16 +58,20 @@
 │   └── drawio-legacy/               ← 归档：早期代码生成图的脚本
 ├── docker-compose.yml               ← 一键部署：MySQL + 后端 + nginx 前端（见下文「部署」）
 ├── .env.example                     ← 部署用环境变量模板（复制为 .env 填写，.env 不提交）
-├── deploy/mysql/02-demo-seed.sh     ← 数据库首次初始化时按开关导入演示数据
+├── docker-compose.prod.yml          ← 云服务器叠加文件（不构建、HTTPS、证书目录）
+├── deploy/RUNBOOK.md                ← **云服务器部署手册**：从空 VPS 到 HTTPS 上线、备份、更新与回滚
+├── deploy/build-images.sh           ← 本机打包带日期标签的镜像与配置，上传到服务器
+├── deploy/mysql/03-demo-seed.sh     ← 数据库首次初始化时按开关导入演示数据
 ├── deploy/backup.sh                 ← 部署后备份数据库与上传图片（还原方法见下文「部署」）
-├── frontend/                        ← Vue 3 前端（学生 / 家长手机页 + 教师控制台），说明见 frontend/README.md；Dockerfile + nginx.conf + security-headers.conf
+├── frontend/                        ← Vue 3 前端（学生 / 家长手机页 + 教师控制台），说明见 frontend/README.md；Dockerfile + nginx/（站点配置与启动脚本：HTTPS、站点访问密码、安全头）
 ├── backend/                         ← Spring Boot 3 后端（140 个接口），说明见 backend/README.md；Dockerfile
 │   ├── run-local.ps1                ← 本地启动（询问 MySQL 密码，不落盘）
 │   ├── run-tests.ps1                ← 跑全部测试（用独立的 study_plan_test 库）
 │   └── src/                         ← main：controller / service / mapper / entity；test：接口级集成测试
 ├── sql/
 │   ├── schema.sql                   ← 30 张表建表语句（实验三交付物 / 研构反推 ER 图用）
-│   ├── seed.sql                     ← 演示数据（三端登录即有数据可看）
+│   ├── catalog.sql                  ← 基础数据：科目、知识点、公共题库（任何部署都导入）
+│   ├── seed.sql                     ← 演示数据（三端登录即有数据可看；在 catalog.sql 之后）
 │   └── README.md                    ← 导入方式 + ER 图生成指引 + 表全景
 ├── _archive/                        ← 历史版本与被替换的文件（含一次备份事故的记录）
 └── _temp/
@@ -83,7 +87,7 @@
 | 实验二 | 软件设计基础（类图 / 顺序图） | ✅ 已交付 | 类图 + 6 张顺序图 `diagrams/exports/05~11`；**报告** `docs/reports/`（.doc 已填写 + 正文 .md） |
 | 实验三 | 原型设计 + 数据库设计 | 🟡 建表 SQL 30 张 + 演示数据已完成（用例覆盖 51/51），ER 图 / 原型待做 | `sql/schema.sql`、`sql/seed.sql`；ER 图用研构反推见 `sql/README.md` |
 | 实验四 | Git 与团队协作 | ⏳ 未开始 | 计划：按用例编号建 Issue |
-| 实验五~六 | 敏捷冲刺（编码） | ✅ 后端三轮 + 题库、消息中心、家长绑定、班级学情、错题重做、账号与隐私、家校沟通、AI 答疑、成绩 / 错题打印 / 成长档案、家长方案监督、Docker Compose 部署、师生通讯 / 消息确认 / 教学数据导出（283 个测试通过）+ 前端演示闭环（登录 → 录题 → 错题本 → 练习 → 弱项 / 方案 / 打卡 → 组卷布置 → 提交批阅 → 家长查看） | `backend/`：三端登录、做题判分、错题整理、拍照录题（Mock OCR）、弱项分析 / 学习方案 / 打卡、家长只读查看学情、**教师主线：班级管理 → 智能组卷 → 分层布置 → 批改讲评**；用例清单见 `backend/README.md` 第一节 |
+| 实验五~六 | 敏捷冲刺（编码） | ✅ 后端三轮 + 题库、消息中心、家长绑定、班级学情、错题重做、账号与隐私、家校沟通、AI 答疑、成绩 / 错题打印 / 成长档案、家长方案监督、Docker Compose 部署、师生通讯 / 消息确认 / 教学数据导出（288 个测试通过）+ 前端演示闭环（登录 → 录题 → 错题本 → 练习 → 弱项 / 方案 / 打卡 → 组卷布置 → 提交批阅 → 家长查看） | `backend/`：三端登录、做题判分、错题整理、拍照录题（Mock OCR）、弱项分析 / 学习方案 / 打卡、家长只读查看学情、**教师主线：班级管理 → 智能组卷 → 分层布置 → 批改讲评**；用例清单见 `backend/README.md` 第一节 |
 | 实验七 | 软件测试 | ⏳ 未开始 | 测试素材已备好：`docs/03` 第五节 |
 | 实验八 | 部署、评审、复盘 | ⏳ 未开始 | 架构见 `docs/01` 第 2.3 节 |
 
@@ -125,8 +129,8 @@ docker compose ps           # 三个服务都是 healthy / running 后
 浏览器打开 http://localhost:8000（端口改 `.env` 的 `WEB_PORT`），用演示账号 `13800000001` / `Test1234` 登录。
 
 - **数据**：MySQL 数据目录与错题图片分别在命名卷 `mysql-data`、`uploads` 里，`docker compose down` 不会丢；`down -v` 会连同数据一起删除。
-- **建表与演示数据**：只在数据卷第一次初始化时执行——`sql/schema.sql`（01）→ `deploy/mysql/02-demo-seed.sh`（02，`LOAD_DEMO_DATA=true` 时导入 `sql/seed.sql`）。正式部署把 `LOAD_DEMO_DATA` 改为 `false`；数据卷已存在时改开关不会补导。
-- **验证码**：prod 不在接口里返回验证码，Mock 短信只打印到日志：`docker compose logs app | grep Mock`。
+- **建表、基础数据与演示数据**：只在数据卷第一次初始化时按文件名顺序执行——`sql/schema.sql`（01）→ `sql/catalog.sql`（02，科目 / 知识点 / 公共题库，总会导入）→ `deploy/mysql/03-demo-seed.sh`（03，`LOAD_DEMO_DATA=true` 时导入 `sql/seed.sql`）。不要演示数据时把 `LOAD_DEMO_DATA` 改为 `false`，并在 `.env` 设 `BOOTSTRAP_PHONE` / `BOOTSTRAP_PASSWORD`：库里没有任何用户时，后端启动即创建这个首个账号（默认老师），之后学生、家长自行注册；数据卷已存在时改开关不会补导。
+- **验证码**：prod 默认不在接口里返回验证码，Mock 短信只打印到日志：`docker compose logs app | grep Mock`；演示服务器可设 `SMS_EXPOSE_CODE=true`，注册页自动填入（仅限演示）。
 - **接口文档**：默认关闭；演示时在 `.env` 设 `SWAGGER_ENABLED=true`，`docker compose up -d app` 后访问 http://localhost:8000/swagger-ui.html。
 - **健康检查**：`GET /api/health`（免登录，数据库可用才 200），compose 用它判断后端就绪，nginx 等后端就绪后才启动。
 - **时区**：`app`、`db` 容器都设 `TZ=Asia/Shanghai`；后端连库另外固定会话时区 +08:00，业务时钟固定 Asia/Shanghai。
@@ -150,3 +154,4 @@ docker compose exec -T app sh -c 'rm -rf /data/uploads/* && tar -C /data -xzf -'
 
 - **其他运维设置**：容器日志按 10MB × 5 份轮转；后端容器内存上限默认 768MB（`.env` 的 `APP_MEM_LIMIT`，JVM 堆约为其 75%）；nginx 隐藏版本号并加 `X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy` 响应头（`frontend/security-headers.conf`）。
 - **演示原图**：`sql/seed.sql` 里两张错题原图随后端打包（`backend/src/main/resources/demo-uploads/`），启动时若有记录指向它们而上传目录里没有，就自动复制过去，已有的文件不覆盖。
+- **上云**：按 `deploy/RUNBOOK.md` 从空的 Ubuntu / Debian 云主机一路复制命令到 HTTPS 上线（SSH 只用密钥、防火墙、交换空间、Docker 开机自启、Let's Encrypt 证书与自动续期、站点访问密码、每日备份与拉回本机、带日期标签的镜像更新与回滚）。已在本机按手册完整演练：从镜像包载入、HTTPS 与跳转、站点访问密码与接口 cookie、无演示数据 + 首个账号、回滚。

@@ -15,7 +15,8 @@ const path = require('path');
 
 const SQL_DIR = path.join(__dirname, '..', 'sql');
 const schemaSql = fs.readFileSync(path.join(SQL_DIR, 'schema.sql'), 'utf8');
-const seedSql = fs.readFileSync(path.join(SQL_DIR, 'seed.sql'), 'utf8');
+// 基础数据（catalog.sql：科目 / 知识点 / 公共题库）与演示数据（seed.sql）一起检查：演示数据引用基础数据的 id
+const seedSql = ['catalog.sql', 'seed.sql'].map((f) => fs.readFileSync(path.join(SQL_DIR, f), 'utf8')).join('\n');
 const readmePath = path.join(SQL_DIR, 'README.md');
 const readme = fs.existsSync(readmePath) ? fs.readFileSync(readmePath, 'utf8') : '';
 

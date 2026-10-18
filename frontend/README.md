@@ -15,7 +15,7 @@ npm run dev
 打开 http://localhost:5173 。`/api` 会代理到 `http://127.0.0.1:8080`。
 开发环境下登录页底部有"演示账号"，点一下即可填入：学生 `13800000001` / 教师 `13900000002` / 家长 `13700000003`，密码均为 `Test1234`。
 
-`npm run build` 生成 `dist/`。部署用本目录的 `Dockerfile`（Node 构建 → nginx 托管）与 `nginx.conf`（安全响应头见 `security-headers.conf`；`/api` 转发后端、history 路由回落到 `index.html`、上传上限 100MB），由根目录 `docker-compose.yml` 一起启动，见根目录 README「部署」。生产构建不显示登录页的"演示账号"，需手动输入。
+`npm run build` 生成 `dist/`。部署用本目录的 `Dockerfile`（Node 构建 → nginx 托管）与 `nginx/`（`site.conf` 站点配置；`40-study-plan.sh` 在容器启动时按环境变量生成 HTTP / HTTPS 配置、安全头和站点访问密码；`/api` 转发后端、history 路由回落到 `index.html`、上传上限 100MB），由根目录 `docker-compose.yml` 一起启动，见根目录 README「部署」。生产构建不显示登录页的"演示账号"，需手动输入。
 
 ## 二、演示流程（已在本机对着真实后端走通）
 

@@ -3,7 +3,7 @@
 
   做什么：
     1. 新建一个专用的验证库（默认 study_plan_verify；若已存在会先删除再重建）
-    2. 依次执行 schema.sql → seed.sql → verify.sql
+    2. 依次执行 schema.sql → catalog.sql → seed.sql → verify.sql
     3. 把全部输出（含报错）写入 sql\verify-output.txt，把这个文件内容贴回给 Claude
 
   不会动你的正式库 study_plan。
@@ -48,7 +48,7 @@ if (-not $MysqlExe -or -not (Test-Path $MysqlExe)) {
   exit 1
 }
 
-foreach ($f in 'schema.sql', 'seed.sql', 'verify.sql') {
+foreach ($f in 'schema.sql', 'catalog.sql', 'seed.sql', 'verify.sql') {
   if (-not (Test-Path (Join-Path $here $f))) { Write-Host "缺少文件 sql\$f" -ForegroundColor Red; exit 1 }
 }
 
@@ -103,6 +103,7 @@ try {
   if ($rc -ne 0) { throw '无法连接 MySQL 或无建库权限，详见 verify-output.txt' }
 
   Run-Mysql '2/4 执行 schema.sql' "$common --force $Database" (Join-Path $here 'schema.sql') | Out-Null
+  Run-Mysql '3/4 执行 catalog.sql' "$common --force $Database" (Join-Path $here 'catalog.sql') | Out-Null
   Run-Mysql '3/4 执行 seed.sql'   "$common --force $Database" (Join-Path $here 'seed.sql')   | Out-Null
   Run-Mysql '4/4 执行 verify.sql' "$common --force --table $Database" (Join-Path $here 'verify.sql') | Out-Null
 
