@@ -3,7 +3,7 @@
 Java 17 + Spring Boot 3.5 + MyBatis-Plus 3.5 + MySQL，鉴权用 JWT，接口文档用 springdoc（Swagger UI）。
 选型依据见 `docs/02-决策记录与后端选型.md`（A 方案）。
 
-## 一、已实现的用例（129 个接口）
+## 一、已实现的用例（130 个接口）
 
 | 用例 | 接口前缀 | 说明 |
 |---|---|---|
@@ -38,6 +38,7 @@ Java 17 + Spring Boot 3.5 + MyBatis-Plus 3.5 + MySQL，鉴权用 JWT，接口文
 | **UC-P-06 学习方案监督（不可调整）** | `/api/parent/children/{id}/plan`、`/reminders`、`/plan-suggestions` | 只读查看方案与完成情况（E1 无方案）；设置学习提醒（提醒孩子 / 自己 / 都提醒，到点出现在消息中心；E2 时间须晚于现在、30 天内；未送达可撤回）；向任课老师提建议（私聊消息，自动附方案完成情况与学情卡片）；没有任何修改计划的接口（E3） |
 | 家长首页 | `/api/parent/children` | 已绑定的孩子 |
 | 字典 | `/api/catalog` | 科目、知识点 |
+| 部署 · 健康检查 | `/api/health` | 免登录；数据库可用返回 200 `{status: UP}`，否则 503；docker compose 健康检查用 |
 
 数据层：30 张表全部有实体类与 Mapper（`EntityMappingTest` 逐列核对实体与真实表结构一致）。
 完整接口与字段说明：启动后打开 **http://localhost:8080/swagger-ui.html**（右上角 Authorize 填登录返回的 token）。
@@ -56,6 +57,8 @@ powershell -ExecutionPolicy Bypass -File .\run-local.ps1
 - 开发模式下验证码在 `/api/auth/sms-code` 的响应 `devCode` 字段里返回（代替短信），同时打印到控制台。
 - JWT 密钥每次启动随机生成，重启后需要重新登录。
 
+用 Docker 部署（MySQL + 后端 + 前端一起起）见根目录 README「部署（Docker Compose）」；部署时启用 `prod` 配置（`application-prod.yml`）。
+
 ## 三、跑测试
 
 ```powershell
@@ -65,7 +68,7 @@ powershell -ExecutionPolicy Bypass -File .\run-tests.ps1 -Test PlanApiTest      
 ```
 
 - 测试连本机 MySQL 的 **`study_plan_test`** 库（不存在会自动创建），用仓库里的 `sql/schema.sql` + `seed.sql` 建库，每个测试前重置数据；**不会动 `study_plan`**。
-- 当前 267 个测试，覆盖上面各用例的主流程、`docs/03-用例规约明细.md` 中的异常流与边界值，以及安全测试 S1、S2、S4~S10。实验七可直接引用测试名作为用例。
+- 当前 270 个测试，覆盖上面各用例的主流程、`docs/03-用例规约明细.md` 中的异常流与边界值，以及安全测试 S1、S2、S4~S10。实验七可直接引用测试名作为用例。
 
 | 测试类 | 覆盖 |
 |---|---|
@@ -90,6 +93,7 @@ powershell -ExecutionPolicy Bypass -File .\run-tests.ps1 -Test PlanApiTest      
 | `QaApiTest` | UC-S-13 / UC-P-07：分步讲解与"AI 生成"标注、按错题 / 题目 / 知识点提问与越权、E1 长度 0/500/501、E4 限流阈值 10、E3 敏感词拦截并留档、E2 超时降级与重发、家长只读（可见范围、只列已回答、知识点筛选、调用提问 / 重发接口 403、别的孩子 / 解绑 403） |
 | `GrowthApiTest` | UC-S-03 / UC-S-14 / UC-S-07 / UC-P-05：全对 / 全错的分级与评语、与上一份比较、待批阅不计入平均、类型参数校验；连续天数从今天或昨天往前数、断一天即重置、最长连续；8 周 / 6 月统计与累计口径一致；导出按条件筛选并带答案、起止日期颠倒 400、超过 200 道 400；家长按科目 / 日期筛选与打印（无原图）、孩子关闭错题可见时 `SCOPE_HIDDEN`、别的孩子与不存在的孩子同样 403（S6）、教师不能访问 |
 | `PlanOversightApiTest` | UC-P-06：查看方案与 E1 无方案、E3 家长调方案写接口 403 且计划不变、E2 提醒时间早 1 分钟 / 当前分钟 / 下一分钟、30 天上限、内容 100/101 字、对象非法、到点前两边都看不到 / 到点后孩子与家长各收到一条、已送达不能撤回、未送达撤回、未送达上限 20、建议投递给老师（标题、方案完成情况、学情卡片、无方案时注明）、建议 400/401 字、非任课老师与不存在的老师同样 403、别的家长与不存在的孩子同样 403（S6）、别人的提醒 id 403、可见范围关闭 `SCOPE_HIDDEN`、学生 / 教师不能访问 |
+| `DeploymentApiTest` | 部署（prod 配置叠加）：`/api/health` 免登录且其余接口仍要登录、验证码不随接口返回、Swagger 404、经代理同源（Host 或 X-Forwarded-Host 带浏览器主机）登录正常、代理改写 Host 且不带转发头时 403、开发来源 5173 不再放行 |
 | `EntityMappingTest`、`ClockConsistencyTest` | 30 张表映射、应用时钟与数据库一致 |
 
 ## 四、配置（全部来自环境变量，仓库里没有任何真实密码）
@@ -101,9 +105,10 @@ powershell -ExecutionPolicy Bypass -File .\run-tests.ps1 -Test PlanApiTest      
 | `DB_URL` | 否 | 默认本机 `study_plan`；上云时改成云数据库地址，**保留** `connectionTimeZone=%2B08:00&forceConnectionTimeZoneToSession=true` |
 | `DB_USERNAME` | 否 | 默认 `root` |
 | `UPLOAD_DIR` | 否 | 错题图片目录，默认 `./uploads`（已加入 .gitignore） |
-| `CORS_ORIGINS` | 否 | 前端地址，默认 `http://localhost:5173`（Vite 默认端口），多个用逗号分隔 |
+| `CORS_ORIGINS` | 否 | 前端地址，默认 `http://localhost:5173`（Vite 默认端口），多个用逗号分隔；prod 默认为空（经 nginx 同源） |
 | `SMS_EXPOSE_CODE` | 否 | 开发环境 `true`；**生产必须 `false`** |
-| `SWAGGER_ENABLED` | 否 | 默认 `true`，上线可关 |
+| `SWAGGER_ENABLED` | 否 | 开发默认 `true`；prod 默认 `false`，演示时设为 `true` |
+| `SPRING_PROFILES_ACTIVE` | 否 | 部署时设为 `prod`（docker compose 已设）：验证码不随接口返回、Swagger 关闭、不放行跨域、按 X-Forwarded-* 还原主机 |
 
 业务参数在 `application.yml` 的 `app.*` 下：弱项阈值 `app.analysis.weak-threshold`（默认 3）、时间衰减半衰期 `half-life-days`（默认 14 天）、方案最多弱项数 `app.plan.max-weak-points`（默认 7）等。
 
@@ -168,7 +173,7 @@ src/main/java/com/studyplan/
 | 教师端 | 已完成 UC-T-02~10、UC-T-12（班级、学情、组卷、布置、批改、题库与上传、家校沟通）；数据导出（UC-T-13，P2）未做；题目审核要等管理员后台（P2），新题先"未审核可用" | UC-T-04 规约里的"导出"与 E4（超过 1 万行提示缩小范围）随 UC-T-13 一起做 |
 | 主观题判分规则 | 待任课老师确认（docs/03 第六节）；目前只支持教师手动给分，不自动判分 | 老师确认后再定是否需要"参考答案 + 自评" |
 | 短信 / OCR / AI（识题、讲解） | 均为 Mock（`service/sms`、`ai/`） | 实验八接真实服务，改为新实现类即可 |
-| 工程化 | 已是 git 仓库（Gitee）；没有 Dockerfile、生产配置、CI | 实验八 |
+| 工程化 | 已有 Dockerfile（前后端）、docker compose、prod 配置、健康检查；compose 栈尚未在有 Docker 的机器上跑通（见假设 96）；CI 暂缓（见假设 95） | 在有 Docker 的机器上按假设 96 验收；CI 随实验八云端部署一起做 |
 | Spring Boot 版本 | 3.5 是 3.x 最后一个版本，官方免费支持预计已在 2026 年中结束（以 spring.io 为准） | 课程期内可用；长期维护再升级 4.x |
 
 ### 实现中所做的假设（教师主线，2026-10-16）
@@ -305,3 +310,15 @@ src/main/java/com/studyplan/
 85. 还没送达的提醒可以撤回（删除）；已送达的 409 `ALREADY_SENT`。别人设的提醒、孩子的其他通知、不存在的 id 一律 403（S6）。
 86. "向教师提建议"以私聊消息发给孩子的任课老师（孩子所在、未删除班级的老师），与 UC-P-08 家校沟通共用会话、未读数与通知；消息开头标明"【对某某学习计划的建议】"，末尾自动附上当前方案完成情况（没有方案时注明），并附该孩子的学情卡片。建议 1~400 字，限流与家校沟通相同（每分钟 10 条）；老师不教这个孩子与老师不存在同样 403。
 87. 提醒和建议都要求已绑定、且孩子开放了"学习方案"可见（UC-C-07，关闭时 403 `SCOPE_HIDDEN`）；家长端没有任何修改计划的接口，调用学生端方案写接口一律 403（E3，决策 D1）。老师收到建议后如何处理（是否调整方案）由老师与学生沟通，或由学生走 UC-S-10 方案调整申请，系统不自动改计划。
+
+### 实现中所做的假设（部署，2026-10-18）
+
+88. 部署形态：`docker-compose.yml` 三个服务——`db`（mysql:8.4）、`app`（本目录 `Dockerfile`，Maven 构建 → JRE 17 alpine，非 root 运行）、`web`（`frontend/Dockerfile`，Node 24 构建 → nginx 1.27 托管 `dist`，`/api` 与 Swagger 路径转发到 `app:8080`）。只有 `web` 映射端口；数据库与后端只在 compose 内部网络可达。本地开发用的 MySQL 是 26.7，镜像用 8.4 LTS，`schema.sql` 只用到 JSON 列、STORED 生成列、utf8mb4 等 MySQL 5.7 / 8.0 起就有的特性，但尚未在 8.4 上实际导入过（见假设 96）。
+89. 同源与跨域：前端与接口经 nginx 同源访问，prod 默认不放行任何跨域来源（`CORS_ORIGINS` 默认空）。关键是 nginx 必须把浏览器看到的主机与端口传给后端（`proxy_set_header Host $http_host` 与 `X-Forwarded-Host`，后端开启 `server.forward-headers-strategy=framework`）；nginx 默认的 `Host: app:8080` 会让所有带 Origin 的 POST 被判为跨域、返回 403 "Invalid CORS request"。`DeploymentApiTest` 与本机 prod 实测都覆盖了这一点。
+90. nginx：`client_max_body_size 100m`（拍照录题 9 张 × 10MB，nginx 默认 1MB 会 413）；前端路由是 history 模式，`try_files $uri $uri/ /index.html` 让刷新深层地址不 404；`/assets/` 长缓存、`index.html` 不缓存；`proxy_read_timeout 60s`（AI 8 秒、OCR 10 秒有余量）。
+91. 启动顺序：`db` 健康检查用 `mysqladmin ping -h 127.0.0.1`（走 TCP；初始化阶段的临时实例只开 socket，ping socket 会在建表完成前就报健康）；`app` 用 `depends_on: condition: service_healthy` 等 `db`；`app` 自己的健康检查打 `GET /api/health`（免登录，`SELECT 1` 成功才 200，否则 503），`web` 等 `app` 健康后才启动。没有引入 actuator。
+92. 初始化与数据：`sql/schema.sql` 挂为 `docker-entrypoint-initdb.d/01-schema.sql`；演示数据由 `deploy/mysql/02-demo-seed.sh` 按 `LOAD_DEMO_DATA`（`.env.example` 里为 `true`，正式部署改 `false`）决定是否导入 `sql/seed.sql`，只在数据卷第一次初始化时运行。用环境变量开关而不是 compose profile：profile 只能开关整个服务，不能开关某个挂载；单独起一个导入服务又会在每次 `up` 时重复导入。MySQL 数据与上传文件用命名卷 `mysql-data`、`uploads`。后端连库用 `MYSQL_USER` 建的普通账号，不用 root。
+93. 配置：`application-prod.yml` 只覆盖与开发不同的部分（验证码不随接口返回、Swagger 默认关、CORS 默认空、转发头），由 compose 设 `SPRING_PROFILES_ACTIVE=prod` 启用——`spring.profiles.active` 不能写在 profile 专属文件里，Spring Boot 会启动报错。所有密码与密钥只来自 `.env`（模板 `.env.example` 已提交、不含真实值；`.env` 在 `.gitignore` 中），必填项为空时 compose 直接报错。Swagger 演示时设 `SWAGGER_ENABLED=true` 后重启 `app`。
+94. 时区：`app` 与 `db` 容器都设 `TZ=Asia/Shanghai`（后端镜像装了 tzdata）；后端连接串仍固定会话时区 +08:00、业务时钟固定 Asia/Shanghai，所以即使容器时区没生效，业务时间也不会错，只影响日志与 seed 里 `NOW()` 的值。不改宿主机或本机 MySQL 的时区设置。
+95. **CI 暂缓**：仓库在 Gitee，GitHub Actions 不会运行；Gitee Go 流水线要有 MySQL 服务才能跑本项目的集成测试（测试连真实 MySQL），本轮先保证 compose 栈可用，CI 留到实验八与云端部署一起做。目前在本机用 `run-tests.ps1` 跑全部测试。
+96. **验收待执行**：编写本轮时的机器没有安装 Docker，compose 栈未实际启动过。已在本机验证的部分：后端按 Dockerfile 的命令打包、以 prod 配置运行（健康检查、同源登录、跨域拒绝、验证码不返回、Swagger 404）、前端 `vite build`、compose 与 prod 配置的 YAML 解析。待在有 Docker 的机器上执行：`cp .env.example .env` 并填写 → `docker compose up -d --build` → `docker compose ps` 三个服务正常 → 浏览器打开 http://localhost:8000，以 `13800000001` / `Test1234` 登录、学生首页出现 → 刷新 `/student/plan` 不 404 → 上传一张错题图片 → `docker compose down && docker compose up -d` 后数据与图片仍在。
