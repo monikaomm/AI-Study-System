@@ -5,6 +5,7 @@ import { http } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import AppIcon from '@/components/AppIcon.vue'
 import BellButton from '@/components/BellButton.vue'
+import { useNotificationStore } from '@/stores/notifications'
 import { today } from '@/utils/format'
 
 const auth = useAuthStore()
@@ -13,7 +14,10 @@ const children = ref(null)
 const error = ref('')
 const day = today()
 
+const notes = useNotificationStore()
+
 onMounted(async () => {
+  notes.refreshMessages()
   try {
     children.value = await http.get('/parent/children')
   } catch (e) {
@@ -41,6 +45,16 @@ function logout() {
       </span>
     </header>
 
+    <router-link to="/parent/messages" class="msg-row">
+      <AppIcon name="chat" :size="20" />
+      <span class="stack grow">
+        <span>老师消息</span>
+        <span class="muted small">学习反馈、联系孩子的老师</span>
+      </span>
+      <span v-if="notes.messages" class="count num">{{ notes.messages }}</span>
+      <AppIcon name="chevron" :size="18" class="muted" />
+    </router-link>
+
     <h2 class="section-title">
       我的孩子
       <router-link class="more" to="/parent/bindings">绑定孩子</router-link>
@@ -66,6 +80,41 @@ function logout() {
 </template>
 
 <style scoped>
+.msg-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+  padding: 12px 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+}
+
+.msg-row:hover {
+  text-decoration: none;
+}
+
+.msg-row > svg:first-child {
+  color: var(--accent);
+}
+
+.grow {
+  flex: 1;
+}
+
+.count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+
 .head {
   padding: 20px 0 22px;
 }

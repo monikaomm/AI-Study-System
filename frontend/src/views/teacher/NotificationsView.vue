@@ -34,6 +34,7 @@ async function load() {
 function linkFor(n) {
   if (n.type === 'SYSTEM' && n.subType === 'JOIN_REQUEST' && n.bizId) return { path: '/teacher/classes', query: { clazzId: n.bizId, tab: 'requests' } }
   if (n.type === 'HOMEWORK' && n.bizId) return `/teacher/papers/${n.bizId}`
+  if (n.type === 'FEEDBACK' && n.bizId) return { path: '/teacher/messages', query: { c: n.bizId } }
   return null
 }
 

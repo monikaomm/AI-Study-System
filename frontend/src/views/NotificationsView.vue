@@ -35,6 +35,7 @@ function linkFor(n) {
     if (n.type === 'BIND') return '/student/parents'
   }
   if (auth.role === 'PARENT' && n.type === 'BIND') return '/parent/bindings'
+  if (auth.role === 'PARENT' && n.type === 'FEEDBACK' && n.bizId) return `/parent/messages/${n.bizId}`
   if (auth.role === 'PARENT' && ['HOMEWORK', 'WEEKLY', 'REMIND'].includes(n.type)) return '/parent'
   return null
 }

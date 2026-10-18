@@ -45,6 +45,7 @@ const routes = [
       { path: 'questions', component: T('QuestionBankView'), meta: { nav: 'questions' } },
       { path: 'notifications', component: T('NotificationsView'), meta: { nav: 'notifications' } },
       { path: 'account', component: T('AccountView'), meta: { nav: 'account' } },
+      { path: 'messages', component: T('MessagesView'), meta: { nav: 'messages' } },
     ],
   },
   {
@@ -55,6 +56,8 @@ const routes = [
       { path: '', component: P('HomeView') },
       { path: 'children/:id', component: P('ChildView') },
       { path: 'bindings', component: P('BindingsView') },
+      { path: 'messages', component: P('MessagesView') },
+      { path: 'messages/:id', component: P('ConversationView') },
       { path: 'account', component: () => import('@/views/AccountView.vue') },
       { path: 'notifications', component: () => import('@/views/NotificationsView.vue') },
     ],
