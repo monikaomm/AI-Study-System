@@ -27,7 +27,8 @@ public class WebConfig implements WebMvcConfigurer {
                         "/api/auth/register",
                         "/api/auth/login",
                         "/api/auth/login-sms",
-                        "/api/auth/reset-password");
+                        "/api/auth/reset-password",
+                        "/api/health"); // 部署探活，不需要登录
     }
 
     @Override

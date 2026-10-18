@@ -52,3 +52,6 @@ sql/.verify-tmp.cnf
 
 # 后端：上传的错题图片（学生数据，不进版本库）
 backend/uploads/
+
+# ── 部署：本机环境变量（含密码），模板见 .env.example ──
+.env
