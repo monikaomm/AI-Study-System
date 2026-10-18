@@ -102,3 +102,33 @@ export async function fetchImageUrl(apiPath) {
   if (!res.ok) throw new ApiError(res.status, 'FILE', res.status === 404 ? '原图已丢失' : '图片加载失败')
   return URL.createObjectURL(await res.blob())
 }
+
+/**
+ * 下载导出文件（带 token，不能直接用 <a href>）：成功时按响应头里的文件名保存；
+ * 后端返回 JSON 错误（如 EXPORT_TOO_LARGE）时抛 ApiError，data 里带后端给的数据。
+ */
+export async function download(path, query) {
+  let res
+  try {
+    res = await fetch(buildUrl(path, query), { headers: { Authorization: 'Bearer ' + getToken() } })
+  } catch {
+    throw new ApiError(0, 'NETWORK', '网络连接失败，请检查网络后重试')
+  }
+  if (!res.ok) {
+    const json = await res.json().catch(() => null)
+    if (res.status === 401) onUnauthorized()
+    throw new ApiError(res.status, json?.code || 'ERROR', json?.message || '导出失败（' + res.status + '）', json?.data)
+  }
+  const disposition = res.headers.get('Content-Disposition') || ''
+  const m = /filename\*=UTF-8''([^;]+)/i.exec(disposition)
+  const name = m ? decodeURIComponent(m[1]) : 'export.csv'
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return name
+}

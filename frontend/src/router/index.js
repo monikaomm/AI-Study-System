@@ -33,6 +33,8 @@ const routes = [
       { path: 'qa', component: S('QaView') },
       { path: 'scores', component: S('ScoresView') },
       { path: 'growth', component: S('GrowthView') },
+      { path: 'messages', component: S('MessagesView') },
+      { path: 'messages/:id', component: S('ConversationView') },
     ],
   },
   {

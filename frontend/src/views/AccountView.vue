@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { showToast, showConfirmDialog } from 'vant'
 import { http } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
+import { useNotificationStore } from '@/stores/notifications'
 import MobilePage from '@/components/MobilePage.vue'
 import AuthImage from '@/components/AuthImage.vue'
 import AppIcon from '@/components/AppIcon.vue'
@@ -11,6 +12,7 @@ import { monthDay } from '@/utils/format'
 
 // 学生 / 家长的"我的"（UC-C-04 账号管理、UC-P-09 家长账户、UC-C-07 设置与隐私入口）；教师端在 views/teacher/AccountView.vue
 const auth = useAuthStore()
+const notes = useNotificationStore()
 const router = useRouter()
 const me = ref(null)
 const open = ref('') // 当前展开的表单：nickname | profile | password | phone | delete
@@ -140,7 +142,10 @@ function logout() {
   router.replace('/login')
 }
 
-onMounted(() => load().catch((e) => (error.value = e.message)))
+onMounted(() => {
+  load().catch((e) => (error.value = e.message))
+  if (isStudent.value) notes.refreshMessages()
+})
 onBeforeUnmount(() => clearInterval(timer))
 </script>
 
@@ -195,6 +200,7 @@ onBeforeUnmount(() => clearInterval(timer))
           <li><router-link to="/student/privacy" class="row"><span>家长能看哪些学情</span><AppIcon name="chevron" :size="18" class="muted" /></router-link></li>
           <li><router-link to="/student/parents" class="row"><span>我的家长</span><AppIcon name="chevron" :size="18" class="muted" /></router-link></li>
           <li><router-link to="/student/classes" class="row"><span>我的班级</span><AppIcon name="chevron" :size="18" class="muted" /></router-link></li>
+          <li><router-link to="/student/messages" class="row"><span>老师消息</span><span class="side-r"><span v-if="notes.messages" class="count num">{{ notes.messages }}</span><AppIcon name="chevron" :size="18" class="muted" /></span></router-link></li>
           <li><router-link to="/student/qa" class="row"><span>AI 答疑记录</span><AppIcon name="chevron" :size="18" class="muted" /></router-link></li>
           <li><router-link to="/student/scores" class="row"><span>我的成绩</span><AppIcon name="chevron" :size="18" class="muted" /></router-link></li>
           <li><router-link to="/student/growth" class="row"><span>成长档案</span><AppIcon name="chevron" :size="18" class="muted" /></router-link></li>
@@ -333,6 +339,23 @@ onBeforeUnmount(() => clearInterval(timer))
 
 .row:hover {
   text-decoration: none;
+}
+
+.side-r {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
 }
 
 .value {

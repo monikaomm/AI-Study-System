@@ -1,8 +1,13 @@
 package com.studyplan.controller;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -19,6 +24,7 @@ import com.studyplan.security.Role;
 import com.studyplan.security.UserContext;
 import com.studyplan.service.AnalysisService;
 import com.studyplan.service.TeacherAnalyticsService;
+import com.studyplan.service.TeacherExportService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -27,7 +33,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 
 @Tag(name = "教师端 · 班级学情",
-        description = "UC-T-03 班级错题集合 / UC-T-04 班级学情分析 / UC-T-05 学生个人学情。只统计本班已通过的成员、本班学科；"
+        description = "UC-T-03 班级错题集合 / UC-T-04 班级学情分析 / UC-T-05 学生个人学情 / UC-T-13 教学数据导出。只统计本班已通过的成员、本班学科；"
                 + "不是本人的班级或不是本班学生返回 403（S6）")
 @RestController
 @RequestMapping("/api/teacher/classes/{clazzId}")
@@ -35,14 +41,16 @@ import jakarta.validation.constraints.Pattern;
 public class TeacherAnalyticsController {
 
     private final TeacherAnalyticsService analytics;
+    private final TeacherExportService exports;
 
-    public TeacherAnalyticsController(TeacherAnalyticsService analytics) {
+    public TeacherAnalyticsController(TeacherAnalyticsService analytics, TeacherExportService exports) {
         this.analytics = analytics;
+        this.exports = exports;
     }
 
     @Operation(summary = "班级学情分析",
             description = "period=WEEK 本周 / MONTH 本月 / ALL 全部；薄弱知识点（按弱项学生数）、高频错题 TOP N、提升建议。"
-                    + "notices 里是 E1 无学生 / E2 人数 < 3 样本不足 / E3 周期内无作业的提示；结果缓存不超过 5 分钟（generatedAt）。导出见 UC-T-13（P2，未做）")
+                    + "notices 里是 E1 无学生 / E2 人数 < 3 样本不足 / E3 周期内无作业的提示；结果缓存不超过 5 分钟（generatedAt）。导出见 /export/analysis（UC-T-13）")
     @GetMapping("/analysis")
     public ApiResponse<ClassAnalysis> classAnalysis(
             @PathVariable Long clazzId,
@@ -74,5 +82,38 @@ public class TeacherAnalyticsController {
             @PathVariable Long clazzId, @PathVariable Long studentId,
             @RequestParam(defaultValue = "ALL") @Pattern(regexp = "^(WEEK|MONTH|ALL)$", message = "统计周期只能是 WEEK / MONTH / ALL") String period) {
         return ApiResponse.ok(analytics.studentAnalysis(UserContext.userId(), clazzId, studentId, AnalysisService.parsePeriod(period)));
+    }
+
+    // ------------------------------------------------------------------ UC-T-13 教学数据导出
+
+    @Operation(summary = "导出班级学情（CSV）",
+            description = "UC-T-13：概况、提示、薄弱知识点、高频错题、每个学生（新增错题、作答、正确率、弱项知识点）、提升建议；"
+                    + "UTF-8 带 BOM，Excel 直接打开。PDF 用学情页的「打印 / 另存为 PDF」")
+    @GetMapping("/export/analysis")
+    public ResponseEntity<byte[]> exportAnalysis(
+            @PathVariable Long clazzId,
+            @RequestParam(defaultValue = "WEEK") @Pattern(regexp = "^(WEEK|MONTH|ALL)$", message = "统计周期只能是 WEEK / MONTH / ALL") String period) {
+        return csv(exports.classAnalysis(UserContext.userId(), clazzId, AnalysisService.parsePeriod(period)));
+    }
+
+    @Operation(summary = "导出班级错题（CSV）",
+            description = "与「班级错题集合」同样的筛选，不分页；超过 1 万条 400 EXPORT_TOO_LARGE（data 为条数），请缩小范围（UC-T-04 E4）")
+    @GetMapping("/export/wrong-questions")
+    public ResponseEntity<byte[]> exportWrong(
+            @PathVariable Long clazzId,
+            @RequestParam(required = false) Long studentId,
+            @RequestParam(required = false) Long questionId,
+            @RequestParam(required = false) Long kpId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return csv(exports.classWrong(UserContext.userId(), clazzId, studentId, questionId, kpId, from, to));
+    }
+
+    private static ResponseEntity<byte[]> csv(TeacherExportService.Export e) {
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(e.filename(), StandardCharsets.UTF_8).build().toString())
+                .body(e.bytes());
     }
 }
