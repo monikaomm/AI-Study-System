@@ -442,4 +442,50 @@ input:focus {
 .demo .link-btn {
   font-size: 13px;
 }
+
+/* 宽屏：左边品牌区、右边表单，像正式产品的登录页；手机上仍是上面那套单列 */
+@media (min-width: 900px) {
+  .login {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 420px;
+    grid-template-rows: auto auto;
+    column-gap: 72px;
+    align-content: center;
+    min-height: 100vh;
+    max-width: 1020px;
+    padding: 48px var(--gutter);
+  }
+
+  .brand {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: end;
+    margin-bottom: 0;
+  }
+
+  .brand h1 {
+    font-size: 56px;
+    letter-spacing: 4px;
+  }
+
+  .brand p {
+    margin-top: 10px;
+    font-size: 16px;
+    line-height: 1.8;
+  }
+
+  .sheet {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+
+  .demo {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+    margin-top: 24px;
+    text-align: left;
+  }
+}
 </style>

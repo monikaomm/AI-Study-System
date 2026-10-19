@@ -30,7 +30,10 @@
   --font-serif: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
 
   --radius: 4px;
-  --gutter: 16px;
+  /* 页边距随视口变化：手机 16px，宽屏最多 24px（避免宽屏内容贴边） */
+  --gutter: clamp(16px, 4vw, 24px);
+  /* 学生 / 家长端的"手机列"宽度：手机上占满，平板 / 桌面按档放大（断点见 styles/base.css） */
+  --shell-w: 480px;
 
   /* Vant（学生 / 家长端）主题 */
   --van-primary-color: var(--accent);

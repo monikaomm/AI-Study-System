@@ -194,4 +194,11 @@ function logout() {
     padding: 18px 16px 40px;
   }
 }
+
+/* 宽屏：主区域留白略增，一次能看更多列 */
+@media (min-width: 1100px) {
+  .main {
+    padding: 32px 44px 56px;
+  }
+}
 </style>

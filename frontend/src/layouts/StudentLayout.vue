@@ -29,9 +29,9 @@ const active = computed(() => route.meta.tab)
 </template>
 
 <style scoped>
-/* 手机宽度为主；桌面上居中成一列，两边露出纸色 */
+/* 手机宽度为主；平板 / 桌面上放宽成一列并加细边，两边露出纸色，看起来像"应用窗口"而不是被拉长的手机页 */
 .student-shell {
-  max-width: 480px;
+  max-width: var(--shell-w);
   min-height: 100vh;
   margin: 0 auto;
   background: var(--paper);
@@ -43,7 +43,7 @@ const active = computed(() => route.meta.tab)
 
 .tabbar {
   left: 50%;
-  max-width: 480px;
+  max-width: var(--shell-w);
   transform: translateX(-50%);
   border-top: 1px solid var(--rule);
 }
@@ -51,5 +51,12 @@ const active = computed(() => route.meta.tab)
 .tabbar :deep(.van-tabbar-item__text) {
   margin-top: 2px;
   font-size: 11px;
+}
+
+@media (min-width: 720px) {
+  .student-shell {
+    border-left: 1px solid var(--rule);
+    border-right: 1px solid var(--rule);
+  }
 }
 </style>
