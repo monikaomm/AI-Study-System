@@ -83,10 +83,20 @@ class BootstrapApiTest extends ApiTestBase {
         assertThatThrownBy(() -> bootstrap.create()).isInstanceOf(IllegalStateException.class).hasMessageContaining("8~20");
         configure("135123", "Start2026x", "TEACHER");
         assertThatThrownBy(() -> bootstrap.create()).isInstanceOf(IllegalStateException.class).hasMessageContaining("手机号");
-        configure("13512345678", "Start2026x", "ADMIN");
+        configure("13512345678", "Start2026x", "GUEST");
         assertThatThrownBy(() -> bootstrap.create()).isInstanceOf(IllegalStateException.class).hasMessageContaining("BOOTSTRAP_ROLE");
         configure("13512345678", null, "TEACHER");
         assertThatThrownBy(() -> bootstrap.create()).isInstanceOf(IllegalStateException.class).hasMessageContaining("BOOTSTRAP_PASSWORD");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM user", Integer.class)).isZero();
+    }
+
+    /** 无演示数据的部署可以直接引导出第一个管理员，否则后台管理进不去 */
+    @Test
+    void adminCanBeBootstrapped() throws Exception {
+        TestDatabase.empty(dataSource);
+        configure("13512345678", "Start2026x", "ADMIN");
+        User u = bootstrap.create();
+        assertThat(u.getRole()).isEqualTo("ADMIN");
+        assertThat(login("13512345678", "Start2026x")).isNotBlank();
     }
 }

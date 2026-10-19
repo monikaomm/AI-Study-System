@@ -11,8 +11,9 @@ import com.studyplan.entity.User;
 import com.studyplan.security.Role;
 
 /**
- * 首个账号：部署时不导入演示数据（LOAD_DEMO_DATA=false），库里没有任何用户，又没有管理后台，谁都登录不了。
- * 设了 BOOTSTRAP_PHONE 与 BOOTSTRAP_PASSWORD 时，启动时在空库里创建这个账号（默认老师）；
+ * 首个账号：部署时不导入演示数据（LOAD_DEMO_DATA=false），库里没有任何用户，谁都登录不了。
+ * 设了 BOOTSTRAP_PHONE 与 BOOTSTRAP_PASSWORD 时，启动时在空库里创建这个账号（默认老师；
+ * 角色可以指定为 ADMIN，这样无演示数据的部署也能先进后台管理再建其它账号）；
  * 库里已有任何用户就什么也不做，所以变量留在 .env 里也不会成为后门，但建议用完删掉。
  * 配置不合法（手机号 / 密码格式、角色）直接启动失败，避免以为建好了其实没有。
  */
@@ -47,10 +48,7 @@ public class BootstrapAccount implements ApplicationRunner {
         try {
             role = Role.valueOf(b.getRole() == null || b.getRole().isBlank() ? "TEACHER" : b.getRole().trim());
         } catch (IllegalArgumentException e) {
-            throw new IllegalStateException("BOOTSTRAP_ROLE 只能是 TEACHER / STUDENT / PARENT");
-        }
-        if (role != Role.TEACHER && role != Role.STUDENT && role != Role.PARENT) {
-            throw new IllegalStateException("BOOTSTRAP_ROLE 只能是 TEACHER / STUDENT / PARENT");
+            throw new IllegalStateException("BOOTSTRAP_ROLE 只能是 TEACHER / STUDENT / PARENT / ADMIN");
         }
         User u;
         try {

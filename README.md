@@ -63,8 +63,8 @@
 ├── deploy/build-images.sh           ← 本机打包带日期标签的镜像与配置，上传到服务器
 ├── deploy/mysql/03-demo-seed.sh     ← 数据库首次初始化时按开关导入演示数据
 ├── deploy/backup.sh                 ← 部署后备份数据库与上传图片（还原方法见下文「部署」）
-├── frontend/                        ← Vue 3 前端（学生 / 家长手机页 + 教师控制台），说明见 frontend/README.md；Dockerfile + nginx/（站点配置与启动脚本：HTTPS、站点访问密码、安全头）
-├── backend/                         ← Spring Boot 3 后端（140 个接口），说明见 backend/README.md；Dockerfile
+├── frontend/                        ← Vue 3 前端（学生 / 家长手机页 + 教师控制台 + 管理员后台），说明见 frontend/README.md；Dockerfile + nginx/（站点配置与启动脚本：HTTPS、站点访问密码、安全头）
+├── backend/                         ← Spring Boot 3 后端（157 个接口），说明见 backend/README.md；Dockerfile
 │   ├── run-local.ps1                ← 本地启动（询问 MySQL 密码，不落盘）
 │   ├── run-tests.ps1                ← 跑全部测试（用独立的 study_plan_test 库）
 │   └── src/                         ← main：controller / service / mapper / entity；test：接口级集成测试

@@ -31,7 +31,9 @@ SET FOREIGN_KEY_CHECKS = 1;
 INSERT INTO `user` (`id`, `phone`, `password_hash`, `role`, `nickname`, `status`, `token_version`) VALUES
   (1, '13800000001', '$2a$10$D3wdoakB.9eLPEzcRyoP1.QM7hufvEODzK9cuGMAcm2K4bLPhqRd6', 'STUDENT', '演示学生', 1, 1),
   (2, '13900000002', '$2a$10$D3wdoakB.9eLPEzcRyoP1.QM7hufvEODzK9cuGMAcm2K4bLPhqRd6', 'TEACHER', '演示教师', 1, 1),
-  (3, '13700000003', '$2a$10$D3wdoakB.9eLPEzcRyoP1.QM7hufvEODzK9cuGMAcm2K4bLPhqRd6', 'PARENT',  '演示家长', 1, 1);
+  (3, '13700000003', '$2a$10$D3wdoakB.9eLPEzcRyoP1.QM7hufvEODzK9cuGMAcm2K4bLPhqRd6', 'PARENT',  '演示家长', 1, 1),
+  -- 管理员（UC-C-08 / UC-A-01~06 后台管理）四端演示账号之一，密码同样 Test1234
+  (4, '13600000004', '$2a$10$D3wdoakB.9eLPEzcRyoP1.QM7hufvEODzK9cuGMAcm2K4bLPhqRd6', 'ADMIN',   '演示管理员', 1, 1);
 
 INSERT INTO `student_profile`
   (`user_id`, `real_name`, `student_no`, `grade`, `school`, `gender`, `parent_hint`) VALUES

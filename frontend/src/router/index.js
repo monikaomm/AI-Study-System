@@ -4,6 +4,7 @@ import { useAuthStore } from '@/stores/auth'
 const S = (name) => () => import(`@/views/student/${name}.vue`)
 const T = (name) => () => import(`@/views/teacher/${name}.vue`)
 const P = (name) => () => import(`@/views/parent/${name}.vue`)
+const A = (name) => () => import(`@/views/admin/${name}.vue`)
 
 const routes = [
   { path: '/', redirect: () => useAuthStore().homePath },
@@ -67,6 +68,19 @@ const routes = [
       { path: 'messages/:id', component: P('ConversationView') },
       { path: 'account', component: () => import('@/views/AccountView.vue') },
       { path: 'notifications', component: () => import('@/views/NotificationsView.vue') },
+    ],
+  },
+  {
+    path: '/admin',
+    component: () => import('@/layouts/AdminLayout.vue'),
+    meta: { role: 'ADMIN' },
+    children: [
+      { path: '', component: A('OverviewView'), meta: { nav: 'overview' } },
+      { path: 'users', component: A('UsersView'), meta: { nav: 'users' } },
+      { path: 'audit', component: A('AuditView'), meta: { nav: 'audit' } },
+      { path: 'knowledge', component: A('KnowledgeView'), meta: { nav: 'knowledge' } },
+      { path: 'announcements', component: A('AnnouncementsView'), meta: { nav: 'announcements' } },
+      { path: 'content', component: A('ContentView'), meta: { nav: 'content' } },
     ],
   },
   { path: '/:pathMatch(.*)*', redirect: '/' },

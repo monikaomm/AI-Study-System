@@ -3,7 +3,7 @@
 Java 17 + Spring Boot 3.5 + MyBatis-Plus 3.5 + MySQL，鉴权用 JWT，接口文档用 springdoc（Swagger UI）。
 选型依据见 `docs/02-决策记录与后端选型.md`（A 方案）。
 
-## 一、已实现的用例（140 个接口）
+## 一、已实现的用例（157 个接口）
 
 | 用例 | 接口前缀 | 说明 |
 |---|---|---|
@@ -39,6 +39,7 @@ Java 17 + Spring Boot 3.5 + MyBatis-Plus 3.5 + MySQL，鉴权用 JWT，接口文
 | **UC-T-11 通讯（师生私聊、师生群）** | `/api/teacher/student-messages`、`/api/teacher/groups`、`/api/student/teachers`、`/api/student/messages`、`/api/conversations` | 老师给本班学生发私信、学生只能联系本班老师（UC-C-06）；老师从自己的班里拉人建群、管理成员，学生成员可以在群里发言，离开班级后自动看不到群；学生消息过敏感词；社区依赖内容审核（UC-A-06），暂不做 |
 | **UC-P-10 消息反馈** | `/api/conversations/{id}/messages`、`/api/conversations/{id}/ack` | 家长（学生同样）对老师的私聊消息回复或"确认收到"：确认覆盖此前老师发来的全部消息，老师端对应消息显示"已确认"并收到通知；幂等 |
 | **UC-T-13 教学数据导出** | `/api/teacher/classes/{id}/export/analysis`、`/export/wrong-questions` | 班级学情（概况、薄弱知识点、高频错题、每个学生、建议）与班级错题导出为 CSV（UTF-8 带 BOM，Excel 直接打开，防公式注入）；错题导出与班级错题集合同样的筛选，超过 1 万条 400 `EXPORT_TOO_LARGE`（UC-T-04 E4）；PDF 用学情页"打印 / 导出 PDF" |
+| **UC-C-08 后台管理 / UC-A-01~06** | `/api/admin` | `/overview` 概览；**A-01** 用户列表（角色 / 关键字 / 状态）、详情、启用 / 禁用（不能改自己、不能禁用最后一名管理员，禁用时 `token_version+1` 立即踢下线）；**A-02** 题源审核队列 `question_audit`，通过把 `question.audit_status` 置 2、拒绝置 0，只能审 `PENDING`、拒绝必须写意见；**A-03** 知识点增删改（层级自动推断、防成环、有下级或被引用拒绝删除）；**A-05** 公告按批次广播到指定角色的消息中心（复用 `notification`，`sub_type=ANNOUNCE[-角色]`、`biz_id` 为批次号）并可整批撤回；**A-06** 答疑记录与站内消息的内容审核（`audit_status` 1 正常 / 0 拦截）；**A-04** AI 配置只读展示 `app.ai.*` |
 | 家长首页 | `/api/parent/children` | 已绑定的孩子 |
 | 字典 | `/api/catalog` | 科目、知识点 |
 | 部署 · 健康检查 | `/api/health` | 免登录；数据库可用返回 200 `{status: UP}`，否则 503；docker compose 健康检查用 |
@@ -56,7 +57,7 @@ powershell -ExecutionPolicy Bypass -File .\run-local.ps1
 ```
 
 - 会询问 MySQL 密码（输入不显示、不写入任何文件）。
-- 演示账号：学生 `13800000001` / 教师 `13900000002` / 家长 `13700000003`，密码均为 `Test1234`。
+- 演示账号：学生 `13800000001` / 教师 `13900000002` / 家长 `13700000003` / 管理员 `13600000004`，密码均为 `Test1234`。
 - 开发模式下验证码在 `/api/auth/sms-code` 的响应 `devCode` 字段里返回（代替短信），同时打印到控制台。
 - JWT 密钥每次启动随机生成，重启后需要重新登录。
 
@@ -71,7 +72,7 @@ powershell -ExecutionPolicy Bypass -File .\run-tests.ps1 -Test PlanApiTest      
 ```
 
 - 测试连本机 MySQL 的 **`study_plan_test`** 库（不存在会自动创建），用仓库里的 `sql/schema.sql` + `catalog.sql` + `seed.sql` 建库，每个测试前重置数据；**不会动 `study_plan`**。
-- 当前 288 个测试，覆盖上面各用例的主流程、`docs/03-用例规约明细.md` 中的异常流与边界值，以及安全测试 S1、S2、S4~S10。实验七可直接引用测试名作为用例。
+- 当前 306 个测试，覆盖上面各用例的主流程、`docs/03-用例规约明细.md` 中的异常流与边界值，以及安全测试 S1、S2、S4~S10。实验七可直接引用测试名作为用例。
 
 | 测试类 | 覆盖 |
 |---|---|
@@ -351,8 +352,19 @@ src/main/java/com/studyplan/
 ### 上云准备（2026-10-18）
 
 108. 基础数据与演示数据分开：科目、知识点、30 道公共题拆到 `sql/catalog.sql`（id 不变），任何部署都导入（compose 初始化顺序 01 建表 → 02 基础数据 → 03 演示数据开关）；`seed.sql` 只留演示数据。此前 `LOAD_DEMO_DATA=false` 时库里连科目都没有，即使能登录也无法建班、练习。测试库、`run-verify.ps1`、`check-seed.js` / `check-sql.js` 一并改为先 catalog 后 seed。
-109. 首个账号：本系统没有管理后台，不导入演示数据时库里没有任何用户。`.env` 设 `BOOTSTRAP_PHONE` / `BOOTSTRAP_PASSWORD`（可选 `BOOTSTRAP_ROLE`，默认 TEACHER；`BOOTSTRAP_NICKNAME`）后，后端启动时**仅当库里一个用户都没有**才创建该账号，之后学生、家长自行注册；变量留着也不会再起作用，不构成后门。手机号 / 密码规则与注册相同，不合法或角色不是 TEACHER / STUDENT / PARENT 时启动失败（不静默跳过）。
+109. 首个账号：不导入演示数据时库里没有任何用户。`.env` 设 `BOOTSTRAP_PHONE` / `BOOTSTRAP_PASSWORD`（可选 `BOOTSTRAP_ROLE`，默认 TEACHER；`BOOTSTRAP_NICKNAME`）后，后端启动时**仅当库里一个用户都没有**才创建该账号，之后学生、家长自行注册；变量留着也不会再起作用，不构成后门。手机号 / 密码规则与注册相同，不合法或角色不是 TEACHER / STUDENT / PARENT 时启动失败（不静默跳过）。**注（2026-10-19）**：内置后台管理上线后，`BOOTSTRAP_ROLE` 也接受 `ADMIN`，可以直接引导出第一个管理员。
 110. 演示服务器的验证码：prod 配置的 `app.sms.expose-code` 改为读 `SMS_EXPOSE_CODE`（默认仍是 false），演示服务器没有真实短信时可设为 true，注册 / 找回密码页自动填入验证码，页面提示文案改为"演示环境不发短信"。正式上线接真实短信时保持 false。
 111. 站点访问密码（Basic Auth）：`.env` 设 `BASIC_AUTH_USER` / `BASIC_AUTH_PASSWORD` 后，nginx 对页面要求 Basic Auth（密码在容器启动时用 SHA-512 crypt 写入，不落在镜像里）。接口不能再用 Basic Auth——浏览器调接口时 `Authorization` 头已经是登录 token（Bearer），两者会冲突——改为检查打开页面时下发的 HttpOnly、SameSite=Strict（HTTPS 下加 Secure）cookie，值由访问账号密码算出（重启 nginx 不变，不知道密码算不出）；没有这个 cookie 的接口请求返回 403 `SITE_LOCKED`。证书验证路径 `/.well-known/acme-challenge/` 不要密码。
 112. HTTPS：nginx 启动脚本（`frontend/nginx/40-study-plan.sh`）在设置了 `TLS_DOMAIN` 且 `/etc/letsencrypt/live/<域名>/` 下有证书时，生成 443 server（TLS 1.2 / 1.3、HSTS）并把 80 改为跳转 + 证书验证；没有证书时只开 HTTP 并在日志里提示，先启动、再用宿主机 certbot（webroot 方式）签证书、`restart web` 即切到 HTTPS。续期靠 certbot 自带的 systemd 定时器 + deploy hook 里 `nginx -s reload`。
 113. 云服务器不构建镜像：本机 `deploy/build-images.sh` 构建 `study-plan-app:<日期>`、`study-plan-web:<日期>` 并 `docker save | gzip`（约 120 MB），连同配置包上传；服务器叠加 `docker-compose.prod.yml`（去掉 build、开 443、挂证书目录），`.env` 的 `IMAGE_TAG` 选版本，回滚 = 改回上一个标签再 `up -d`（只换程序不动数据）。`.env` 里写 `COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml`，服务器上直接 `docker compose` 即可。以上在本机用独立的 compose 项目按手册完整演练过（自签证书模拟 HTTPS、删掉本地镜像后从镜像包载入、无演示数据 + 首个账号登录并建班、回滚）；真实云主机、DNS、Let's Encrypt 签发与续期要在服务器上按 `deploy/RUNBOOK.md` 执行时才能验证。
+
+### 后台管理（2026-10-19）
+
+114. 角色边界：`/api/admin/**` 由 `AuthInterceptor` 按路径前缀强制只允许 `ADMIN`（`Role.requiredForPath`），Controller 上另加 `@RequireRole(Role.ADMIN)` 作第二道保险；管理员 token 调 `/api/student/**` 同样 403，管理端不是"超级账号"。
+115. 用户管理只做查看与启用 / 禁用，不提供删除：注销是用户自己在 UC-C-04 发起的操作，后台强删会破坏 `family_binding`、`wrong_question` 等大量外键。禁用时把 `token_version+1`，已签发的 token 立即失效。两条保护：不能修改自己的状态（`SELF_OPERATION`）；不能禁用最后一名可用管理员（`LAST_ADMIN`）——后者目前是冗余保险，因为改自己已被前者挡住。
+116. 题源审核以 `question_audit` 队列为准，只处理 `PENDING`（重复审核返回 `ALREADY_REVIEWED`，避免覆盖前一次结论）。通过把 `question.audit_status` 置 2，拒绝置 0（题目保留但组卷 / 练习取不到）；拒绝必须填意见。教师新建题目仍然直接是 `audit_status=1`（未审核可用），**不会自动进审核队列**——给演示用的待审数据在 `seed.sql` 里（题 8）。将来若要"新题必须审核后才可用"，在 `QuestionBankService.create` 里插一条 `question_audit` 即可，删除是软删（`deleted_at`），不会破坏外键。
+117. 知识点增删改：层级由上级推断（顶层 1，下级 = 上级 +1，最多 3 层），显式传 `level` 与推断不一致时 400；改上级时沿父链向上检查，禁止挂到自己的后代下面形成环；删除前检查下级与 `question_kp` / `wrong_question` / `plan_task` / `qa_record` 的引用，有则 409（`HAS_CHILDREN` / `KP_IN_USE`），不让外键报错直接抛给前端。
+118. 公告复用 `notification`，不新建表：`type=SYSTEM`、`sub_type=ANNOUNCE`（全体）或 `ANNOUNCE-STUDENT|TEACHER|PARENT`（按角色）、`biz_id` 为同一批次的组号，一次发送给每个目标账号写一行。列表按 `biz_id` 聚合成一条，撤回按 `biz_id` 整批删除。公告数量级很小（管理员手动发送），聚合在内存里做，不做 SQL 分组分页。
+119. 内容审核覆盖 `qa_record` 与 `message` 两张表的 `audit_status`（1 正常 / 0 拦截）。两边语义已在 schema 里定义为"命中敏感词待处理"，后台只做人工复核与切换；真正的敏感词库仍在代码里（`QaService` / `MessageService`），换真实审核服务时替换那一处即可。
+120. AI 配置为只读展示（`app.ai.timeout` 以毫秒返回，避免测试配置 500ms 被取整成 0 秒），不落库：按决策 D7，后台里"需要真实运维能力才能生效"的项用只读或假数据，不做假开关。
+121. 演示数据新增第四个账号（管理员 `13600000004`，密码同样 `Test1234`）：`seed.sql` 现在导入 4 个账号。`check-seed.js` 不校验用户数，`BootstrapApiTest` 用的是空库，所以只有 `AdminApiTest` 的概览断言依赖这个数字。`BOOTSTRAP_ROLE` 同时放开 `ADMIN`，让无演示数据的部署也能先引导出管理员再进后台。

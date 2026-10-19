@@ -1,6 +1,12 @@
 export const TYPE_LABEL = { CHOICE: '单选', MULTI: '多选', FILL: '填空', SUBJECTIVE: '主观' }
 export const MASTERY_LABEL = ['未掌握', '复习中', '已掌握']
+export const ROLE_LABEL = { STUDENT: '学生', TEACHER: '教师', PARENT: '家长', ADMIN: '管理员' }
 const WEEK = ['日', '一', '二', '三', '四', '五', '六']
+
+/** 角色中文名；未知角色原样返回，避免界面上出现空白 */
+export function roleLabel(role) {
+  return ROLE_LABEL[role] || role || ''
+}
 
 /** 后端时间为北京时间的 "2026-10-24T18:00:00"，按字面解析，不做时区换算 */
 function parts(s) {

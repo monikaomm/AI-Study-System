@@ -11,7 +11,7 @@ function loadUser() {
   }
 }
 
-export const HOME_BY_ROLE = { STUDENT: '/student', TEACHER: '/teacher', PARENT: '/parent' }
+export const HOME_BY_ROLE = { STUDENT: '/student', TEACHER: '/teacher', PARENT: '/parent', ADMIN: '/admin' }
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
