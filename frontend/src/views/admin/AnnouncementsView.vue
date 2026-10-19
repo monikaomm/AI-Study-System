@@ -11,11 +11,12 @@ const page = ref(1)
 const loading = ref(false)
 const SIZE = 20
 
-const dialog = reactive({ open: false, title: '', content: '', role: null })
+const dialog = reactive({ open: false, title: '', content: '', role: '' })
 const saving = ref(false)
 
+// 空串表示"全部"（el-select 的 null 值不好用），发送时转成不传
 const ROLE_OPTIONS = [
-  { value: null, label: '全部（学生 + 教师 + 家长）' },
+  { value: '', label: '全部（学生 + 教师 + 家长）' },
   { value: 'STUDENT', label: '仅学生' },
   { value: 'TEACHER', label: '仅教师' },
   { value: 'PARENT', label: '仅家长' },
@@ -38,7 +39,7 @@ watch(page, load)
 onMounted(load)
 
 function openSend() {
-  Object.assign(dialog, { open: true, title: '', content: '', role: null })
+  Object.assign(dialog, { open: true, title: '', content: '', role: '' })
 }
 
 async function send() {
@@ -51,7 +52,7 @@ async function send() {
     const r = await http.post('/admin/announcements', {
       title: dialog.title.trim(),
       content: dialog.content.trim(),
-      role: dialog.role,
+      role: dialog.role || undefined,
     })
     ElMessage.success(`已发送给 ${r.receivers} 个账号`)
     dialog.open = false

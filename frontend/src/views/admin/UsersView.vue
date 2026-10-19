@@ -70,7 +70,7 @@ async function toggle(row) {
   }
 }
 
-const roleTag = (role) => (role === 'ADMIN' ? 'accent' : '')
+const roleTag = (role) => (role === 'ADMIN' ? 'tag--accent' : '')
 </script>
 
 <template>
