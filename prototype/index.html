@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>错题本 · 可交互原型</title>
+<style>
+:root{--paper:#f7f5ef;--sheet:#fffdf8;--sunk:#efece3;--ink:#23211c;--ink2:#5b574d;--ink3:#8d887b;--rule:#e1ddd0;--accent:#2d6a4f;--wash:#e3efe8;--red:#c0392b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#1b1a17;--sheet:#242320;--sunk:#2c2b27;--ink:#ece8dd;--ink2:#b5b0a3;--ink3:#8a8578;--rule:#38362f;--accent:#6fbf98;--wash:#223229;--red:#e8786b}}
+:root[data-theme="dark"]{--paper:#1b1a17;--sheet:#242320;--sunk:#2c2b27;--ink:#ece8dd;--ink2:#b5b0a3;--ink3:#8a8578;--rule:#38362f;--accent:#6fbf98;--wash:#223229;--red:#e8786b}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 "PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+.serif{font-family:"Noto Serif SC","Songti SC",STSong,SimSun,serif;font-weight:600}
+.muted{color:var(--ink3)}.small{font-size:13px}.red{color:var(--red)}.ok{color:var(--accent)}
+.shell{max-width:480px;min-height:100vh;margin:0 auto;padding:18px 18px 84px;background:var(--paper)}
+@media(min-width:720px){.shell{border:0 solid var(--rule);border-width:0 1px}}
+h1{font-size:24px;margin:0}h2{font-size:15px;margin:22px 0 8px;display:flex;justify-content:space-between;align-items:baseline}
+h2 a,.lk{color:var(--accent);font-size:13px;font-weight:400;cursor:pointer;background:none;border:0;padding:0}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:6px;padding:14px}
+.list{list-style:none;margin:0;padding:0;background:var(--sheet);border:1px solid var(--rule);border-radius:6px}
+.list>li{padding:12px 14px;border-bottom:1px solid var(--rule);display:flex;gap:10px;align-items:center;cursor:pointer}
+.list>li:last-child{border:0}
+.grow{flex:1;min-width:0}.stem{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{height:5px;background:var(--sunk);border-radius:3px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--accent)}
+.btn{display:inline-block;padding:9px 18px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--paper);cursor:pointer}
+.btn.g{background:none;color:var(--accent)}.btn.b{width:100%;text-align:center}.btn.s{padding:5px 12px;font-size:13px}
+.tag{display:inline-block;padding:0 8px;border-radius:10px;background:var(--wash);color:var(--accent);font-size:12px;margin:0 6px 6px 0}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);margin-top:16px;border:1px solid var(--rule);border-radius:6px;background:var(--sheet)}
+.grid>div{padding:14px 0;text-align:center;font-size:13px;cursor:pointer;border-right:1px solid var(--rule)}.grid>div:last-child{border:0}
+.grid svg{display:block;margin:0 auto 4px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tabbar{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:100%;max-width:480px;display:flex;background:var(--sheet);border-top:1px solid var(--rule);padding:6px 0 calc(6px + env(safe-area-inset-bottom,0px))}
+.tabbar div{flex:1;text-align:center;font-size:11px;color:var(--ink3);cursor:pointer}.tabbar div.on{color:var(--accent);font-weight:600}.tabbar svg{display:block;margin:0 auto 1px}
+label{display:block;margin:10px 0 4px;font-size:13px;color:var(--ink2)}
+input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--rule);border-radius:6px;background:var(--sheet)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.box{width:20px;height:20px;border:1.5px solid var(--ink3);border-radius:4px;flex:none;display:grid;place-items:center}
+.done .box{background:var(--accent);border-color:var(--accent);color:var(--paper)}.done .name{text-decoration:line-through;color:var(--ink3)}
+.paper{line-height:1.9}.mark{color:var(--red);text-decoration:underline wavy var(--red)}.right{color:var(--accent);font-weight:600}
+.ai{border-left:2px solid var(--accent);padding:6px 12px;margin-top:10px;background:var(--paper)}
+.roles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.roles button{padding:8px 0;border:1px solid var(--rule);background:var(--sheet);border-radius:6px;cursor:pointer}.roles button.on{border-color:var(--accent);background:var(--wash);color:var(--accent);font-weight:600}
+.opt{display:block;padding:9px 12px;margin:6px 0;border:1px solid var(--rule);border-radius:6px;cursor:pointer;background:var(--sheet)}.opt.on{border-color:var(--accent);background:var(--wash)}
+.console{display:grid;grid-template-columns:190px 1fr;min-height:100vh}
+.side{padding:22px 14px;border-right:1px solid var(--rule);background:var(--sheet);display:flex;flex-direction:column;gap:2px}
+.side .nv{padding:8px 10px;border-radius:6px;color:var(--ink2);cursor:pointer}.side .nv.on{background:var(--wash);color:var(--accent);font-weight:600}
+.main{padding:28px 36px 48px;min-width:0}
+table{width:100%;border-collapse:collapse;background:var(--sheet);border:1px solid var(--rule)}th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--rule)}th{font-weight:600;color:var(--ink2);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.stats b{display:block;font-size:26px;font-family:"Noto Serif SC","Songti SC",serif}
+#t{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}#t.on{opacity:1}
+@media(max-width:720px){.console{grid-template-columns:1fr}.side{flex-direction:row;overflow-x:auto;border:0;border-bottom:1px solid var(--rule);padding:10px}.main{padding:18px 16px 40px}.stats{grid-template-columns:1fr 1fr}}
+</style></head><body><div id="app"></div><div id="t"></div>
+<script>
+const IC={home:'M3 11l9-8 9 8M5 10v10h14V10',book:'M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2zM9 8h6M9 12h6',pen:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',cal:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',cam:'M3 8h4l2-3h6l2 3h4v12H3zM12 17a3.5 3.5 0 100-7 3.5 3.5 0 000 7z',chart:'M4 20V10M10 20V4M16 20v-8M22 20H2',clip:'M8 4h8v3H8zM6 5H4v16h16V5h-2M8 12h8M8 16h6',out:'M10 4H4v16h6M15 8l5 4-5 4M20 12H9'};
+const ic=n=>`<svg viewBox="0 0 24 24"><path d="${IC[n]}"/></svg>`;
+const SUB={m:'数学',p:'物理',e:'英语'},KPS={m:['一元二次方程','二次函数','相似三角形'],p:['浮力','欧姆定律','杠杆'],e:['现在完成时','定语从句']},MS=['未掌握','复习中','已掌握'];
+const S={role:null,page:'login',id:null,fs:'',fm:'',up:0,draft:null,quiz:null,ai:{},busy:0,cls:'八年级2班',tcKp:[],paper:null,pubs:[],
+wrongs:[
+{id:1,s:'m',t:'选择题',kp:'一元二次方程',stem:'方程 x²−5x+6=0 的两个根是（　）',o:['A. 2 和 3','B. −2 和 −3','C. 1 和 6'],my:'B',ans:'A',ana:'因式分解得 (x−2)(x−3)=0，所以 x=2 或 x=3。',cnt:3,m:0,d:'10月18日'},
+{id:2,s:'p',t:'选择题',kp:'浮力',stem:'重 5N 的物体浸没水中受到 8N 浮力，松手后物体将（　）',o:['A. 上浮','B. 下沉','C. 悬浮'],my:'B',ans:'A',ana:'浮力 8N 大于重力 5N，合力向上，物体上浮。',cnt:2,m:1,d:'10月17日'},
+{id:3,s:'e',t:'填空题',kp:'现在完成时',stem:'I ____ (live) here since 2015.',o:[],my:'lived',ans:'have lived',ana:'since 引出一段持续到现在的时间，用现在完成时。',cnt:1,m:0,d:'10月15日'},
+{id:4,s:'m',t:'填空题',kp:'二次函数',stem:'抛物线 y=x²−4x+3 的顶点坐标是＿＿＿＿',o:[],my:'(2, 3)',ans:'(2, −1)',ana:'配方得 y=(x−2)²−1，顶点为 (2, −1)。',cnt:1,m:1,d:'10月14日'},
+{id:5,s:'p',t:'填空题',kp:'欧姆定律',stem:'10Ω 电阻两端电压 5V，通过它的电流是＿＿＿＿A',o:[],my:'5',ans:'0.5',ana:'I=U/R=5V÷10Ω=0.5A。',cnt:2,m:0,d:'10月12日'}],
+plan:[{d:'今天 · 10月21日',kp:'一元二次方程',sub:'数学',p:1,n:3,x:0},{d:'今天 · 10月21日',kp:'浮力',sub:'物理',p:0,n:0,x:1},{d:'10月22日 周四',kp:'现在完成时',sub:'英语',p:1,n:3,x:0},{d:'10月22日 周四',kp:'二次函数',sub:'数学',p:0,n:0,x:0},{d:'10月23日 周五',kp:'欧姆定律',sub:'物理',p:1,n:3,x:0}],
+adm:[{t:'一次函数与方程组应用题',u:'张老师',s:0},{t:'Which sentence is correct?（定语从句）',u:'李老师',s:0},{t:'杠杆平衡条件计算',u:'王老师',s:0}]};
+const QZ=[{kp:'一元二次方程',s:'m',stem:'方程 x²−3x+2=0 的两个根是（　）',o:['A. 1 和 2','B. −1 和 −2','C. 1 和 −2'],a:0,ana:'(x−1)(x−2)=0，根为 1 和 2。'},{kp:'浮力',s:'p',stem:'物体漂浮在水面上时，受到的浮力（　）重力',o:['A. 大于','B. 等于','C. 小于'],a:1,ana:'漂浮时二力平衡，浮力等于重力。'},{kp:'欧姆定律',s:'p',stem:'6V 电压加在 12Ω 电阻两端，电流为（　）',o:['A. 0.5A','B. 2A','C. 72A'],a:0,ana:'I=U/R=6÷12=0.5A。'}];
+const $=s=>document.querySelector(s);
+function toast(m){const t=$('#t');t.textContent=m;t.className='on';clearTimeout(toast.h);toast.h=setTimeout(()=>t.className='',1800)}
+function go(p,id){S.page=p;S.id=id??null;if(p==='login')S.role=null;R();scrollTo(0,0)}
+const weak=()=>{const m={};S.wrongs.forEach(w=>{const o=m[w.kp]=m[w.kp]||{kp:w.kp,s:SUB[w.s],n:0,ms:0,c:0};o.n+=w.cnt;o.ms+=w.m;o.c++});return Object.values(m).map(o=>({...o,r:Math.max(.08,.7-.12*o.n+.1*o.ms/o.c)})).sort((a,b)=>a.r-b.r)};
+const prog=()=>Math.round(S.plan.filter(t=>t.x).length/S.plan.length*100);
+const row=w=>`<li data-a="det" data-v="${w.id}"><span class="grow"><span class="stem">${w.stem}</span><span class="muted small">${SUB[w.s]} · ${w.t} · ${MS[w.m]}${w.cnt>1?` · <span class="red">错 ${w.cnt} 次</span>`:''}</span></span><span class="muted small">${w.d}</span></li>`;
+const tabs=(on)=>`<div class="tabbar">${[['home','首页','home'],['wrong','错题本','book'],['quiz','练习','pen'],['plan','方案','cal']].map(t=>`<div class="${on===t[0]?'on':''}" data-a="go" data-v="s-${t[0]}">${ic(t[2])}${t[1]}</div>`).join('')}</div>`;
+const back=(to,t)=>`<div class="top"><button class="lk" data-a="go" data-v="${to}">‹ 返回</button><b>${t}</b><span></span></div>`;
+const taskLi=(t,i)=>`<li class="${t.x?'done':''}" data-a="tk" data-v="${i}"><span class="box">${t.x?'✓':''}</span><span class="grow"><span class="name">${t.kp}</span><br><span class="muted small">${t.sub} · ${t.p?`练习 ${t.n} 题`:'复习知识点卡片'}</span></span>${t.x?'<span class="muted small">已完成</span>':'<span class="lk">开始</span>'}</li>`;
+
+const V={
+login:()=>`<div class="shell" style="padding-bottom:30px"><div style="margin:48px 0 26px"><h1 class="serif" style="font-size:32px">错题本</h1><p class="muted">整理错题，找出薄弱点，按周练习</p></div>
+<div class="sheet"><label style="margin-top:0">选择身份（原型演示，无需真实账号）</label><div class="roles">${[['stu','学生'],['tea','教师'],['par','家长'],['adm','管理员']].map(r=>`<button class="${(S.lr||'stu')===r[0]?'on':''}" data-a="lr" data-v="${r[0]}">${r[1]}</button>`).join('')}</div>
+<label>手机号</label><input value="13800138000" inputmode="numeric"><label>密码</label><input type="password" value="demo1234"><br><br><button class="btn b" data-a="login">登录</button><p class="small muted" style="text-align:center;margin:12px 0 0">还没有账号？<span class="lk" data-a="toast" data-v="演示：注册页含身份选择、验证码、昵称与年级">注册</span> · <span class="lk" data-a="toast" data-v="演示：忘记密码需手机验证码重置">忘记密码</span></p></div></div>`,
+
+'s-home':()=>{const w=weak().slice(0,3),td=S.plan.map((t,i)=>[t,i]).filter(x=>x[0].d.startsWith('今天'));return `<div class="shell"><div class="top"><div><span class="muted small">10月21日 周三 · 已连续学习 5 天</span><h1 class="serif">林小满</h1></div><button class="lk" data-a="go" data-v="login">${ic('out')}</button></div>
+<h2>今天的任务<a data-a="go" data-v="s-plan">本周方案</a></h2><div class="sheet"><div class="small muted">本周已完成 ${S.plan.filter(t=>t.x).length} / ${S.plan.length} 个任务 · ${prog()}%</div><div class="bar"><i style="width:${prog()}%"></i></div><ul class="list" style="border:0;background:none">${td.map(x=>taskLi(x[0],x[1])).join('')}</ul></div>
+<div class="grid">${[['cam','拍照录题','s-photo'],['book','错题本','s-wrong'],['chart','弱项分析','s-home'],['clip','我的作业','s-quiz']].map(a=>`<div data-a="go" data-v="${a[2]}">${ic(a[0])}${a[1]}</div>`).join('')}</div>
+<h2>薄弱知识点</h2><ul class="list">${w.map(k=>`<li><span class="grow">${k.kp}<br><span class="muted small">${k.s} · 累计错 ${k.n} 次</span></span><span style="width:70px"><span class="small ${k.r<.4?'red':''}">${Math.round(k.r*100)}%</span><div class="bar"><i style="width:${k.r*100}%"></i></div></span></li>`).join('')}</ul>
+<h2>最近的错题<a data-a="go" data-v="s-wrong">错题本 · 共 ${S.wrongs.length} 道</a></h2><ul class="list">${S.wrongs.slice(0,3).map(row).join('')}</ul></div>${tabs('home')}`},
+
+'s-wrong':()=>{const L=S.wrongs.filter(w=>(!S.fs||w.s===S.fs)&&(S.fm===''||w.m==S.fm));return `<div class="shell"><div class="top"><h1 class="serif">错题本</h1><span class="small"><button class="lk" data-a="toast" data-v="演示：生成可打印的错题册 PDF">打印</button>　<button class="lk" data-a="go" data-v="s-photo">拍照录题</button></span></div>
+<div class="sheet"><span style="font-size:30px" class="serif">${S.wrongs.length}</span> <span class="muted">道错题</span><div class="muted small">${Object.keys(SUB).map(k=>`${SUB[k]} ${S.wrongs.filter(w=>w.s===k).length}`).join('　')}</div></div>
+<div class="two" style="margin:12px 0"><select data-k="fs"><option value="">全部科目</option>${Object.keys(SUB).map(k=>`<option value="${k}" ${S.fs===k?'selected':''}>${SUB[k]}</option>`).join('')}</select><select data-k="fm"><option value="">全部掌握情况</option>${MS.map((m,i)=>`<option value="${i}" ${S.fm==i&&S.fm!==''?'selected':''}>${m}</option>`).join('')}</select></div>
+${L.length?`<ul class="list">${L.map(row).join('')}</ul>`:'<p class="muted" style="text-align:center;padding:30px 0">没有符合筛选条件的错题。</p>'}</div>${tabs('wrong')}`},
+
+'s-det':()=>{const w=S.wrongs.find(x=>x.id==S.id),a=S.ai[w.id];return `<div class="shell">${back('s-wrong','错题详情')}<div><span class="tag">${SUB[w.s]}</span><span class="tag">${w.t}</span><span class="tag">${w.kp}</span></div>
+<div class="sheet paper"><div>${w.stem}</div>${w.o.map(o=>`<div class="muted">${o}</div>`).join('')}<hr style="border:0;border-top:1px solid var(--rule)"><div><span class="muted small">我的答案　</span><span class="mark">${w.my}</span></div><div><span class="muted small">正确答案　</span><span class="right">${w.ans}</span></div><div class="small muted" style="margin-top:8px">解析</div><div>${w.ana}</div></div>
+<div class="sheet small" style="margin-top:12px;display:grid;gap:4px"><div style="display:flex;justify-content:space-between"><span class="muted">掌握情况</span><span>${MS[w.m]}</span></div><div style="display:flex;justify-content:space-between"><span class="muted">答错次数</span><span class="${w.cnt>1?'red':''}">${w.cnt} 次</span></div><div style="display:flex;justify-content:space-between"><span class="muted">首次录入</span><span>${w.d}</span></div></div>
+<h2>问 AI</h2><div style="display:flex;gap:8px"><input id="q" placeholder="哪一步没看懂？" value="为什么要这样做？"><button class="btn s" data-a="ask" data-v="${w.id}" style="flex:none">提问</button></div>
+${S.busy?'<p class="muted small">AI 正在分步讲解…</p>':''}${a?`<div class="ai"><span class="tag">AI 生成，仅供参考</span><ol class="small" style="margin:4px 0;padding-left:18px">${a.map(s=>`<li>${s}</li>`).join('')}</ol></div>`:''}
+<h2>练一练</h2><button class="btn s" data-a="go" data-v="s-quiz">重做这道题</button> <button class="btn g s" data-a="go" data-v="s-quiz">练 3 道同类题</button>
+<p style="margin-top:18px"><button class="btn g b" data-a="mas" data-v="${w.id}">${w.m===2?'已标记为掌握':'标记为已掌握'}</button></p></div>`},
+
+'s-photo':()=>{const d=S.draft;return `<div class="shell">${back('s-home','拍照录题')}<div class="sheet"><p style="margin-top:0">拍下做错的题，系统识别题干并推荐知识点，核对后收进错题本。</p><p class="muted small">jpg / png / webp，每张不超过 10MB，一次最多 9 张。</p><button class="btn b" data-a="up" ${S.up?'disabled':''}>${S.up?'上传识别中…':'拍照或选择图片'}</button></div>
+<h2>待核对（${d?1:0}）</h2>${d?`<div class="sheet"><span class="tag">识别成功</span><span class="muted small">IMG_2041.jpg</span><p class="small muted">已识别题干并推荐知识点，请核对后收进错题本。</p><label>题干</label><textarea id="d1" rows="3">${d.stem}</textarea><div class="two"><div><label>科目</label><select id="d2">${Object.keys(SUB).map(k=>`<option value="${k}" ${k==='m'?'selected':''}>${SUB[k]}</option>`).join('')}</select></div><div><label>知识点</label><select id="d3">${KPS.m.map(k=>`<option ${k==='二次函数'?'selected':''}>${k}</option>`).join('')}</select></div></div><div class="two"><div><label>我的答案</label><input id="d4" value="(2, 3)"></div><div><label>正确答案</label><input id="d5" value="(2, −1)"></div></div><label>错因（可不选）</label><select id="d6"><option>不选</option><option>概念不清</option><option selected>计算错误</option><option>粗心</option></select><p style="margin-bottom:0"><button class="btn s" data-a="keep">收进错题本</button> <button class="btn g s" data-a="drop">放弃</button></p></div>`:'<p class="muted small">没有待核对的照片。上传后在这里核对题干、选知识点，再收进错题本。</p>'}</div>`},
+
+'s-quiz':()=>{const q=S.quiz;if(!q)return `<div class="shell"><h1 class="serif" style="margin-bottom:14px">练习</h1><div class="sheet"><b>按薄弱点出题</b><p class="muted small">从你的薄弱知识点里抽 3 道题，做完立即判分，答错的会自动收进错题本。</p><button class="btn b" data-a="qs">开始练习</button></div><h2>待完成的作业</h2><ul class="list"><li data-a="qs"><span class="grow">一元二次方程 · 周测<br><span class="muted small">八年级2班 · 3 题</span></span><span class="red small">10月23日 18:00 截止</span></li></ul></div>${tabs('quiz')}`;
+if(!q.done)return `<div class="shell">${back('s-quiz','练习')}${QZ.map((x,i)=>`<div class="sheet" style="margin-bottom:12px"><b>${i+1}.</b> ${x.stem}${x.o.map((o,j)=>`<div class="opt ${q.a[i]===j?'on':''}" data-a="pick" data-v="${i}-${j}">${o}</div>`).join('')}</div>`).join('')}<button class="btn b" data-a="sub">提交并判分</button></div>`;
+const c=QZ.filter((x,i)=>q.a[i]===x.a).length;return `<div class="shell">${back('s-quiz','判分结果')}<div class="sheet"><span class="serif" style="font-size:34px">${Math.round(c/3*100)}</span><span class="muted"> / 100 分</span><div class="small muted">对 ${c} · 错 ${3-c}</div></div>${QZ.map((x,i)=>{const r=q.a[i]===x.a;return `<div style="padding:14px 0;border-bottom:1px solid var(--rule)"><b>${i+1}.</b> ${x.stem} <span class="${r?'ok':'red'} small">${r?'✓ 正确':'✗ 错误'}</span><div class="small">你的答案：<span class="${r?'':'mark'}">${q.a[i]==null?'（未作答）':x.o[q.a[i]]}</span>${r?'':`　正确答案：<span class="right">${x.o[x.a]}</span>`}</div><div class="small muted">解析：${x.ana}</div>${r?'':'<div class="small muted">已收进错题本</div>'}</div>`}).join('')}<p><button class="btn b" data-a="go" data-v="s-wrong">去错题本看看</button></p></div>`},
+
+'s-plan':()=>{const ds=[...new Set(S.plan.map(t=>t.d))];return `<div class="shell"><div class="top"><h1 class="serif">学习方案</h1><button class="lk" data-a="toast" data-v="已按最新薄弱点重新生成（演示）">重新生成</button></div><div class="sheet"><span class="muted small">10月20日–10月26日 · 每天约 30 分钟 · 系统生成</span><p style="margin:6px 0">本周重点：巩固一元二次方程、浮力与现在完成时。</p><div class="small" style="display:flex;justify-content:space-between"><span class="muted">已完成 ${S.plan.filter(t=>t.x).length} / ${S.plan.length} 个任务</span><span>${prog()}%</span></div><div class="bar"><i style="width:${prog()}%"></i></div></div>
+${ds.map(d=>`<h2 style="${d.startsWith('今天')?'color:var(--accent)':''}">${d}</h2><ul class="list">${S.plan.map((t,i)=>t.d===d?taskLi(t,i):'').join('')}</ul>`).join('')}</div>${tabs('plan')}`},
+
+'p-home':()=>{const w=weak().slice(0,2);return `<div class="shell" style="padding-bottom:30px"><div class="top"><div><span class="muted small">10月21日 周三</span><h1 class="serif">王女士</h1></div><button class="lk" data-a="go" data-v="login">${ic('out')}</button></div>
+<div class="sheet" data-a="toast" data-v="演示：老师消息可回复" style="cursor:pointer"><b>老师消息</b> <span class="tag">2</span><div class="muted small">学习反馈、联系孩子的老师</div></div>
+<h2>我的孩子<a data-a="toast" data-v="演示：输入孩子手机号发起绑定，孩子 24 小时内确认">绑定孩子</a></h2><div class="sheet"><b>林小满</b> <span class="muted small">八年级 · 我是妈妈</span><div class="small muted" style="margin-top:8px">本周方案完成 ${prog()}%</div><div class="bar"><i style="width:${prog()}%"></i></div></div>
+<h2>本周薄弱点</h2><ul class="list">${w.map(k=>`<li><span class="grow">${k.kp}<br><span class="muted small">${k.s} · 累计错 ${k.n} 次</span></span><span class="small red">${Math.round(k.r*100)}%</span></li>`).join('')}</ul>
+<h2>周报</h2><div class="sheet small">本周新增错题 ${S.wrongs.length} 道，已掌握 ${S.wrongs.filter(w=>w.m===2).length} 道。建议每天固定 30 分钟，先复习“一元二次方程”。<div class="muted" style="margin-top:6px">家长端为只读，不能修改孩子的数据。</div></div></div>`},
+
+'t-an':()=>{const k=weak().map(o=>({...o,e:Math.min(95,Math.round((1-o.r)*70+8))}));return `<h1 class="serif">班级分析</h1><p class="muted small">选择班级，查看全班共性薄弱点，一键针对性组卷。</p><select data-k="cls" style="width:200px;margin-bottom:14px">${['八年级2班','八年级3班'].map(c=>`<option ${S.cls===c?'selected':''}>${c}</option>`).join('')}</select><table><tr><th>知识点</th><th>科目</th><th>错误率</th><th>操作</th></tr>${k.map(o=>`<tr><td>${o.kp}</td><td>${o.s}</td><td style="width:35%"><div class="bar"><i style="width:${o.e}%"></i></div><span class="small ${o.e>50?'red':'muted'}">${o.e}%</span></td><td><button class="btn s" data-a="tpk" data-v="${o.kp}">针对组卷</button></td></tr>`).join('')}</table>`},
+'t-pp':()=>{const all=Object.values(KPS).flat();return `<h1 class="serif">智能组卷</h1><p class="muted small">按知识点和难度抽题生成草稿，确认后布置给班级。</p><div class="sheet" style="max-width:640px"><label style="margin-top:0">知识点</label>${all.map(k=>`<label style="display:inline-block;margin:0 14px 6px 0;color:var(--ink)"><input type="checkbox" style="width:auto" data-a="tkp" data-v="${k}" ${S.tcKp.includes(k)?'checked':''}> ${k}</label>`).join('')}<div class="two"><div><label>难度</label><select id="df"><option>基础</option><option selected>中等</option><option>提高</option></select></div><div><label>题量</label><select id="nq"><option>5</option><option selected>10</option><option>15</option></select></div></div><br><button class="btn" data-a="gen">生成草稿</button></div>
+${S.paper?`<div class="sheet" style="max-width:640px;margin-top:14px"><b>${S.cls} · ${S.paper.kp.join('、')} 专项练习</b><div class="muted small">${S.paper.n} 题 · ${S.paper.df} · 草稿</div><ol class="small">${S.paper.kp.flatMap(k=>[1,2,3]).slice(0,5).map((x,i)=>`<li>${S.paper.kp[i%S.paper.kp.length]} 相关题 ${x}（题库抽取）</li>`).join('')}</ol><button class="btn s" data-a="pub">发布作业</button></div>`:''}
+${S.pubs.length?`<h2>已布置的作业</h2><table>${S.pubs.map(p=>`<tr><td>${p}</td><td class="ok">已发布</td></tr>`).join('')}</table>`:''}`},
+'a-ov':()=>{const n=S.adm.filter(x=>!x.s).length;return `<h1 class="serif">概览</h1><div class="sheet" style="margin:14px 0"><b>数据规模</b><div class="stats" style="margin-top:8px">${[[128,'用户'],[46,'班级'],[1520,'题目'],[5230,'错题记录']].map(s=>`<div><b>${s[0]}</b><span class="muted small">${s[1]}</span></div>`).join('')}</div></div><div class="sheet" style="margin-bottom:14px"><b>待处理</b><p><span class="serif" style="font-size:26px;cursor:pointer" data-a="go" data-v="a-au">${n}</span> 道题等待审核　<span class="serif" style="font-size:26px">0</span> 条内容被拦截</p></div><div class="sheet"><b>AI 配置</b> <span class="tag">Mock</span><p class="small muted">超时 8000 ms · 限流每分钟 10 次。后台只读展示，更换大模型无需改前端。</p></div>`},
+'a-au':()=>`<h1 class="serif">题源审核</h1><p class="muted small">老师上传的题目通过审核后才进入题库。</p><table><tr><th>题目</th><th>提交人</th><th>状态</th><th>操作</th></tr>${S.adm.map((x,i)=>`<tr><td>${x.t}</td><td>${x.u}</td><td class="${x.s===1?'ok':x.s===2?'red':'muted'}">${['待审核','已通过','已驳回'][x.s]}</td><td>${x.s?'—':`<button class="btn s" data-a="aud" data-v="${i}-1">通过</button> <button class="btn g s" data-a="aud" data-v="${i}-2">驳回</button>`}</td></tr>`).join('')}</table>`
+};
+function con(nav,pg){return `<div class="console"><aside class="side"><div class="serif" style="font-size:21px;padding:0 8px 18px">错题本<span class="muted small" style="font-weight:400"> ${S.role==='tea'?'教师':'管理'}</span></div>${nav.map(n=>`<div class="nv ${S.page===n[0]?'on':''}" data-a="go" data-v="${n[0]}">${n[1]}</div>`).join('')}<div class="nv" style="margin-top:auto" data-a="go" data-v="login">退出登录</div></aside><main class="main">${V[S.page]()}</main></div>`}
+function R(){const p=S.page;$('#app').innerHTML=p==='t-an'||p==='t-pp'?con([['t-an','班级分析'],['t-pp','智能组卷']]):p==='a-ov'||p==='a-au'?con([['a-ov','概览'],['a-au','题源审核']]):V[p]();}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const a=el.dataset.a,v=el.dataset.v;
+if(a==='go')go(v);else if(a==='toast')toast(v);else if(a==='lr'){S.lr=v;R()}
+else if(a==='login'){const r=S.lr||'stu';S.role=r;go({stu:'s-home',tea:'t-an',par:'p-home',adm:'a-ov'}[r])}
+else if(a==='det')go('s-det',v);
+else if(a==='tk'){const t=S.plan[v];if(!t.x){if(t.p){S.quiz=null;go('s-quiz')}else{t.x=1;toast('已打卡：'+t.kp);R()}}else{t.x=0;R()}}
+else if(a==='ask'){S.busy=1;R();setTimeout(()=>{const w=S.wrongs.find(x=>x.id==v);S.ai[v]=['先确认题目考的是「'+w.kp+'」。','再回看你的作答「'+w.my+'」：这一步和正确思路不一致。','按正确思路重新推导一遍，得到「'+w.ans+'」。','最后换一个数字自己再做一题，检验是否真正掌握。'];S.busy=0;R()},800)}
+else if(a==='mas'){const w=S.wrongs.find(x=>x.id==v);w.m=2;toast('已标记为掌握');R()}
+else if(a==='up'){S.up=1;R();setTimeout(()=>{S.up=0;S.draft={stem:'抛物线 y=x²−6x+5 的顶点坐标是＿＿＿＿'};R()},1200)}
+else if(a==='keep'){S.wrongs.unshift({id:Date.now(),s:$('#d2').value,t:'填空题',kp:$('#d3').value,stem:$('#d1').value,o:[],my:$('#d4').value,ans:$('#d5').value,ana:'（拍照录入，暂无解析，可向 AI 提问）',cnt:1,m:0,d:'10月21日'});S.draft=null;toast('已收进错题本');go('s-wrong')}
+else if(a==='drop'){S.draft=null;R()}
+else if(a==='qs'){S.quiz={a:[null,null,null],done:0};go('s-quiz')}
+else if(a==='pick'){const[i,j]=v.split('-');S.quiz.a[i]=+j;R()}
+else if(a==='sub'){S.quiz.done=1;QZ.forEach((x,i)=>{if(S.quiz.a[i]!==x.a&&!S.wrongs.some(w=>w.stem===x.stem))S.wrongs.unshift({id:Date.now()+i,s:x.s,t:'选择题',kp:x.kp,stem:x.stem,o:x.o,my:S.quiz.a[i]==null?'未答':'ABC'[S.quiz.a[i]],ans:'ABC'[x.a],ana:x.ana,cnt:1,m:0,d:'10月21日'})});R()}
+else if(a==='tpk'){S.tcKp=[v];go('t-pp')}
+else if(a==='tkp'){const i=S.tcKp.indexOf(v);i<0?S.tcKp.push(v):S.tcKp.splice(i,1)}
+else if(a==='gen'){if(!S.tcKp.length)return toast('请至少选一个知识点');S.paper={kp:[...S.tcKp],df:$('#df').value,n:$('#nq').value};R()}
+else if(a==='pub'){S.pubs.unshift(S.paper.kp.join('、')+' 专项练习 → '+S.cls);S.paper=null;toast('已布置给 '+S.cls);R()}
+else if(a==='aud'){const[i,s]=v.split('-');S.adm[i].s=+s;toast(s==1?'已通过':'已驳回');R()}});
+document.addEventListener('change',e=>{const k=e.target.dataset.k;if(k){S[k]=e.target.value;R()}});
+const h=location.hash.slice(1);if(V[h]){S.role='x';S.page=h}R();
+</script></body></html>
