@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { http } from '@/api/http'
+import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import { monthDayTime, roleLabel } from '@/utils/format'
 
 // UC-A-05 公告：复用 notification（type=SYSTEM、sub_type=ANNOUNCE[-角色]、biz_id 为批次组号）
@@ -92,7 +93,7 @@ async function revoke(row) {
       <el-button type="primary" plain @click="openSend">发公告</el-button>
     </header>
 
-    <el-table v-loading="loading" :data="rows" class="table" empty-text="还没有发过公告">
+    <ResponsiveTable :rows="rows" :loading="loading" class="table" empty-text="还没有发过公告">
       <el-table-column prop="title" label="标题" min-width="180" />
       <el-table-column label="正文" min-width="260">
         <template #default="{ row }">
@@ -117,7 +118,21 @@ async function revoke(row) {
           <el-button link type="danger" @click="revoke(row)">撤回</el-button>
         </template>
       </el-table-column>
-    </el-table>
+      <template #card="{ row }">
+        <div class="spread">
+          <span class="card-title">{{ row.title }}</span>
+          <span class="tag">{{ row.role ? roleLabel(row.role) : '全部' }}</span>
+        </div>
+        <p class="card-body">{{ row.content }}</p>
+        <div class="card-row">
+          <span class="k">送达 {{ row.receivers }} 人</span>
+          <span class="v">{{ monthDayTime(row.createTime) }}</span>
+        </div>
+        <div class="card-actions">
+          <button class="link-btn" type="button" @click="revoke(row)">撤回</button>
+        </div>
+      </template>
+    </ResponsiveTable>
 
     <el-pagination
       v-if="total > SIZE"

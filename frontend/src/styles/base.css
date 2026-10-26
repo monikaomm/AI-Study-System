@@ -419,3 +419,69 @@ button {
   }
 }
 
+/* ============================================================
+   卡片视图：表格在手机上换成的样子（配合 components/ResponsiveTable.vue）
+   ============================================================ */
+.card-title {
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.card-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.card-row > .k {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.card-row > .v {
+  flex: 1;
+  text-align: right;
+  word-break: break-word;
+}
+
+.card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.card-tap {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.card-body {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

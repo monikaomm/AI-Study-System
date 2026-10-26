@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { http } from '@/api/http'
+import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import { monthDayTime } from '@/utils/format'
 
 const route = useRoute()
@@ -127,7 +128,12 @@ onMounted(async () => {
 
       <section class="sheet">
         <h2 class="section-title">全部讨论</h2>
-        <el-table v-loading="loading" :data="posts" row-key="id" style="width: 100%">
+        <ResponsiveTable
+          :rows="posts"
+          row-key="id"
+          :loading="loading"
+          empty-text="还没有人发言。"
+        >
           <el-table-column label="时间" width="150">
             <template #default="{ row }">
               <span class="small muted">{{ monthDayTime(row.sendTime) }}</span>
@@ -153,7 +159,23 @@ onMounted(async () => {
               <button class="link-btn" type="button" @click="remove(row)">删除</button>
             </template>
           </el-table-column>
-        </el-table>
+          <template #card="{ row }">
+            <div class="spread">
+              <span class="card-title">{{ row.senderName }}</span>
+              <span class="tag" :class="{ 'tag--accent': row.senderRole === 'TEACHER' }">
+                {{ row.senderRole === 'TEACHER' ? '老师' : '学生' }}
+              </span>
+            </div>
+            <p class="card-body">{{ row.content }}</p>
+            <div class="spread">
+              <span class="muted small">{{ monthDayTime(row.sendTime) }}</span>
+              <span v-if="row.blocked" class="tag tag--red">已拦截</span>
+            </div>
+            <div class="card-actions">
+              <button class="link-btn" type="button" @click="remove(row)">删除</button>
+            </div>
+          </template>
+        </ResponsiveTable>
         <p v-if="!posts.length && !loading" class="empty-note">还没有人发言。</p>
         <div v-if="remain" class="spread" style="margin-top: 10px">
           <span class="muted small">已显示 {{ posts.length }} / {{ total }}</span>

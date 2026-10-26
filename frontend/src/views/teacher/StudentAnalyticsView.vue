@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import { http } from '@/api/http'
 import ClassWrongTable from '@/components/ClassWrongTable.vue'
 import { mastery, monthDay } from '@/utils/format'
@@ -67,7 +68,7 @@ onMounted(async () => {
       <div v-if="data.analysis.suggestion" class="suggest sheet"><span class="muted small">学生端给出的建议</span><br />{{ data.analysis.suggestion }}</div>
 
       <h2 class="section-title">薄弱知识点</h2>
-      <el-table :data="data.analysis.weakPoints" empty-text="这个周期没有达到弱项标准的知识点。">
+      <ResponsiveTable :rows="data.analysis.weakPoints" empty-text="这个周期没有达到弱项标准的知识点。">
         <el-table-column prop="kpName" label="知识点" min-width="120" />
         <el-table-column prop="chapter" label="章节" width="120" />
         <el-table-column label="累计错" width="76" align="right">
@@ -85,7 +86,18 @@ onMounted(async () => {
           </template>
         </el-table-column>
         <el-table-column prop="suggestion" label="建议" min-width="220" />
-      </el-table>
+        <template #card="{ row }">
+          <div class="spread">
+            <span class="card-title">{{ row.kpName }}</span>
+            <span class="num" :class="{ red: row.mastery < 0.4 }">{{ mastery(row.mastery) }}</span>
+          </div>
+          <div class="card-row">
+            <span class="k">{{ row.chapter }}</span>
+            <span class="v">累计错 {{ row.errorCount }} · 正确率 {{ row.accuracy == null ? '—' : Math.round(row.accuracy * 100) + '%' }}</span>
+          </div>
+          <p class="card-body">{{ row.suggestion }}</p>
+        </template>
+      </ResponsiveTable>
 
       <h2 class="section-title wrong-title">个人错题</h2>
       <ClassWrongTable :clazz-id="clazzId" :subject-id="clazz?.subjectId ?? null" :student-id="studentId" />

@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { http } from '@/api/http'
+import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import { TYPE_LABEL, monthDayTime } from '@/utils/format'
 
 // UC-A-02 题源审核：审 question_audit 队列。通过 → 题目 audit_status=2；拒绝 → 0（不可用但保留）
@@ -106,7 +107,7 @@ async function approve(row) {
       <button class="link-btn small" type="button" @click="load">刷新</button>
     </div>
 
-    <el-table v-loading="loading" :data="rows" class="table" empty-text="没有需要处理的题目">
+    <ResponsiveTable :rows="rows" :loading="loading" class="table" empty-text="没有需要处理的题目">
       <el-table-column prop="questionId" label="题号" width="80" />
       <el-table-column label="题干" min-width="280">
         <template #default="{ row }">
@@ -139,7 +140,28 @@ async function approve(row) {
           <span v-else class="muted small">已处理</span>
         </template>
       </el-table-column>
-    </el-table>
+      <template #card="{ row }">
+        <div class="spread">
+          <span class="card-title">题号 {{ row.questionId }}</span>
+          <span class="tag">{{ statusLabel[row.status] || row.status }}</span>
+        </div>
+        <p class="card-body">{{ row.stem }}</p>
+        <div class="card-row">
+          <span class="k">{{ row.submitterName }} · {{ monthDayTime(row.submitAt) }}</span>
+          <span class="v">{{ TYPE_LABEL[row.type] || row.type }}</span>
+        </div>
+        <div class="card-row" v-if="row.opinion">
+          <span class="k">意见</span><span class="v">{{ row.opinion }}</span>
+        </div>
+        <div class="card-actions">
+          <template v-if="row.status === 'PENDING'">
+            <button class="link-btn" type="button" @click="approve(row)">通过</button>
+            <button class="link-btn" type="button" @click="askReject(row)">拒绝</button>
+          </template>
+          <span v-else class="muted small">已处理</span>
+        </div>
+      </template>
+    </ResponsiveTable>
 
     <el-pagination
       v-if="total > SIZE"

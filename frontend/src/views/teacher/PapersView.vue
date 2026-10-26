@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { http } from '@/api/http'
+import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ComposeDialog from './ComposeDialog.vue'
 import { monthDayTime } from '@/utils/format'
 
@@ -44,7 +45,7 @@ onMounted(async () => {
     </header>
     <p v-if="!classes.length" class="empty-note">先创建班级，才能为班级组卷和布置作业。</p>
 
-    <el-table v-else :data="papers" empty-text="还没有试卷。点“智能组卷”按知识点和难度抽题生成草稿。" @row-click="(row) => router.push(`/teacher/papers/${row.id}`)">
+    <ResponsiveTable v-else :rows="papers" empty-text="还没有试卷。点“智能组卷”按知识点和难度抽题生成草稿。" @row-click="(row) => router.push(`/teacher/papers/${row.id}`)">
       <el-table-column prop="title" label="试卷" min-width="220" />
       <el-table-column prop="className" label="班级" width="130" />
       <el-table-column label="状态" width="90">
@@ -59,7 +60,16 @@ onMounted(async () => {
       <el-table-column label="已交 / 布置" width="110" align="right">
         <template #default="{ row }"><span class="num">{{ row.status === 0 ? '—' : `${row.submitCount} / ${row.studentTotal}` }}</span></template>
       </el-table-column>
-    </el-table>
+      <template #card="{ row }">
+        <button class="card-tap" type="button" @click="router.push(`/teacher/papers/${row.id}`)">
+          <span class="card-title">{{ row.title }}</span>
+          <span class="card-row"><span class="k">班级</span><span class="v">{{ row.className }}</span></span>
+          <span class="card-row"><span class="k">状态</span><span class="v">{{ row.statusText }}</span></span>
+          <span class="card-row"><span class="k">{{ row.questionCount }} 题 · 截止</span><span class="v">{{ row.deadline ? monthDayTime(row.deadline) : '—' }}</span></span>
+          <span class="card-row"><span class="k">已交 / 布置</span><span class="v">{{ row.status === 0 ? '—' : `${row.submitCount} / ${row.studentTotal}` }}</span></span>
+        </button>
+      </template>
+    </ResponsiveTable>
 
     <ComposeDialog v-model="composeOpen" :classes="classes" :preset="preset" @created="onCreated" />
   </div>

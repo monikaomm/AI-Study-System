@@ -106,3 +106,25 @@ src/
 - 班级社区在 `views/student/CommunityView.vue`（发帖、看帖、删自己的）与 `views/teacher/ClassCommunityView.vue`（教师看本班全部帖子、可删任意帖、能看被拦截的），入口分别在「我的班级」页与教师端班级详情面板；家长端不开放社区。
 - 教学数据导出是 CSV（Excel 可直接打开），没有生成 `.xlsx`；PDF 用浏览器打印。
 - 没有前端自动化测试。
+
+## 表格在手机上的卡片视图
+
+教师端与管理端是桌面优先的，表格在手机上会挤成横向滚动条。为了不改动桌面体验，
+用 `components/ResponsiveTable.vue` 包一层：
+
+```vue
+<ResponsiveTable :rows="rows" row-key="id" empty-text="暂无数据" @row-click="open">
+  <el-table-column prop="title" label="标题" />      <!-- 桌面：原样写列 -->
+  <template #card="{ row }">                          <!-- 手机：一张卡片 -->
+    <span class="card-title">{{ row.title }}</span>
+    <span class="card-row"><span class="k">班级</span><span class="v">{{ row.className }}</span></span>
+  </template>
+</ResponsiveTable>
+```
+
+- 断点 720px，与 `styles/base.css` 里的 `--shell-w` 一致，判断逻辑在 `utils/responsive.js`
+- `el-table` 的属性和事件通过 `$attrs` 透传，所以 `empty-text`、`row-key`、`@row-click` 照旧可用；
+  `v-loading` 换成 `:loading` 属性
+- 卡片里可用的样式类：`.card-title` / `.card-row`（内含 `.k` 与 `.v`）/ `.card-body` / `.card-actions` / `.card-tap`（整卡可点）
+- 已转换：管理端 用户 / 内容审核 / 题源审核 / 公告，教师端 试卷列表 / 学情分析 / 学生学情 / 班级社区
+- 待转换：教师端 题库、试卷详情（批阅）、班级详情、管理端 知识点（树形表）

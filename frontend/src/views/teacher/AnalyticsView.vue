@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import { http, download } from '@/api/http'
 import ClassWrongTable from '@/components/ClassWrongTable.vue'
 import { TYPE_LABEL, monthDayTime, mastery } from '@/utils/format'
@@ -143,7 +144,7 @@ onMounted(async () => {
                 薄弱知识点
                 <el-button v-if="data.weakPoints.length" class="more no-print" link type="primary" @click="compose">用这些知识点组卷</el-button>
               </h2>
-              <el-table :data="data.weakPoints" empty-text="这个周期没有学生达到弱项标准（同一知识点累计错 3 次）。">
+              <ResponsiveTable :rows="data.weakPoints" empty-text="这个周期没有学生达到弱项标准（同一知识点累计错 3 次）。">
                 <el-table-column prop="kpName" label="知识点" min-width="110" />
                 <el-table-column label="弱项学生" width="84" align="right">
                   <template #default="{ row }"><span class="num">{{ row.weakStudentCount }} / {{ row.wrongStudentCount }}</span></template>
@@ -154,13 +155,23 @@ onMounted(async () => {
                 <el-table-column label="平均掌握度" width="96" align="right">
                   <template #default="{ row }"><span class="num" :class="{ red: row.avgMastery < 0.4 }">{{ mastery(row.avgMastery) }}</span></template>
                 </el-table-column>
-              </el-table>
+                <template #card="{ row }">
+                  <div class="spread">
+                    <span class="card-title">{{ row.kpName }}</span>
+                    <span class="num" :class="{ red: row.avgMastery < 0.4 }">{{ mastery(row.avgMastery) }}</span>
+                  </div>
+                  <div class="card-row">
+                    <span class="k">累计错 {{ row.errorCount }}</span>
+                    <span class="v">弱项学生 {{ row.weakStudentCount }} / {{ row.wrongStudentCount }}</span>
+                  </div>
+                </template>
+              </ResponsiveTable>
               <p class="muted small note">“弱项学生 3 / 5”：错过这个知识点的 5 人里，有 3 人已累计错满 3 次。</p>
             </section>
 
             <section>
               <h2 class="section-title">高频错题</h2>
-              <el-table :data="data.frequentWrongs" empty-text="这个周期没有错题。" @row-click="showQuestion">
+              <ResponsiveTable :rows="data.frequentWrongs" empty-text="这个周期没有错题。" @row-click="showQuestion">
                 <el-table-column label="题干" min-width="160">
                   <template #default="{ row }"><span class="cell-stem">{{ row.stem }}</span></template>
                 </el-table-column>
@@ -170,7 +181,16 @@ onMounted(async () => {
                 <el-table-column label="做错" width="64" align="right">
                   <template #default="{ row }"><span class="num">{{ row.studentCount }} 人</span></template>
                 </el-table-column>
-              </el-table>
+                <template #card="{ row }">
+                  <button class="card-tap" type="button" @click="showQuestion(row)">
+                    <span class="card-title">{{ row.stem }}</span>
+                    <span class="card-row">
+                      <span class="k">{{ TYPE_LABEL[row.questionType] || '—' }}</span>
+                      <span class="v">{{ row.studentCount }} 人做错</span>
+                    </span>
+                  </button>
+                </template>
+              </ResponsiveTable>
               <p class="muted small note">点一行，在“班级错题”里看是哪些学生做错的。拍照录入、没有对应原题的错题不在此统计。</p>
             </section>
           </div>

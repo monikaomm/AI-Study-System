@@ -2,6 +2,7 @@
 import { onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { http } from '@/api/http'
+import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import { monthDayTime } from '@/utils/format'
 
 // UC-A-06 内容审核：答疑记录与站内消息的 audit_status（1 正常 / 0 命中敏感词待处理）
@@ -93,7 +94,7 @@ async function mark(row, next) {
       <button class="link-btn small" type="button" @click="load">刷新</button>
     </div>
 
-    <el-table v-loading="loading" :data="rows" class="table" :empty-text="auditStatus === 0 ? '没有待处理的内容' : '没有内容'">
+    <ResponsiveTable :rows="rows" :loading="loading" class="table" :empty-text="auditStatus === 0 ? '没有待处理的内容' : '没有内容'">
       <el-table-column prop="id" label="ID" width="70" />
       <el-table-column label="类型" width="100">
         <template #default="{ row }">
@@ -121,7 +122,23 @@ async function mark(row, next) {
           <el-button v-else link type="danger" @click="mark(row, 0)">拦截</el-button>
         </template>
       </el-table-column>
-    </el-table>
+      <template #card="{ row }">
+        <div class="spread">
+          <span class="tag">{{ row.kind === 'QA' ? 'AI 答疑' : '消息' }}</span>
+          <span v-if="row.auditStatus === 0" class="tag tag--red">已拦截</span>
+          <span v-else class="tag">正常</span>
+        </div>
+        <p class="card-body">{{ row.text }}</p>
+        <div class="card-row">
+          <span class="k">{{ row.ownerName || '—' }}</span>
+          <span class="v">{{ monthDayTime(row.createTime) }}</span>
+        </div>
+        <div class="card-actions">
+          <button v-if="row.auditStatus === 0" class="link-btn" type="button" @click="mark(row, 1)">恢复</button>
+          <button v-else class="link-btn" type="button" @click="mark(row, 0)">拦截</button>
+        </div>
+      </template>
+    </ResponsiveTable>
 
     <el-pagination
       v-if="total > SIZE"

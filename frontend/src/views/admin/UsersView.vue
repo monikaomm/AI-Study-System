@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { http } from '@/api/http'
+import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import { roleLabel, monthDayTime } from '@/utils/format'
 
 // UC-A-01 用户管理：查看 + 启用/禁用。不做删除（注销由用户自己在 UC-C-04 发起）。
@@ -92,7 +93,7 @@ const roleTag = (role) => (role === 'ADMIN' ? 'tag--accent' : '')
       <el-button @click="reload">查询</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="rows" class="table" empty-text="没有符合条件的账号">
+    <ResponsiveTable :rows="rows" :loading="loading" class="table" empty-text="没有符合条件的账号">
       <el-table-column prop="id" label="ID" width="70" />
       <el-table-column prop="phone" label="手机号" width="130" />
       <el-table-column label="角色" width="90">
@@ -121,7 +122,21 @@ const roleTag = (role) => (role === 'ADMIN' ? 'tag--accent' : '')
           </el-button>
         </template>
       </el-table-column>
-    </el-table>
+      <template #card="{ row }">
+        <div class="spread">
+          <span class="card-title">{{ row.nickname || row.phone }}</span>
+          <span v-if="row.status !== 1" class="tag tag--red">已禁用</span>
+          <span v-else-if="row.locked" class="tag tag--accent">登录锁定</span>
+          <span v-else class="tag">正常</span>
+        </div>
+        <div class="card-row"><span class="k">手机号</span><span class="v">{{ row.phone }}</span></div>
+        <div class="card-row"><span class="k">角色</span><span class="v">{{ roleLabel(row.role) }}</span></div>
+        <div class="card-row"><span class="k">最近登录</span><span class="v">{{ row.lastLoginAt ? monthDayTime(row.lastLoginAt) : '—' }}</span></div>
+        <div class="card-actions">
+          <button class="link-btn" type="button" @click="toggle(row)">{{ row.status === 1 ? '禁用' : '启用' }}</button>
+        </div>
+      </template>
+    </ResponsiveTable>
 
     <el-pagination
       v-if="total > SIZE"
