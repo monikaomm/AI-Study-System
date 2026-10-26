@@ -20,6 +20,8 @@ public class ChatSession {
     private String title;
     /** 会话创建者用户ID */
     private Long ownerId;
+    /** 所属班级ID：仅 COMMUNITY 社区会话有值，一个班一个社区 */
+    private Long clazzId;
     /** 最近一条消息时间（用于列表排序） */
     private LocalDateTime lastMsgAt;
     /** 创建时间 */

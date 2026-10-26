@@ -593,11 +593,14 @@ CREATE TABLE `session` (
   `type`          VARCHAR(16)     NOT NULL                COMMENT '类型：PRIVATE 私聊 / GROUP 群聊 / COMMUNITY 社区',
   `title`         VARCHAR(64)         NULL                COMMENT '会话名称（群聊/社区使用）',
   `owner_id`      BIGINT UNSIGNED     NULL                COMMENT '会话创建者用户ID',
+  `clazz_id`      BIGINT UNSIGNED     NULL                COMMENT '所属班级ID：仅 COMMUNITY 社区会话有值，一个班一个社区（UC-C-06）',
   `last_msg_at`   DATETIME            NULL                COMMENT '最近一条消息时间（用于列表排序）',
   `create_time`   DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_session_clazz` (`clazz_id`),
   KEY `idx_session_type` (`type`, `last_msg_at`),
-  CONSTRAINT `fk_session_owner` FOREIGN KEY (`owner_id`) REFERENCES `user` (`id`)
+  CONSTRAINT `fk_session_owner` FOREIGN KEY (`owner_id`) REFERENCES `user` (`id`),
+  CONSTRAINT `fk_session_clazz` FOREIGN KEY (`clazz_id`) REFERENCES `clazz` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='会话表（私聊 / 群聊 / 社区）';
 
 -- 会话成员（多对多）

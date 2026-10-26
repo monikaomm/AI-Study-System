@@ -27,6 +27,7 @@ const routes = [
       { path: 'assignments', component: S('AssignmentsView') },
       { path: 'assignments/:id', component: S('AssignmentView') },
       { path: 'classes', component: S('ClassesView') },
+      { path: 'community', component: S('CommunityView') },
       { path: 'parents', component: S('ParentsView') },
       { path: 'notifications', component: () => import('@/views/NotificationsView.vue') },
       { path: 'account', component: () => import('@/views/AccountView.vue') },
@@ -45,6 +46,7 @@ const routes = [
     children: [
       { path: '', redirect: '/teacher/classes' },
       { path: 'classes', component: T('ClassesView'), meta: { nav: 'classes' } },
+      { path: 'classes/:clazzId/community', component: T('ClassCommunityView'), meta: { nav: 'classes' } },
       { path: 'papers', component: T('PapersView'), meta: { nav: 'papers' } },
       { path: 'papers/:id', component: T('PaperDetailView'), meta: { nav: 'papers' } },
       { path: 'analytics', component: T('AnalyticsView'), meta: { nav: 'analytics' } },

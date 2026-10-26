@@ -100,6 +100,7 @@ onMounted(load)
           </li>
         </ul>
         <router-link v-if="members.length" class="small to-hw" to="/student/assignments">去看老师布置的作业</router-link>
+        <router-link v-if="members.length" class="small to-hw" to="/student/community">去班级社区聊聊</router-link>
       </section>
 
       <section v-if="requests.length" class="block">

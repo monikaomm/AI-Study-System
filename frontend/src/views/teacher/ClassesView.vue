@@ -167,6 +167,9 @@ onMounted(async () => {
             <p class="muted small">{{ detail.grade || '未填年级' }} · {{ detail.subjectName || '未设学科' }} · {{ detail.memberCount }} 名学生</p>
           </div>
           <div class="code">
+            <el-button size="small" @click="router.push(`/teacher/classes/${selectedId}/community`)">
+              班级社区
+            </el-button>
             <span class="muted small">邀请码</span>
             <span class="code-text">{{ detail.inviteCode }}</span>
             <el-button size="small" @click="copyCode">复制</el-button>
