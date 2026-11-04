@@ -1,12 +1,9 @@
-向秦瑞  没想到，空间洞不偏不倚
-
-
 # AI 智能错题整理与个性化学习方案生成系统
 
 > **2026-11-02 工程更新**：最新实现与验收边界见 [工程收尾记录](docs/06-工程收尾与验收记录.md)。旧数据库先运行 [增量迁移](sql/migrations/README.md)；真实模型配置见 [AI 接入说明](backend/AI-INTEGRATION.md)。下文早期进度表和测试数字保留作历史参考。
 
 > xxx大学 · xxx学院 · 软件工程课程实验项目
-> 团队：**xxx**（、xxx、xxx、xxx）　班级：4　任课老师：xxx
+> 团队：**栀**（胡鹏飞、费涵、向秦瑞、李熊静）　班级：4　任课老师：向尧
 
 面向中小学（K12）**学生 / 家长 / 教师**三方的课后学习辅助平台：
 学生拍照即录错题 → AI 识别分类 → 诊断薄弱知识点 → 生成个性化学习方案与巩固练习 → 教师看班级学情并分层布置 → 家长看学情周报并监督执行。
@@ -160,3 +157,10 @@ docker compose exec -T app sh -c 'rm -rf /data/uploads/* && tar -C /data -xzf -'
 - **其他运维设置**：容器日志按 10MB × 5 份轮转；后端容器内存上限默认 768MB（`.env` 的 `APP_MEM_LIMIT`，JVM 堆约为其 75%）；nginx 隐藏版本号并加 `X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy` 响应头（`frontend/security-headers.conf`）。
 - **演示原图**：`sql/seed.sql` 里两张错题原图随后端打包（`backend/src/main/resources/demo-uploads/`），启动时若有记录指向它们而上传目录里没有，就自动复制过去，已有的文件不覆盖。
 - **上云**：按 `deploy/RUNBOOK.md` 从空的 Ubuntu / Debian 云主机一路复制命令到 HTTPS 上线（SSH 只用密钥、防火墙、交换空间、Docker 开机自启、Let's Encrypt 证书与自动续期、站点访问密码、每日备份与拉回本机、带日期标签的镜像更新与回滚）。已在本机按手册完整演练：从镜像包载入、HTTPS 与跳转、站点访问密码与接口 cookie、无演示数据 + 首个账号、回滚。
+
+## 团队成员
+
+- 胡鹏飞：
+- 费涵：
+- 向秦瑞：
+- 李熊静：
