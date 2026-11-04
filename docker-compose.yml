@@ -68,6 +68,12 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       # 仅演示服务器：没有真实短信时让注册页自动填入验证码
       SMS_EXPOSE_CODE: ${SMS_EXPOSE_CODE:-false}
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      AI_ENDPOINT: ${AI_ENDPOINT:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_VISION_MODEL: ${AI_VISION_MODEL:-}
+      AI_DAILY_CALL_LIMIT: ${AI_DAILY_CALL_LIMIT:-500}
       # 不导入演示数据时，空库里创建的首个账号（库里已有用户则忽略）
       BOOTSTRAP_PHONE: ${BOOTSTRAP_PHONE:-}
       BOOTSTRAP_PASSWORD: ${BOOTSTRAP_PASSWORD:-}

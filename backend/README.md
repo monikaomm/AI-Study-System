@@ -1,5 +1,7 @@
 # 后端（Spring Boot 3）
 
+> **2026-11-02 更新**：新增统计口径修复、周报授权与去重、方案调整回复、多班级社区、公共题源录入、管理员密码重置和班级学校资料维护。完整变更与验证见 [工程收尾记录](../docs/06-工程收尾与验收记录.md)。旧库升级见 [迁移说明](../sql/migrations/README.md)，真实 AI/OCR 见 [接入说明](AI-INTEGRATION.md)。历史测试数量和下面早期假设以最新记录为准。
+
 Java 17 + Spring Boot 3.5 + MyBatis-Plus 3.5 + MySQL，鉴权用 JWT，接口文档用 springdoc（Swagger UI）。
 选型依据见 `docs/02-决策记录与后端选型.md`（A 方案）。
 
