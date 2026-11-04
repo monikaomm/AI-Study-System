@@ -1,0 +1,21 @@
+-- 可重入迁移：列/索引已存在时跳过；不修改已有学习数据。
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='clazz' AND COLUMN_NAME='school')=0, 'ALTER TABLE clazz ADD COLUMN school VARCHAR(64) NULL', 'DO 0');
+PREPARE migration_step FROM @ddl; EXECUTE migration_step; DEALLOCATE PREPARE migration_step;
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='report' AND COLUMN_NAME='period_start')=0, 'ALTER TABLE report ADD COLUMN period_start DATETIME NULL', 'DO 0');
+PREPARE migration_step FROM @ddl; EXECUTE migration_step; DEALLOCATE PREPARE migration_step;
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='report' AND COLUMN_NAME='period_end')=0, 'ALTER TABLE report ADD COLUMN period_end DATETIME NULL', 'DO 0');
+PREPARE migration_step FROM @ddl; EXECUTE migration_step; DEALLOCATE PREPARE migration_step;
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='report' AND COLUMN_NAME='scheduled_key')=0, 'ALTER TABLE report ADD COLUMN scheduled_key VARCHAR(16) NULL', 'DO 0');
+PREPARE migration_step FROM @ddl; EXECUTE migration_step; DEALLOCATE PREPARE migration_step;
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='report' AND COLUMN_NAME='error_total')=0, 'ALTER TABLE report ADD COLUMN error_total INT NOT NULL DEFAULT 0', 'DO 0');
+PREPARE migration_step FROM @ddl; EXECUTE migration_step; DEALLOCATE PREPARE migration_step;
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='report' AND INDEX_NAME='uk_report_scheduled')=0, 'ALTER TABLE report ADD UNIQUE KEY uk_report_scheduled (owner_id,type,scheduled_key)', 'DO 0');
+PREPARE migration_step FROM @ddl; EXECUTE migration_step; DEALLOCATE PREPARE migration_step;
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='study_plan' AND COLUMN_NAME='adjust_reply')=0, 'ALTER TABLE study_plan ADD COLUMN adjust_reply VARCHAR(512) NULL', 'DO 0');
+PREPARE migration_step FROM @ddl; EXECUTE migration_step; DEALLOCATE PREPARE migration_step;
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='study_plan' AND COLUMN_NAME='adjust_teacher_id')=0, 'ALTER TABLE study_plan ADD COLUMN adjust_teacher_id BIGINT UNSIGNED NULL', 'DO 0');
+PREPARE migration_step FROM @ddl; EXECUTE migration_step; DEALLOCATE PREPARE migration_step;
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='study_plan' AND COLUMN_NAME='adjust_requested_at')=0, 'ALTER TABLE study_plan ADD COLUMN adjust_requested_at DATETIME(6) NULL', 'DO 0');
+PREPARE migration_step FROM @ddl; EXECUTE migration_step; DEALLOCATE PREPARE migration_step;
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='study_plan' AND COLUMN_NAME='adjust_replied_at')=0, 'ALTER TABLE study_plan ADD COLUMN adjust_replied_at DATETIME NULL', 'DO 0');
+PREPARE migration_step FROM @ddl; EXECUTE migration_step; DEALLOCATE PREPARE migration_step;

@@ -53,6 +53,11 @@ import com.studyplan.mapper.PlanTaskMapper;
 import com.studyplan.mapper.QuestionMapper;
 import com.studyplan.mapper.StudyPlanMapper;
 import com.studyplan.mapper.UserMapper;
+import com.studyplan.mapper.ClassMemberMapper;
+import com.studyplan.mapper.ClazzMapper;
+import com.studyplan.entity.ClassMember;
+import com.studyplan.entity.Clazz;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * 个性化学习方案（UC-S-09）与执行打卡（UC-S-10）。
@@ -86,6 +91,10 @@ public class PlanService {
     private final PracticeService practiceService;
     private final AppProperties.Plan cfg;
     private final Clock clock;
+    @Autowired
+    private ClassMemberMapper classMembers;
+    @Autowired
+    private ClazzMapper classes;
 
     public PlanService(StudyPlanMapper planMapper, PlanTaskMapper taskMapper, PlanCheckinMapper checkinMapper,
                        NotificationMapper notificationMapper, QuestionMapper questionMapper, UserMapper userMapper,
@@ -300,6 +309,26 @@ public class PlanService {
         return plan == null ? null : completionRate(tasksOf(plan.getId()));
     }
 
+    /** 周报只取统计区间内安排的任务，并排除统计截止后补打的卡。 */
+    public BigDecimal completionRateInRange(Long studentId, AnalysisService.Range range) {
+        List<StudyPlan> plans = planMapper.selectList(new LambdaQueryWrapper<StudyPlan>()
+                .eq(StudyPlan::getStudentId, studentId));
+        if (plans.isEmpty()) return null;
+        List<PlanTask> tasks = taskMapper.selectList(new LambdaQueryWrapper<PlanTask>()
+                .in(PlanTask::getPlanId, plans.stream().map(StudyPlan::getId).toList())
+                .ge(range.from() != null, PlanTask::getPlanDate, range.from() == null ? null : range.from().toLocalDate())
+                .lt(range.to() != null, PlanTask::getPlanDate, range.to() == null ? null : range.to().toLocalDate()));
+        if (tasks.isEmpty()) return null;
+        List<PlanCheckin> checkins = checkinMapper.selectList(new LambdaQueryWrapper<PlanCheckin>()
+                .in(PlanCheckin::getTaskId, tasks.stream().map(PlanTask::getId).toList())
+                .lt(range.to() != null, PlanCheckin::getCreateTime, range.to()));
+        Map<Long, Integer> done = new HashMap<>();
+        checkins.forEach(c -> done.merge(c.getTaskId(), c.getDoneCnt(), Integer::sum));
+        long finished = tasks.stream().filter(t -> done.containsKey(t.getId())
+                && ("REVIEW".equals(t.getTaskType()) || done.get(t.getId()) >= t.getQuestionCnt())).count();
+        return BigDecimal.valueOf(finished * 100).divide(BigDecimal.valueOf(tasks.size()), 2, RoundingMode.HALF_UP);
+    }
+
     // ------------------------------------------------------------------ 执行
 
     @Transactional
@@ -311,17 +340,91 @@ public class PlanService {
         end(plan, ABANDONED);
     }
 
-    /** 方案调整申请（UC-S-10），记录在方案上，供教师 / 后续迭代处理 */
+    /** 方案调整申请（UC-S-10），通知已加入班级的教师并等待建议。 */
     @Transactional
     public PlanView requestAdjustment(Long studentId, Long planId, String content) {
+        lockStudent(studentId);
         StudyPlan plan = requireOwn(studentId, planId);
         if (plan.getStatus() != ACTIVE) {
             throw BizException.conflict("PLAN_NOT_ACTIVE", "方案已结束", null);
         }
+        LocalDateTime requestedAt = LocalDateTime.now(clock).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        if (plan.getAdjustRequestedAt() != null && !requestedAt.isAfter(plan.getAdjustRequestedAt())) {
+            requestedAt = plan.getAdjustRequestedAt().plusNanos(1000);
+        }
         planMapper.update(null, new LambdaUpdateWrapper<StudyPlan>()
                 .eq(StudyPlan::getId, planId)
-                .set(StudyPlan::getAdjustRequest, content.trim()));
+                .set(StudyPlan::getAdjustRequest, content.trim())
+                .set(StudyPlan::getAdjustRequestedAt, requestedAt)
+                .set(StudyPlan::getAdjustReply, null)
+                .set(StudyPlan::getAdjustTeacherId, null)
+                .set(StudyPlan::getAdjustRepliedAt, null));
+        List<Long> clazzIds = classMembers.selectList(new LambdaQueryWrapper<ClassMember>()
+                .eq(ClassMember::getStudentId, studentId).eq(ClassMember::getJoinStatus, 1))
+                .stream().map(ClassMember::getClazzId).toList();
+        if (!clazzIds.isEmpty()) {
+            classes.selectBatchIds(clazzIds).stream().filter(c -> c.getDeletedAt() == null && Integer.valueOf(1).equals(c.getStatus()))
+                    .map(Clazz::getTeacherId).distinct().forEach(teacher -> {
+                        Notification n = new Notification();
+                        n.setReceiverId(teacher);
+                        n.setType("SYSTEM");
+                        n.setSubType("PLAN_ADJUST");
+                        n.setTitle("学生申请调整学习方案");
+                        n.setContent("请在班级学情的学生详情中查看并回复调整申请。");
+                        n.setBizId(planId);
+                        n.setReadFlag(0);
+                        n.setCreateTime(LocalDateTime.now(clock));
+                        notificationMapper.insert(n);
+                    });
+        }
         return view(planMapper.selectById(planId));
+    }
+
+    public com.studyplan.dto.PlanDtos.AdjustmentView teacherPlan(Long teacherId, Long clazzId, Long studentId) {
+        requireTeacherMember(teacherId, clazzId, studentId);
+        StudyPlan plan = activePlan(studentId);
+        return plan == null ? null : adjustmentView(plan);
+    }
+
+    /** 教师给建议，方案是否替换仍由学生决定。锁住学生行避免同时回复/重新申请。 */
+    @Transactional
+    public com.studyplan.dto.PlanDtos.AdjustmentView replyAdjustment(Long teacherId, Long clazzId, Long studentId, Long planId,
+                                   String reply, LocalDateTime requestedAt) {
+        requireTeacherMember(teacherId, clazzId, studentId);
+        lockStudent(studentId);
+        StudyPlan plan = requireOwn(studentId, planId);
+        if (plan.getStatus() != ACTIVE || plan.getAdjustRequest() == null
+                || plan.getAdjustRepliedAt() != null || !Objects.equals(plan.getAdjustRequestedAt(), requestedAt)) {
+            throw BizException.conflict("ADJUST_REQUEST_CHANGED", "申请已变更或已处理，请刷新后重试", null);
+        }
+        planMapper.update(null, new LambdaUpdateWrapper<StudyPlan>().eq(StudyPlan::getId, planId)
+                .set(StudyPlan::getAdjustReply, reply.trim()).set(StudyPlan::getAdjustTeacherId, teacherId)
+                .set(StudyPlan::getAdjustRepliedAt, LocalDateTime.now(clock)));
+        Notification n = new Notification();
+        n.setReceiverId(studentId);
+        n.setType("SYSTEM");
+        n.setSubType("PLAN_ADJUST");
+        n.setTitle("老师回复了方案调整申请");
+        n.setContent("请在学习方案中查看老师的建议，自行决定是否重新生成方案。");
+        n.setBizId(planId);
+        n.setReadFlag(0);
+        n.setCreateTime(LocalDateTime.now(clock));
+        notificationMapper.insert(n);
+        return adjustmentView(planMapper.selectById(planId));
+    }
+
+    private com.studyplan.dto.PlanDtos.AdjustmentView adjustmentView(StudyPlan plan) {
+        return new com.studyplan.dto.PlanDtos.AdjustmentView(plan.getId(), plan.getAdjustRequest(),
+                plan.getAdjustRequestedAt(), plan.getAdjustReply(), plan.getAdjustRepliedAt());
+    }
+
+    private void requireTeacherMember(Long teacherId, Long clazzId, Long studentId) {
+        Clazz c = classes.selectById(clazzId);
+        if (c == null || c.getDeletedAt() != null || !teacherId.equals(c.getTeacherId())
+                || classMembers.selectCount(new LambdaQueryWrapper<ClassMember>().eq(ClassMember::getClazzId, clazzId)
+                .eq(ClassMember::getStudentId, studentId).eq(ClassMember::getJoinStatus, 1)) == 0) {
+            throw BizException.forbidden();
+        }
     }
 
     /**
@@ -435,7 +538,7 @@ public class PlanService {
                 plan.getStatus() == null ? "预览" : statusText(plan.getStatus()), deferred,
                 deferred.isEmpty() ? null : "弱项较多，" + deferred.size() + " 个知识点将排入下周",
                 plan.getAdjustRequest(), tasks.size(), completed, completionRate(tasks), qTotal, qDone, today(), views,
-                plan.getCreateTime());
+                plan.getCreateTime(), plan.getAdjustReply(), plan.getAdjustRequestedAt(), plan.getAdjustRepliedAt());
     }
 
     /** 按任务日期给学生发学习提醒（每天 18:00，有任务的日子各一条） */

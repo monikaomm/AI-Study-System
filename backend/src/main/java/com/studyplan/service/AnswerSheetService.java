@@ -95,6 +95,8 @@ public class AnswerSheetService {
     /** 判分并写入作答记录；调用方负责事务与"只能提交一次"的校验 */
     public List<AnswerRecord> gradeAndSave(Long studentId, Sheet sheet, List<AnswerItem> answerItems, String batchNo,
                                            LocalDateTime now) {
+        // 表字段精度为秒，先截断避免数据库舍入使刚提交的作答落入下一秒/下一统计周期。
+        now = now.withNano(0);
         Map<Long, AnswerItem> answers = indexAnswers(answerItems, sheet.pqs());
         List<AnswerRecord> saved = new ArrayList<>();
         boolean wrongBookChanged = false;

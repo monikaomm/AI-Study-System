@@ -37,25 +37,39 @@ public class ParentAccessService {
     }
 
     public void requireChild(Long parentId, Long studentId, Scope scope) {
-        FamilyBinding binding = studentId == null ? null : bindingMapper.selectOne(new LambdaQueryWrapper<FamilyBinding>()
-                .eq(FamilyBinding::getParentId, parentId)
-                .eq(FamilyBinding::getStudentId, studentId)
-                .eq(FamilyBinding::getStatus, "BOUND"));
+        FamilyBinding binding = boundChild(parentId, studentId);
         if (binding == null) {
             throw BizException.forbidden();
         }
+        if (!visible(binding, scope)) {
+            throw new BizException(HttpStatus.FORBIDDEN, "SCOPE_HIDDEN", "孩子未开放这部分学情给家长查看");
+        }
+    }
+
+    /** 后台通知沿用详情接口的授权规则；未绑定或未授权时跳过该家长。 */
+    public boolean canViewChild(Long parentId, Long studentId, Scope scope) {
+        FamilyBinding binding = boundChild(parentId, studentId);
+        return binding != null && visible(binding, scope);
+    }
+
+    private FamilyBinding boundChild(Long parentId, Long studentId) {
+        return studentId == null ? null : bindingMapper.selectOne(new LambdaQueryWrapper<FamilyBinding>()
+                .eq(FamilyBinding::getParentId, parentId)
+                .eq(FamilyBinding::getStudentId, studentId)
+                .eq(FamilyBinding::getStatus, "BOUND"));
+    }
+
+    private boolean visible(FamilyBinding binding, Scope scope) {
         String json = binding.getVisibilityScope();
         if (json == null) {
             UserVisibility v = visibilityMapper.selectOne(new LambdaQueryWrapper<UserVisibility>()
-                    .eq(UserVisibility::getStudentId, studentId)
-                    .and(w -> w.eq(UserVisibility::getParentId, parentId).or().isNull(UserVisibility::getParentId))
+                    .eq(UserVisibility::getStudentId, binding.getStudentId())
+                    .and(w -> w.eq(UserVisibility::getParentId, binding.getParentId()).or().isNull(UserVisibility::getParentId))
                     .orderByDesc(UserVisibility::getParentKey)
                     .last("LIMIT 1"));
             json = v == null ? null : v.getScopeJson();
         }
-        if (json != null && Boolean.FALSE.equals(parse(json).get(scope.name()))) {
-            throw new BizException(HttpStatus.FORBIDDEN, "SCOPE_HIDDEN", "孩子未开放这部分学情给家长查看");
-        }
+        return json == null || !Boolean.FALSE.equals(parse(json).get(scope.name()));
     }
 
     private Map<String, Boolean> parse(String json) {

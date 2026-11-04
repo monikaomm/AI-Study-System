@@ -13,6 +13,10 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -36,13 +40,14 @@ import com.studyplan.mapper.WrongQuestionMapper;
 /**
  * 弱项分析（UC-S-08）。按知识点聚合错题与作答，计算掌握度：
  * <pre>
- *   错误次数 E      = Σ 该知识点下每条错题的 repeat_count（含重复答错）
- *   衰减错误 D      = Σ repeat_count × 2^(−距首次录入天数 / 半衰期)       （默认半衰期 14 天）
+ *   错误次数 E      = 周期内已判分的错误作答 + 没有作答流水的历史/手工录入错误
+ *   衰减错误 D      = Σ 每次错误 × 2^(−距该次错误天数 / 半衰期)          （默认半衰期 14 天）
  *   作答正确率 A    = 统计周期内该知识点题目的 正确次数 / 已判分作答次数   （没做过记 0）
  *   掌握度 M        = 0.5 × A + 0.5 × K / (K + D)                          （K = 弱项阈值，默认 3）
- *   弱项            = E ≥ K
+ *   弱项            = E ≥ K 且掌握度 < 0.6；最近连续答对 3 次解除弱项
  * </pre>
- * 统计口径：错题本中"已确认且未删除"的错题；按周期筛选时看错题的首次录入时间与作答提交时间。
+ * 新增错题数按首次录入时间；作答与错误次数按提交时间，两者不混用。
+ * 没有独立流水的历史错误按首次录入时间计入，不凭空推断发生日期。
  */
 @Service
 public class AnalysisService {
@@ -109,28 +114,35 @@ public class AnalysisService {
      */
     public WeaknessReport analyze(Long studentId, Range range, int topN, Long subjectId) {
         LocalDateTime now = LocalDateTime.now(clock);
-        List<WrongQuestion> wrongs = wrongMapper.selectList(new LambdaQueryWrapper<WrongQuestion>()
+        LocalDateTime asOf = range.to() == null ? now : range.to();
+        List<WrongQuestion> allWrongs = wrongMapper.selectList(new LambdaQueryWrapper<WrongQuestion>()
                 .eq(WrongQuestion::getStudentId, studentId)
                 .eq(subjectId != null, WrongQuestion::getSubjectId, subjectId)
                 .eq(WrongQuestion::getRecognizeStatus, 1)
                 .isNull(WrongQuestion::getDeletedAt)
-                .ge(range.from() != null, WrongQuestion::getFirstAt, range.from())
                 .lt(range.to() != null, WrongQuestion::getFirstAt, range.to()));
-        List<AnswerRecord> answers = answerMapper.selectList(new LambdaQueryWrapper<AnswerRecord>()
+        List<WrongQuestion> wrongs = allWrongs.stream().filter(w -> inRange(w.getFirstAt(), range)).toList();
+        // 读取完整流水以扣除已记录的错误，避免 repeat_count 和作答记录重复计算。
+        List<AnswerRecord> allAnswers = answerMapper.selectList(new LambdaQueryWrapper<AnswerRecord>()
                 .eq(AnswerRecord::getStudentId, studentId)
-                .ne(AnswerRecord::getGradeStatus, 1)
-                .ge(range.from() != null, AnswerRecord::getSubmitAt, range.from())
-                .lt(range.to() != null, AnswerRecord::getSubmitAt, range.to()));
+                .ne(AnswerRecord::getGradeStatus, 1));
 
-        Map<Long, Question> questions = answers.isEmpty() ? Map.of() : questionMapper.selectBatchIds(
-                        answers.stream().map(AnswerRecord::getQuestionId).distinct().toList()).stream()
+        Map<Long, Question> questions = allAnswers.isEmpty() ? Map.of() : questionMapper.selectBatchIds(
+                        allAnswers.stream().map(AnswerRecord::getQuestionId).distinct().toList()).stream()
                 .collect(Collectors.toMap(Question::getId, Function.identity()));
         if (subjectId != null) {
-            answers = answers.stream().filter(a -> {
+            allAnswers = allAnswers.stream().filter(a -> {
                 Question q = questions.get(a.getQuestionId());
                 return q != null && subjectId.equals(q.getSubjectId());
             }).toList();
         }
+        List<AnswerRecord> answers = allAnswers.stream()
+                .filter(a -> inRange(a.getSubmitAt(), range)).toList();
+        Map<Long, List<AnswerRecord>> answersByKp = new LinkedHashMap<>();
+        Map<Long, Integer> errorCounts = new HashMap<>();
+        Map<Long, Double> errorWeights = new HashMap<>();
+        Map<Long, Set<Long>> wrongQuestions = new HashMap<>();
+        int errorTotal = 0;
         Map<Long, int[]> attemptsByKp = new LinkedHashMap<>(); // kpId → [作答次数, 正确次数]
         int correctTotal = 0;
         for (AnswerRecord a : answers) {
@@ -140,35 +152,68 @@ public class AnalysisService {
             }
             Question q = questions.get(a.getQuestionId());
             if (q != null && q.getKpId() != null) {
+                answersByKp.computeIfAbsent(q.getKpId(), k -> new ArrayList<>()).add(a);
                 int[] c = attemptsByKp.computeIfAbsent(q.getKpId(), k -> new int[2]);
                 c[0]++;
                 if (correct) {
                     c[1]++;
                 }
             }
+            if (isError(a)) {
+                errorTotal++;
+                if (q != null && q.getKpId() != null) {
+                    errorCounts.merge(q.getKpId(), 1, Integer::sum);
+                    errorWeights.merge(q.getKpId(), decay(a.getSubmitAt(), asOf), Double::sum);
+                    wrongQuestions.computeIfAbsent(q.getKpId(), k -> new HashSet<>()).add(q.getId());
+                }
+            }
+        }
+
+        Map<Long, Long> recordedErrors = allAnswers.stream().filter(AnalysisService::isError)
+                .collect(Collectors.groupingBy(AnswerRecord::getQuestionId, Collectors.counting()));
+        // 手工/拍照及旧数据没有逐次流水；只将无法由流水解释的次数归到首次录入日。
+        for (WrongQuestion w : wrongs) {
+            long residual = Math.max(0, (w.getRepeatCount() == null ? 1 : w.getRepeatCount())
+                    - recordedErrors.getOrDefault(w.getQuestionId(), 0L));
+            errorTotal += (int) residual;
+            if (w.getKpId() != null && residual > 0) {
+                errorCounts.merge(w.getKpId(), (int) residual, Integer::sum);
+                errorWeights.merge(w.getKpId(), residual * decay(w.getFirstAt(), asOf), Double::sum);
+                wrongQuestions.computeIfAbsent(w.getKpId(), k -> new HashSet<>())
+                        .add(w.getQuestionId() == null ? -w.getId() : w.getQuestionId());
+            }
         }
 
         Map<Long, List<WrongQuestion>> byKp = wrongs.stream().filter(w -> w.getKpId() != null)
                 .collect(Collectors.groupingBy(WrongQuestion::getKpId, LinkedHashMap::new, Collectors.toList()));
         int unclassified = (int) wrongs.stream().filter(w -> w.getKpId() == null).count();
-        Map<Long, KnowledgePoint> kps = catalog.kpMap(new ArrayList<>(byKp.keySet()));
+        Set<Long> kpIds = new HashSet<>(byKp.keySet());
+        kpIds.addAll(attemptsByKp.keySet());
+        kpIds.addAll(errorCounts.keySet());
+        Map<Long, KnowledgePoint> kps = catalog.kpMap(new ArrayList<>(kpIds));
         Map<Long, Subject> subjects = catalog.subjectMap();
 
         List<KnowledgePointStat> stats = new ArrayList<>();
-        for (Map.Entry<Long, List<WrongQuestion>> e : byKp.entrySet()) {
-            KnowledgePoint kp = kps.get(e.getKey());
+        for (Long kpId : kpIds) {
+            KnowledgePoint kp = kps.get(kpId);
             if (kp == null) {
                 continue;
             }
-            int errors = e.getValue().stream().mapToInt(w -> w.getRepeatCount() == null ? 1 : w.getRepeatCount()).sum();
-            double decayed = e.getValue().stream().mapToDouble(w -> decay(w, now)).sum();
+            int errors = errorCounts.getOrDefault(kpId, 0);
+            double decayed = errorWeights.getOrDefault(kpId, 0.0);
             int[] att = attemptsByKp.getOrDefault(kp.getId(), new int[2]);
             BigDecimal accuracy = att[0] == 0 ? null : ratio(att[1], att[0]);
             BigDecimal mastery = mastery(accuracy, decayed);
-            boolean weak = errors >= cfg.getWeakThreshold();
+            List<AnswerRecord> recent = answersByKp.getOrDefault(kpId, List.of()).stream()
+                    .sorted(Comparator.comparing(AnswerRecord::getSubmitAt).reversed()
+                            .thenComparing(AnswerRecord::getId, Comparator.nullsLast(Comparator.reverseOrder())))
+                    .limit(3).toList();
+            boolean recovered = recent.size() == 3 && recent.stream().allMatch(a -> Objects.equals(a.getIsCorrect(), 1));
+            if (recovered) mastery = mastery.max(new BigDecimal("0.800"));
+            boolean weak = errors >= cfg.getWeakThreshold() && mastery.compareTo(new BigDecimal("0.600")) < 0;
             String subjectName = WrongBookService.subjectName(subjects, kp.getSubjectId());
             stats.add(new KnowledgePointStat(kp.getId(), kp.getName(), catalog.chapterOf(kp), kp.getSubjectId(),
-                    subjectName, e.getValue().size(), errors, scale(decayed), att[0], accuracy, mastery, weak,
+                    subjectName, wrongQuestions.getOrDefault(kpId, Set.of()).size(), errors, scale(decayed), att[0], accuracy, mastery, weak,
                     weak ? suggestionFor(kp.getName(), errors, accuracy) : null));
         }
         stats.sort(Comparator.comparing(KnowledgePointStat::mastery)
@@ -190,17 +235,22 @@ public class AnalysisService {
         LocalDate to = (range.to() == null ? now : range.to().minusSeconds(1)).toLocalDate();
         return new WeaknessReport(range.label(), from, to, hasData, message, wrongs.size(), answers.size(),
                 answers.isEmpty() ? null : ratio(correctTotal, answers.size()).movePointRight(2).setScale(2, RoundingMode.HALF_UP),
-                unclassified, bySubject, weak, stats, overallSuggestion(weak, hasData));
+                unclassified, bySubject, weak, stats, overallSuggestion(weak, hasData), errorTotal);
     }
 
     /** 2^(−天数/半衰期)，天数按小时折算，未来时间按 0 天处理 */
-    private double decay(WrongQuestion w, LocalDateTime now) {
-        int repeat = w.getRepeatCount() == null ? 1 : w.getRepeatCount();
-        if (w.getFirstAt() == null) {
-            return repeat;
-        }
-        double days = Math.max(0, Duration.between(w.getFirstAt(), now).toHours() / 24.0);
-        return repeat * Math.pow(2, -days / cfg.getHalfLifeDays());
+    private double decay(LocalDateTime at, LocalDateTime asOf) {
+        double days = Math.max(0, Duration.between(at, asOf).toSeconds() / 86400.0);
+        return Math.pow(2, -days / cfg.getHalfLifeDays());
+    }
+
+    private static boolean inRange(LocalDateTime at, Range range) {
+        return at != null && (range.from() == null || !at.isBefore(range.from()))
+                && (range.to() == null || at.isBefore(range.to()));
+    }
+
+    private static boolean isError(AnswerRecord a) {
+        return Objects.equals(a.getIsCorrect(), 0) && a.getAnswer() != null && !a.getAnswer().isBlank();
     }
 
     private BigDecimal mastery(BigDecimal accuracy, double decayed) {

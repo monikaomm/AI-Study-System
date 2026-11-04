@@ -68,6 +68,7 @@ class AnalysisApiTest extends ApiTestBase {
     @Test
     void olderErrorsWeighLessThanRecentOnes() throws Exception {
         jdbc.update("UPDATE wrong_question SET first_at = DATE_SUB(NOW(), INTERVAL 14 DAY) WHERE id IN (1, 2)");
+        jdbc.update("UPDATE answer_record SET submit_at = DATE_SUB(NOW(), INTERVAL 14 DAY) WHERE question_id IN (2, 3)");
         JsonNode kp2 = point(weakness(studentToken(), ""), 2);
         // 半衰期 14 天：3 次错误衰减为 1.5，掌握度 = 0.5×3/(3+1.5) = 0.333
         assertThat(kp2.get("decayedErrors").decimalValue()).isEqualByComparingTo("1.500");
@@ -81,6 +82,9 @@ class AnalysisApiTest extends ApiTestBase {
         jdbc.update("UPDATE wrong_question SET repeat_count = 2 WHERE id = 3");
         assertThat(point(weakness(studentToken(), ""), 3).get("weak").asBoolean()).isFalse();
         jdbc.update("UPDATE wrong_question SET repeat_count = 3 WHERE id = 3");
+        // 达到次数阈值但正确率高时，不应仅因历史错误被永久列为弱项。
+        assertThat(point(weakness(studentToken(), ""), 3).get("weak").asBoolean()).isFalse();
+        jdbc.update("UPDATE answer_record SET is_correct=0 WHERE question_id IN (1,6)");
         JsonNode r = weakness(studentToken(), "");
         assertThat(point(r, 3).get("weak").asBoolean()).isTrue();
         assertThat(r.get("weakPoints")).hasSize(2);

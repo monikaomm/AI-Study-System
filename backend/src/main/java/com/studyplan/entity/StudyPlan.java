@@ -28,6 +28,10 @@ public class StudyPlan {
     private String deferredKps;
     /** 学生/家长提出的方案调整申请内容（UC-S-10、UC-P-06 向教师提建议） */
     private String adjustRequest;
+    private String adjustReply;
+    private Long adjustTeacherId;
+    private LocalDateTime adjustRequestedAt;
+    private LocalDateTime adjustRepliedAt;
     /** 状态：1 进行中 / 2 已完成 / 0 已放弃 */
     private Integer status;
     /** 创建时间 */

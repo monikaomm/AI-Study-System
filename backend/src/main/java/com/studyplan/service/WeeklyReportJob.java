@@ -19,7 +19,8 @@ public class WeeklyReportJob {
         this.reportService = reportService;
     }
 
-    @Scheduled(cron = "0 0 8 * * MON", zone = "Asia/Shanghai")
+    // 每日补偿上周漏生成/失败的报告；数据库唯一周次保证不会重复发送。
+    @Scheduled(cron = "0 0 8 * * *", zone = "Asia/Shanghai")
     public void run() {
         log.info("学情周报：已为 {} 名学生生成上周周报", reportService.generateWeeklyForAll());
     }

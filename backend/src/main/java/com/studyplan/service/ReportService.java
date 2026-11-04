@@ -8,6 +8,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.dao.DuplicateKeyException;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -41,24 +43,33 @@ public class ReportService {
     private final NotificationMapper notificationMapper;
     private final AnalysisService analysis;
     private final PlanService planService;
+    private final ParentAccessService parentAccess;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final TransactionTemplate transactions;
 
     public ReportService(ReportMapper reportMapper, UserMapper userMapper, FamilyBindingMapper bindingMapper,
                          NotificationMapper notificationMapper, AnalysisService analysis, PlanService planService,
-                         ObjectMapper objectMapper, Clock clock) {
+                         ParentAccessService parentAccess, ObjectMapper objectMapper, Clock clock,
+                         TransactionTemplate transactions) {
         this.reportMapper = reportMapper;
         this.userMapper = userMapper;
         this.bindingMapper = bindingMapper;
         this.notificationMapper = notificationMapper;
         this.analysis = analysis;
         this.planService = planService;
+        this.parentAccess = parentAccess;
         this.objectMapper = objectMapper;
         this.clock = clock;
+        this.transactions = transactions;
     }
 
     @Transactional
     public ReportView generate(Long studentId, AnalysisService.Range range) {
+        return generate(studentId, range, null);
+    }
+
+    private ReportView generate(Long studentId, AnalysisService.Range range, String scheduledKey) {
         WeaknessReport w = analysis.analyze(studentId, range, SNAPSHOT_TOP);
         List<WeakSnapshotItem> snapshot = w.weakPoints().stream()
                 .map(s -> new WeakSnapshotItem(s.kpId(), s.kpName(), s.errorCount(), s.mastery())).toList();
@@ -66,12 +77,17 @@ public class ReportService {
         r.setOwnerId(studentId);
         r.setType("PERSONAL");
         r.setPeriod(range.label());
+        r.setPeriodStart(range.from());
+        r.setPeriodEnd(range.to() == null ? LocalDateTime.now(clock) : range.to());
+        r.setScheduledKey(scheduledKey);
+        r.setErrorTotal(w.errorTotal());
         r.setWrongTotal(w.wrongTotal());
         r.setTotalCnt(w.answeredTotal());
         r.setCorrectRate(w.correctRate());
         r.setWeakSnapshot(toJson(snapshot));
         r.setSuggestion(w.hasData() ? w.suggestion() : "本周期无新增学习记录");
-        r.setPlanRate(planService.activeCompletionRate(studentId));
+        r.setPlanRate(scheduledKey == null ? planService.activeCompletionRate(studentId)
+                : planService.completionRateInRange(studentId, range));
         r.setGeneratedAt(LocalDateTime.now(clock));
         reportMapper.insert(r);
         return toView(r);
@@ -104,9 +120,20 @@ public class ReportService {
         int ok = 0;
         for (User s : students) {
             try {
-                ReportView report = generate(s.getId(), lastWeek);
-                notifyParents(s, report);
-                ok++;
+                String key = lastWeek.from().toLocalDate().toString();
+                Boolean generated = transactions.execute(status -> {
+                    // 锁住学生行，串行化同一学生的定时生成与通知。
+                    userMapper.selectOne(new LambdaQueryWrapper<User>().eq(User::getId, s.getId()).last("FOR UPDATE"));
+                    if (reportMapper.selectCount(new LambdaQueryWrapper<Report>()
+                            .eq(Report::getOwnerId, s.getId()).eq(Report::getType, "PERSONAL")
+                            .eq(Report::getScheduledKey, key)) > 0) return false;
+                    ReportView report = generate(s.getId(), lastWeek, key);
+                    notifyParents(s, report);
+                    return true;
+                });
+                if (Boolean.TRUE.equals(generated)) ok++;
+            } catch (DuplicateKeyException e) {
+                log.debug("学生 {} 的该周周报已由另一任务生成", s.getId());
             } catch (RuntimeException e) {
                 log.warn("生成学生 {} 的周报失败", s.getId(), e);
             }
@@ -122,6 +149,9 @@ public class ReportService {
         String name = student.getNickname() == null ? "孩子" : student.getNickname();
         String weak = report.weakSnapshot().isEmpty() ? "暂无明显弱项" : "薄弱点：" + report.weakSnapshot().get(0).kpName();
         for (FamilyBinding b : bindings) {
+            if (!parentAccess.canViewChild(b.getParentId(), student.getId(), ParentAccessService.Scope.report)) {
+                continue;
+            }
             Notification n = new Notification();
             n.setReceiverId(b.getParentId());
             n.setType("WEEKLY");
@@ -137,7 +167,7 @@ public class ReportService {
     private ReportView toView(Report r) {
         return new ReportView(r.getId(), r.getType(), r.getPeriod(), r.getWrongTotal(), r.getTotalCnt(),
                 r.getCorrectRate(), parseSnapshot(r.getWeakSnapshot()), r.getSuggestion(), r.getTeacherComment(),
-                r.getPlanRate(), r.getGeneratedAt());
+                r.getPlanRate(), r.getGeneratedAt(), r.getPeriodStart(), r.getPeriodEnd(), r.getErrorTotal());
     }
 
     private String toJson(Object o) {

@@ -14,6 +14,7 @@ public class Clazz {
     @TableId(type = IdType.AUTO)
     private Long id;
     private String name;
+    private String school;
     private String grade;
     private Long teacherId;
     private Long subjectId;

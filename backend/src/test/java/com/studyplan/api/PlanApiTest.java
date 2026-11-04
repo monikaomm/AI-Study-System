@@ -46,6 +46,7 @@ class PlanApiTest extends ApiTestBase {
     /** 再造一批弱项：知识点 1~8（数学全部 8 个）每个都累计答错 3 次 */
     private void makeEightWeakPoints() {
         jdbc.update("UPDATE wrong_question SET repeat_count = 3 WHERE id = 3"); // 知识点 3
+        jdbc.update("UPDATE answer_record SET is_correct=0 WHERE question_id IN (1,6)");
         for (long kp : new long[] {1, 4, 5, 6, 7, 8}) {
             jdbc.update("""
                     INSERT INTO wrong_question (student_id, subject_id, kp_id, question_type, chapter, source, stem_snapshot,

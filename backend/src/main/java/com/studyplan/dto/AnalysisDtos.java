@@ -34,13 +34,14 @@ public final class AnalysisDtos {
     public record WeaknessReport(String period, LocalDate from, LocalDate to, boolean hasData, String message,
                                  int wrongTotal, int answeredTotal, BigDecimal correctRate, int unclassifiedCount,
                                  List<SubjectSummary> bySubject, List<KnowledgePointStat> weakPoints,
-                                 List<KnowledgePointStat> knowledgePoints, String suggestion) {
+                                 List<KnowledgePointStat> knowledgePoints, String suggestion, int errorTotal) {
     }
 
     /** 已保存的学情报告（report 表）。weakSnapshot 为生成时刻的弱项快照 */
     public record ReportView(Long id, String type, String period, int wrongTotal, int totalCnt, BigDecimal correctRate,
                              List<WeakSnapshotItem> weakSnapshot, String suggestion, String teacherComment,
-                             BigDecimal planRate, LocalDateTime generatedAt) {
+                             BigDecimal planRate, LocalDateTime generatedAt, LocalDateTime periodStart,
+                             LocalDateTime periodEnd, Integer errorTotal) {
     }
 
     /** 与 seed.sql 中 report.weak_snapshot 的 JSON 格式一致 */

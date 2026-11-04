@@ -62,7 +62,8 @@ public final class PlanDtos {
                            List<KpRef> deferredKps, String deferredMessage, String adjustRequest,
                            int totalTasks, int completedTasks, BigDecimal completionRate,
                            int questionTotal, int questionDone, LocalDate today, List<TaskView> tasks,
-                           LocalDateTime createdAt) {
+                           LocalDateTime createdAt, String adjustReply, LocalDateTime adjustRequestedAt,
+                           LocalDateTime adjustRepliedAt) {
     }
 
     public record PlanSummary(Long id, String period, String goal, Integer status, String statusText,
@@ -83,5 +84,15 @@ public final class PlanDtos {
 
     public record AdjustRequest(
             @NotBlank(message = "请填写调整申请内容") @Size(max = 512, message = "调整申请不能超过 512 个字符") String content) {
+    }
+
+    public record AdjustReply(
+            @NotBlank @Size(max = 512) String content,
+            @NotNull LocalDateTime requestedAt) {
+    }
+
+    /** 教师只接收学生主动提交的申请与回复，避免返回跨学科的完整私人方案。 */
+    public record AdjustmentView(Long id, String adjustRequest, LocalDateTime adjustRequestedAt,
+                                 String adjustReply, LocalDateTime adjustRepliedAt) {
     }
 }

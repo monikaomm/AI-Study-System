@@ -21,6 +21,10 @@ public class Report {
     private String type;
     /** 统计周期：WEEK 本周 / MONTH 本月 / ALL 全部 */
     private String period;
+    private LocalDateTime periodStart;
+    private LocalDateTime periodEnd;
+    private String scheduledKey;
+    private Integer errorTotal;
     /** 错题总数 */
     private Integer wrongTotal;
     /** 周期内作答总题数 */
