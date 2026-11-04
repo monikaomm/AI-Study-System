@@ -50,6 +50,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class AdminController {
 
     private final AdminService adminService;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<com.studyplan.ai.CompatibleAiClient> aiClient;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.studyplan.service.QuestionBankService questionBank;
 
     public AdminController(AdminService adminService) {
         this.adminService = adminService;
@@ -83,6 +87,24 @@ public class AdminController {
     @PutMapping("/users/{id}/status")
     public ApiResponse<UserRow> setUserStatus(@PathVariable Long id, @RequestBody StatusInput in) {
         return ApiResponse.ok(adminService.setUserStatus(UserContext.userId(), id, in.status()));
+    }
+
+    public record ResetPasswordRequest(
+            @jakarta.validation.constraints.NotBlank
+            @jakarta.validation.constraints.Pattern(regexp = com.studyplan.dto.AuthDtos.PASSWORD_REGEX,
+                    message = com.studyplan.dto.AuthDtos.PASSWORD_MSG) String password) {}
+
+    @PostMapping("/users/{id}/reset-password")
+    public ApiResponse<Void> resetPassword(@PathVariable Long id,
+                                           @jakarta.validation.Valid @RequestBody ResetPasswordRequest request) {
+        adminService.resetPassword(UserContext.userId(), id, request.password());
+        return ApiResponse.ok();
+    }
+
+    @PostMapping("/public-questions")
+    public ApiResponse<com.studyplan.dto.QuestionBankDtos.BankQuestion> createPublicQuestion(
+            @jakarta.validation.Valid @RequestBody com.studyplan.dto.QuestionBankDtos.QuestionInput request) {
+        return ApiResponse.ok(questionBank.createPublic(UserContext.userId(), request));
     }
 
     // ---------------- UC-A-02 题源审核 ----------------
@@ -178,5 +200,11 @@ public class AdminController {
     @GetMapping("/ai-config")
     public ApiResponse<AiConfig> aiConfig() {
         return ApiResponse.ok(adminService.aiConfig());
+    }
+
+    @GetMapping("/ai-health")
+    public ApiResponse<Map<String, Object>> aiHealth() {
+        var client = aiClient.getIfAvailable();
+        return ApiResponse.ok(client == null ? Map.of("provider", "mock", "note", "模拟模式，无外部调用") : client.health());
     }
 }

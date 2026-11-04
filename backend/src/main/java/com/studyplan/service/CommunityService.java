@@ -75,7 +75,11 @@ public class CommunityService {
 
     /** 学生所在班级的社区；还没有班级时 404 */
     public Community studentCommunity(Long studentId) {
-        Clazz c = clazzOfStudent(studentId);
+        return studentCommunity(studentId, null);
+    }
+
+    public Community studentCommunity(Long studentId, Long clazzId) {
+        Clazz c = clazzOfStudent(studentId, clazzId);
         ChatSession s = ensureSession(c);
         User teacher = userMapper.selectById(c.getTeacherId());
         return new Community(c.getId(), c.getName(), teacher == null ? null : teacher.getNickname(),
@@ -83,17 +87,29 @@ public class CommunityService {
     }
 
     public PageResult<Post> studentPosts(Long studentId, long page, long size) {
-        Clazz c = clazzOfStudent(studentId);
+        return studentPosts(studentId, null, page, size);
+    }
+
+    public PageResult<Post> studentPosts(Long studentId, Long clazzId, long page, long size) {
+        Clazz c = clazzOfStudent(studentId, clazzId);
         return posts(ensureSession(c).getId(), studentId, false, page, size);
     }
 
     public Post studentPost(Long studentId, String content) {
-        Clazz c = clazzOfStudent(studentId);
+        return studentPost(studentId, null, content);
+    }
+
+    public Post studentPost(Long studentId, Long clazzId, String content) {
+        Clazz c = clazzOfStudent(studentId, clazzId);
         return create(ensureSession(c).getId(), studentId, content);
     }
 
     public void studentDelete(Long studentId, Long postId) {
-        Clazz c = clazzOfStudent(studentId);
+        studentDelete(studentId, null, postId);
+    }
+
+    public void studentDelete(Long studentId, Long clazzId, Long postId) {
+        Clazz c = clazzOfStudent(studentId, clazzId);
         remove(ensureSession(c).getId(), studentId, false, postId);
     }
 
@@ -246,9 +262,10 @@ public class CommunityService {
                 .eq(Message::getAuditStatus, 1));
     }
 
-    private Clazz clazzOfStudent(Long studentId) {
+    private Clazz clazzOfStudent(Long studentId, Long clazzId) {
         List<ClassMember> mine = classMemberMapper.selectList(new LambdaQueryWrapper<ClassMember>()
                 .eq(ClassMember::getStudentId, studentId)
+                .eq(clazzId != null, ClassMember::getClazzId, clazzId)
                 .eq(ClassMember::getJoinStatus, 1)
                 .orderByAsc(ClassMember::getId));
         for (ClassMember m : mine) {
@@ -257,6 +274,7 @@ public class CommunityService {
                 return c;
             }
         }
+        if (clazzId != null) throw BizException.forbidden();
         throw new BizException(HttpStatus.NOT_FOUND, "NOT_IN_CLASS", "你还没有加入任何班级，加入后才能进入班级社区");
     }
 

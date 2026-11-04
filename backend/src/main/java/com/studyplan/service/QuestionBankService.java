@@ -138,6 +138,22 @@ public class QuestionBankService {
 
     // ------------------------------------------------------------------ 录入 / 修改 / 删除
 
+    /** 管理员录入已核验的公共题源，复用教师录题的全部题型/答案校验。 */
+    @Transactional
+    public BankQuestion createPublic(Long adminId, QuestionInput in) {
+        Clazz scope = new Clazz();
+        Prepared prepared = prepare(scope, in);
+        if (!in.confirmDuplicate()) {
+            boolean duplicate = questionMapper.selectList(new LambdaQueryWrapper<Question>()
+                    .eq(Question::getSource, "PUBLIC").eq(Question::getSubjectId, prepared.kp().getSubjectId())
+                    .isNull(Question::getDeletedAt)).stream()
+                    .anyMatch(q -> Texts.normalizeStem(q.getStem()).equals(Texts.normalizeStem(prepared.stem())));
+            if (duplicate) throw BizException.conflict("DUPLICATE_STEM", "公共题库中已有相同题干", null);
+        }
+        Question question = insert(adminId, scope, prepared, LocalDateTime.now(clock), true);
+        return views(scope, List.of(question)).get(0);
+    }
+
     @Transactional
     public BankQuestion create(Long teacherId, Long clazzId, QuestionInput in) {
         Clazz c = classService.requireOwned(teacherId, clazzId);
@@ -377,6 +393,10 @@ public class QuestionBankService {
     }
 
     private Question insert(Long teacherId, Clazz c, Prepared p, LocalDateTime now) {
+        return insert(teacherId, c, p, now, false);
+    }
+
+    private Question insert(Long teacherId, Clazz c, Prepared p, LocalDateTime now, boolean publicQuestion) {
         Question q = new Question();
         q.setSubjectId(p.kp().getSubjectId());
         q.setKpId(p.kp().getId());
@@ -387,8 +407,8 @@ public class QuestionBankService {
         q.setOptions(p.optionsJson());
         q.setAnswer(p.answer());
         q.setAnalysis(p.analysis());
-        q.setSource("CLASS");
-        q.setAuditStatus(1);
+        q.setSource(publicQuestion ? "PUBLIC" : "CLASS");
+        q.setAuditStatus(publicQuestion ? 2 : 1);
         q.setCreatorId(teacherId);
         q.setClazzId(c.getId());
         q.setCreateTime(now);
@@ -399,7 +419,8 @@ public class QuestionBankService {
         QuestionAudit a = new QuestionAudit();
         a.setQuestionId(q.getId());
         a.setSubmitterId(teacherId);
-        a.setStatus("PENDING");
+        a.setStatus(publicQuestion ? "APPROVED" : "PENDING");
+        if (publicQuestion) { a.setAuditorId(teacherId); a.setAuditAt(now); a.setOpinion("管理员录入并核验公共题源"); }
         a.setSubmitAt(now);
         auditMapper.insert(a);
         return q;

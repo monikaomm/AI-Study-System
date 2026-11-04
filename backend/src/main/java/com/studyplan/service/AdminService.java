@@ -95,6 +95,8 @@ public class AdminService {
     private final AiTutorService aiTutor;
     private final AppProperties props;
     private final Clock clock;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
     public AdminService(UserMapper userMapper, QuestionMapper questionMapper, QuestionAuditMapper auditMapper,
                         QuestionKpMapper questionKpMapper, KnowledgePointMapper kpMapper,
@@ -229,6 +231,25 @@ public class AdminService {
             throw new BizException(HttpStatus.NOT_FOUND, "NOT_FOUND", "用户不存在");
         }
         return u;
+    }
+
+    @Transactional
+    public void resetPassword(Long adminId, Long userId, String password) {
+        if (adminId.equals(userId)) throw BizException.conflict("SELF_OPERATION", "请在账号设置中修改自己的密码", null);
+        if (password == null || !password.matches(com.studyplan.dto.AuthDtos.PASSWORD_REGEX)) {
+            throw BizException.badRequest(com.studyplan.dto.AuthDtos.PASSWORD_MSG);
+        }
+        User target = userMapper.selectOne(new LambdaQueryWrapper<User>().eq(User::getId, userId).last("FOR UPDATE"));
+        if (target == null || target.getDeletedAt() != null) throw BizException.forbidden();
+        userMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<User>()
+                .eq(User::getId, userId).set(User::getPasswordHash, passwordEncoder.encode(password))
+                .setSql("token_version = token_version + 1").set(User::getFailCount, 0).set(User::getLockedUntil, null));
+        Notification n = new Notification();
+        n.setReceiverId(userId); n.setType("SYSTEM"); n.setSubType("SECURITY");
+        n.setTitle("管理员重置了你的密码");
+        n.setContent("账号密码已由管理员重置，原登录已失效。如非本人申请，请联系管理员。");
+        n.setBizId(adminId); n.setReadFlag(0); n.setCreateTime(LocalDateTime.now(clock));
+        notificationMapper.insert(n);
     }
 
     private UserRow userRow(User u, LocalDateTime now) {

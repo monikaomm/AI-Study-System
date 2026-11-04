@@ -41,27 +41,28 @@ public class StudentCommunityController {
 
     @Operation(summary = "我的班级社区", description = "返回班级名、班主任、帖子数；没有加入班级时 404 NOT_IN_CLASS")
     @GetMapping
-    public ApiResponse<Community> info() {
-        return ApiResponse.ok(community.studentCommunity(UserContext.userId()));
+    public ApiResponse<Community> info(@RequestParam(required = false) Long clazzId) {
+        return ApiResponse.ok(community.studentCommunity(UserContext.userId(), clazzId));
     }
 
     @Operation(summary = "帖子列表", description = "按时间倒序；被管理员拦截的帖子学生端不显示")
     @GetMapping("/posts")
     public ApiResponse<PageResult<Post>> posts(@RequestParam(defaultValue = "1") long page,
-                                               @RequestParam(defaultValue = "20") long size) {
-        return ApiResponse.ok(community.studentPosts(UserContext.userId(), page, size));
+                                               @RequestParam(defaultValue = "20") long size,
+                                               @RequestParam(required = false) Long clazzId) {
+        return ApiResponse.ok(community.studentPosts(UserContext.userId(), clazzId, page, size));
     }
 
     @Operation(summary = "发帖", description = "不超过 500 字；含敏感内容 400 SENSITIVE_CONTENT；每分钟超过 10 条 429 TOO_FREQUENT")
     @PostMapping("/posts")
-    public ApiResponse<Post> post(@Valid @RequestBody PostRequest req) {
-        return ApiResponse.ok(community.studentPost(UserContext.userId(), req.content()));
+    public ApiResponse<Post> post(@Valid @RequestBody PostRequest req, @RequestParam(required = false) Long clazzId) {
+        return ApiResponse.ok(community.studentPost(UserContext.userId(), clazzId, req.content()));
     }
 
     @Operation(summary = "删除自己的帖子", description = "删别人的 403")
     @DeleteMapping("/posts/{id}")
-    public ApiResponse<Void> delete(@PathVariable Long id) {
-        community.studentDelete(UserContext.userId(), id);
+    public ApiResponse<Void> delete(@PathVariable Long id, @RequestParam(required = false) Long clazzId) {
+        community.studentDelete(UserContext.userId(), clazzId, id);
         return ApiResponse.ok();
     }
 }

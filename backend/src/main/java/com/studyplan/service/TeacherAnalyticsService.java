@@ -61,6 +61,8 @@ public class TeacherAnalyticsService {
     private static final int KP_TOP = 10;
 
     private final ClassService classService;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.studyplan.mapper.AnswerRecordMapper answerRecords;
     private final ClassMemberMapper memberMapper;
     private final WrongQuestionMapper wrongMapper;
     private final PaperMapper paperMapper;
@@ -150,6 +152,7 @@ public class TeacherAnalyticsService {
                 correctWeighted += r.correctRate().doubleValue() * r.answeredTotal();
             }
             for (KnowledgePointStat s : r.knowledgePoints()) {
+                if (s.errorCount() == 0) continue;
                 int[] a = agg.computeIfAbsent(s.kpId(), k -> new int[3]);
                 if (s.weak()) {
                     a[0]++;
@@ -201,8 +204,26 @@ public class TeacherAnalyticsService {
     /** 高频错题：只统计有原题的错题（拍照录入、没有对应题目的不在内），按做错的学生数、再按累计次数排序 */
     private List<FrequentWrong> frequentWrongs(Clazz c, List<ClassMember> members, AnalysisService.Range range, int topN) {
         List<WrongQuestion> rows = wrongMapper.selectList(confirmed(c, members.stream().map(ClassMember::getStudentId).toList())
-                .isNotNull(WrongQuestion::getQuestionId)
-                .ge(range.from() != null, WrongQuestion::getFirstAt, range.from()));
+                .isNotNull(WrongQuestion::getQuestionId));
+        var attempts = answerRecords.selectList(new LambdaQueryWrapper<com.studyplan.entity.AnswerRecord>()
+                .in(com.studyplan.entity.AnswerRecord::getStudentId, members.stream().map(ClassMember::getStudentId).toList())
+                .eq(com.studyplan.entity.AnswerRecord::getIsCorrect, 0)
+                .ne(com.studyplan.entity.AnswerRecord::getGradeStatus, 1));
+        Map<Long, Integer> counts = new HashMap<>();
+        for (WrongQuestion w : rows) {
+            var matching = attempts.stream().filter(a -> Objects.equals(a.getStudentId(), w.getStudentId())
+                    && Objects.equals(a.getQuestionId(), w.getQuestionId())
+                    && a.getAnswer() != null && !a.getAnswer().isBlank()).toList();
+            int errors = (int) matching.stream().filter(a -> a.getSubmitAt() != null
+                    && (range.from() == null || !a.getSubmitAt().isBefore(range.from()))
+                    && (range.to() == null || a.getSubmitAt().isBefore(range.to()))).count();
+            if ((range.from() == null || !w.getFirstAt().isBefore(range.from()))
+                    && (range.to() == null || w.getFirstAt().isBefore(range.to()))) {
+                errors += Math.max(0, (w.getRepeatCount() == null ? 1 : w.getRepeatCount()) - matching.size());
+            }
+            if (errors > 0) counts.put(w.getId(), errors);
+        }
+        rows = rows.stream().filter(w -> counts.containsKey(w.getId())).toList();
         Map<Long, List<WrongQuestion>> byQuestion = rows.stream()
                 .collect(Collectors.groupingBy(WrongQuestion::getQuestionId, LinkedHashMap::new, Collectors.toList()));
         Map<Long, KnowledgePoint> kps = catalog.kpMap(rows.stream().map(WrongQuestion::getKpId)
@@ -211,7 +232,7 @@ public class TeacherAnalyticsService {
                 .map(e -> {
                     WrongQuestion w = e.getValue().get(0);
                     int students = (int) e.getValue().stream().map(WrongQuestion::getStudentId).distinct().count();
-                    int errors = e.getValue().stream().mapToInt(x -> x.getRepeatCount() == null ? 1 : x.getRepeatCount()).sum();
+                    int errors = e.getValue().stream().mapToInt(x -> counts.get(x.getId())).sum();
                     KnowledgePoint kp = w.getKpId() == null ? null : kps.get(w.getKpId());
                     return new FrequentWrong(e.getKey(), w.getStemSnapshot(), w.getQuestionType(), w.getKpId(),
                             kp == null ? null : kp.getName(), students, errors);
