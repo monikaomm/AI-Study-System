@@ -163,4 +163,4 @@ docker compose exec -T app sh -c 'rm -rf /data/uploads/* && tar -C /data -xzf -'
 - 胡鹏飞：
 - 费涵：
 - 向秦瑞：
-- 李熊静：
+- 李熊静：学号202531116020196，软件工程2504班，负责打杂
