@@ -144,7 +144,7 @@ onMounted(async () => {
                 薄弱知识点
                 <el-button v-if="data.weakPoints.length" class="more no-print" link type="primary" @click="compose">用这些知识点组卷</el-button>
               </h2>
-              <ResponsiveTable :rows="data.weakPoints" empty-text="这个周期没有学生达到弱项标准（同一知识点累计错 3 次）。">
+              <ResponsiveTable :rows="data.weakPoints" empty-text="这个周期没有需要重点巩固的薄弱知识点。">
                 <el-table-column prop="kpName" label="知识点" min-width="110" />
                 <el-table-column label="弱项学生" width="84" align="right">
                   <template #default="{ row }"><span class="num">{{ row.weakStudentCount }} / {{ row.wrongStudentCount }}</span></template>

@@ -41,7 +41,8 @@ onMounted(load)
     <p v-if="error" class="empty-note">{{ error }}</p>
     <template v-else-if="data">
       <div class="nums sheet">
-        <div><span class="big-num">{{ data.wrongTotal }}</span><span class="muted small">错题</span></div>
+        <div><span class="big-num">{{ data.wrongTotal }}</span><span class="muted small">新增错题</span></div>
+        <div><span class="big-num">{{ data.errorTotal }}</span><span class="muted small">答错次数</span></div>
         <div><span class="big-num">{{ data.answeredTotal }}</span><span class="muted small">作答</span></div>
         <div><span class="big-num">{{ data.correctRate == null ? '—' : Math.round(data.correctRate) }}</span><span class="muted small">正确率 %</span></div>
       </div>
@@ -50,7 +51,7 @@ onMounted(load)
       <section class="block">
         <h2 class="section-title">薄弱知识点</h2>
         <p v-if="!data.weakPoints.length" class="empty-note">
-          {{ data.hasData ? '这段时间没有达到弱项标准的知识点（同一知识点累计错 3 次）。' : '这段时间没有做题记录。' }}
+          {{ data.hasData ? '这段时间没有需要重点巩固的薄弱知识点。' : '这段时间没有做题记录。' }}
         </p>
         <ul v-else class="list-sheet">
           <li v-for="k in data.weakPoints" :key="k.kpId" class="kp">
@@ -70,13 +71,14 @@ onMounted(load)
           <summary>掌握度怎么算</summary>
           <p>
             掌握度 = 0.5 × 作答正确率 + 0.5 × 3 ÷ (3 + 按时间衰减后的错误次数)。一次错误过 14 天权重减半；
-            同一知识点累计错 3 次算弱项。数值 0~1，越低越需要练。
+            周期内同一知识点答错至少 3 次且掌握度低于 0.6 算弱项，最近连续答对 3 次解除弱项。
+            新增错题按录入时间计数，答错次数按每次作答时间计数；没有作答流水的历史录入按首次录入时间计算。
           </p>
         </details>
       </section>
 
       <section v-if="others.length" class="block">
-        <h2 class="section-title">其他出过错的知识点</h2>
+        <h2 class="section-title">其他学习过的知识点</h2>
         <ul class="list-sheet">
           <li v-for="k in others" :key="k.kpId" class="kp compact spread">
             <span class="stack">
@@ -98,7 +100,7 @@ onMounted(load)
 <style scoped>
 .nums {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   margin-bottom: 10px;
   text-align: center;
 }

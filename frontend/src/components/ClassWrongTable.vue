@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus'
 import { http, download } from '@/api/http'
 import { useCatalogStore, kpOptions } from '@/stores/catalog'
 import { TYPE_LABEL, MASTERY_LABEL, monthDay } from '@/utils/format'
+import ResponsiveTable from '@/components/ResponsiveTable.vue'
 
 // 班级错题集合（UC-T-03）：班级页与学生个人学情页共用；studentId 固定时不显示"学生"筛选
 const props = defineProps({
@@ -99,7 +100,7 @@ defineExpose({ reload })
       <el-button class="f-export" :loading="exporting" :disabled="!total" @click="exportCsv">导出 Excel（{{ total }} 条）</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="rows" row-key="id" empty-text="没有符合条件的错题。">
+    <ResponsiveTable :loading="loading" :rows="rows" row-key="id" empty-text="没有符合条件的错题。">
       <el-table-column type="expand">
         <template #default="{ row }">
           <div class="detail">
@@ -133,7 +134,20 @@ defineExpose({ reload })
       <el-table-column label="录入" width="96">
         <template #default="{ row }">{{ monthDay(row.firstAt) }}</template>
       </el-table-column>
-    </el-table>
+      <template #card="{ row }">
+        <div class="spread">
+          <router-link :to="`/teacher/classes/${clazzId}/students/${row.studentId}`">{{ row.studentName || `学生 ${row.studentId}` }}</router-link>
+          <span>{{ MASTERY_LABEL[row.masteryStatus] }}</span>
+        </div>
+        <p class="card-body">{{ row.stem }}</p>
+        <p class="muted small">{{ TYPE_LABEL[row.questionType] }} · {{ row.kpName || row.chapter || '未标注' }} · 错 {{ row.repeatCount }} 次 · {{ monthDay(row.firstAt) }}</p>
+        <details><summary>答案与错因</summary>
+          <p>学生答案：{{ row.myAnswer || '未记录' }}</p>
+          <p>正确答案：{{ row.correctAnswer || '未记录' }}</p>
+          <p v-if="row.wrongReason">错因：{{ row.wrongReason }}</p>
+        </details>
+      </template>
+    </ResponsiveTable>
     <el-pagination v-if="total > SIZE" v-model:current-page="page" class="pager" layout="total, prev, pager, next"
       :page-size="SIZE" :total="total" @current-change="load" />
   </div>

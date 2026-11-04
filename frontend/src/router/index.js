@@ -79,6 +79,7 @@ const routes = [
     children: [
       { path: '', component: A('OverviewView'), meta: { nav: 'overview' } },
       { path: 'users', component: A('UsersView'), meta: { nav: 'users' } },
+      { path: 'classes', component: A('ClassesView'), meta: { nav: 'classes' } },
       { path: 'audit', component: A('AuditView'), meta: { nav: 'audit' } },
       { path: 'knowledge', component: A('KnowledgeView'), meta: { nav: 'knowledge' } },
       { path: 'announcements', component: A('AnnouncementsView'), meta: { nav: 'announcements' } },

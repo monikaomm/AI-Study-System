@@ -19,6 +19,19 @@ const genError = ref('')
 const saving = ref(false)
 
 const checkin = reactive({ show: false, task: null, doneCnt: 0, costMin: 20, remark: '' })
+const adjustment = ref('')
+const requesting = ref(false)
+
+async function requestAdjustment() {
+  if (!adjustment.value.trim()) return showToast('请填写需要调整的内容')
+  requesting.value = true
+  try {
+    plan.value = await http.post(`/student/plans/${plan.value.id}/adjust-request`, { content: adjustment.value })
+    adjustment.value = ''
+    showToast('已提交，老师可在学生学情中查看并回复')
+  } catch (e) { showToast(e.message) }
+  finally { requesting.value = false }
+}
 
 /** 按日期分组；today 来自后端（北京时间） */
 function groupByDay(p) {
@@ -189,6 +202,16 @@ onMounted(loadCurrent)
         </ul>
       </section>
 
+      <section class="sheet block">
+        <h2 class="section-title">方案调整建议</h2>
+        <p v-if="plan.adjustRequest" class="small">我的申请：{{ plan.adjustRequest }}</p>
+        <p v-if="plan.adjustReply" class="small">老师回复：{{ plan.adjustReply }}</p>
+        <p v-else-if="plan.adjustRequest" class="muted small">等待老师回复。你也可以自行重新生成方案。</p>
+        <form @submit.prevent="requestAdjustment">
+          <textarea v-model="adjustment" class="textarea" rows="3" maxlength="512" placeholder="说明任务太多、难度不合适等情况" aria-label="方案调整申请" />
+          <button class="btn" type="submit" :disabled="requesting">{{ requesting ? '提交中…' : '提交调整申请' }}</button>
+        </form>
+      </section>
       <button class="btn btn--ghost btn--block abandon" type="button" @click="abandon">放弃这个方案</button>
     </template>
 

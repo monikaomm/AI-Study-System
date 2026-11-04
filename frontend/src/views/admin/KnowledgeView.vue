@@ -2,6 +2,8 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { http } from '@/api/http'
+import { useIsMobile } from '@/utils/responsive'
+const isMobile = useIsMobile()
 
 // UC-A-03 知识点维护：科目 → 知识点树。新增 / 改名 / 删除；有下级或被引用时不允许删。
 const subjects = ref([])
@@ -29,6 +31,10 @@ const tree = computed(() => {
 })
 
 const LEVEL_LABEL = { 1: '章节', 2: '小节', 3: '知识点' }
+const mobileRows = computed(() => {
+  const flatten = (nodes) => nodes.flatMap(row => [row, ...flatten(row.children || [])])
+  return flatten(tree.value)
+})
 
 async function loadSubjects() {
   try {
@@ -127,7 +133,18 @@ async function remove(node) {
       <el-button type="primary" plain @click="openCreate(null)">新增章节</el-button>
     </div>
 
-    <el-table
+    <ul v-if="isMobile" class="list-sheet">
+      <li v-for="row in mobileRows" :key="row.id" :style="{ paddingLeft: `${12 + (row.level - 1) * 14}px` }">
+        <div class="spread"><strong>{{ row.name }}</strong><span class="muted small">{{ LEVEL_LABEL[row.level] }} · {{ row.questionCount }} 题</span></div>
+        <div class="actions">
+          <el-button v-if="row.level < 3" link type="primary" @click="openCreate(row.id)">加下级</el-button>
+          <el-button link @click="openRename(row)">改名</el-button>
+          <el-button link type="danger" @click="remove(row)">删除</el-button>
+        </div>
+      </li>
+      <li v-if="!flat.length">{{ loading ? '加载中…' : '这个科目还没有知识点' }}</li>
+    </ul>
+    <el-table v-else
       v-loading="loading"
       :data="tree"
       row-key="id"

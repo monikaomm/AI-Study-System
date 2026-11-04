@@ -293,7 +293,7 @@ onMounted(async () => {
         </div>
       </div>
       <p class="muted small hint">
-        本班自建的题会优先用于组卷，本班学生自主练习也能抽到；管理员审核尚未开放，新题先标记为“未审核”，不影响使用。
+        本班自建题会优先用于组卷，本班学生自主练习也能抽到；新题进入管理员审核队列，待审核期间可用，被拒绝后不再用于抽题。
       </p>
 
       <el-table v-loading="loading" :data="rows" row-key="id"

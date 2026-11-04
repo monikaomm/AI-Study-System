@@ -16,10 +16,22 @@ const loading = ref(false)
 const sending = ref(false)
 const draft = ref('')
 const loadError = ref('')
+const classes = ref([])
+const clazzId = ref(null)
+const postUrl = (id = '') => `/student/community/posts${id ? '/' + id : ''}${clazzId.value ? '?clazzId=' + clazzId.value : ''}`
+
+async function switchClass() {
+  info.value = null
+  posts.value = []
+  total.value = 0
+  draft.value = ''
+  await loadInfo()
+  if (info.value) await loadPosts(true)
+}
 
 async function loadInfo() {
   try {
-    info.value = await http.get('/student/community')
+    info.value = await http.get('/student/community', { clazzId: clazzId.value })
     loadError.value = ''
   } catch (e) {
     loadError.value = e.message
@@ -31,7 +43,7 @@ async function loadPosts(reset = false) {
   loading.value = true
   try {
     if (reset) page.value = 1
-    const res = await http.get('/student/community/posts', { page: page.value, size })
+    const res = await http.get('/student/community/posts', { clazzId: clazzId.value, page: page.value, size })
     posts.value = reset ? res.records : posts.value.concat(res.records)
     total.value = res.total
   } catch (e) {
@@ -47,7 +59,7 @@ async function send() {
   if (content.length > MAX) return showToast(`不超过 ${MAX} 字`)
   sending.value = true
   try {
-    await http.post('/student/community/posts', { content })
+    await http.post(postUrl(), { content })
     draft.value = ''
     await loadPosts(true)
     await loadInfo()
@@ -65,7 +77,7 @@ async function remove(p) {
     return
   }
   try {
-    await http.del(`/student/community/posts/${p.id}`)
+    await http.del(postUrl(p.id))
     await loadPosts(true)
     await loadInfo()
   } catch (e) {
@@ -79,13 +91,22 @@ async function more() {
 }
 
 onMounted(async () => {
-  await loadInfo()
-  await loadPosts(true)
+  try {
+    classes.value = (await http.get('/student/classes')).filter(c => c.status === 'MEMBER')
+    clazzId.value = classes.value[0]?.clazzId ?? null
+    await switchClass()
+  } catch (e) { loadError.value = e.message }
 })
 </script>
 
 <template>
   <MobilePage title="班级社区">
+    <label v-if="classes.length > 1" class="form-row">
+      <span>选择班级</span>
+      <select v-model="clazzId" class="input" :disabled="loading || sending" @change="switchClass">
+        <option v-for="c in classes" :key="c.clazzId" :value="c.clazzId">{{ c.name }}</option>
+      </select>
+    </label>
     <p v-if="loadError" class="empty-note">{{ loadError }}</p>
 
     <template v-else-if="info">

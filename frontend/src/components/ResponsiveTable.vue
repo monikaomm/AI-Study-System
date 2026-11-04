@@ -1,6 +1,8 @@
 <script setup>
 import { useIsMobile } from '@/utils/responsive'
 
+defineOptions({ inheritAttrs: false })
+
 /**
  * 表格的响应式外壳。
  *
@@ -37,7 +39,7 @@ const isMobile = useIsMobile()
     <slot />
   </el-table>
 
-  <template v-else>
+  <div v-else v-bind="$attrs">
     <p v-if="loading" class="empty-note">加载中…</p>
     <p v-else-if="!rows.length" class="empty-note">{{ emptyText }}</p>
     <ul v-else class="rt-cards">
@@ -45,7 +47,7 @@ const isMobile = useIsMobile()
         <slot name="card" :row="row" />
       </li>
     </ul>
-  </template>
+  </div>
 </template>
 
 <style scoped>

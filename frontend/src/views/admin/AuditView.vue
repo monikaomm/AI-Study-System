@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { http } from '@/api/http'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import { TYPE_LABEL, monthDayTime } from '@/utils/format'
+import { useCatalogStore, kpOptions } from '@/stores/catalog'
 
 // UC-A-02 题源审核：审 question_audit 队列。通过 → 题目 audit_status=2；拒绝 → 0（不可用但保留）
 const status = ref('PENDING')
@@ -12,6 +13,40 @@ const total = ref(0)
 const page = ref(1)
 const loading = ref(false)
 const SIZE = 20
+const importing = ref(false)
+const catalog = useCatalogStore()
+const subjectId = ref(null)
+const knowledgePoints = ref([])
+const publicQuestion = reactive({ kpId: null, type: 'FILL', difficulty: 2, stem: '', answer: '', analysis: '', options: '' })
+const importingBusy = ref(false)
+
+async function openImport() {
+  try {
+    await catalog.loadSubjects()
+    subjectId.value = catalog.subjects[0]?.id ?? null
+    await changeSubject()
+    importing.value = true
+  } catch (e) { ElMessage.error(e.message) }
+}
+
+async function changeSubject() {
+  publicQuestion.kpId = null
+  knowledgePoints.value = kpOptions(await catalog.loadKps(subjectId.value))
+}
+
+async function importPublic() {
+  if (!publicQuestion.kpId || !publicQuestion.stem.trim() || !publicQuestion.answer.trim()) return ElMessage.warning('请填写知识点、题干和答案')
+  const input = { ...publicQuestion, options: publicQuestion.options.split('\n').map(s => s.trim()).filter(Boolean) }
+  importingBusy.value = true
+  try {
+    await http.post('/admin/public-questions', input)
+    ElMessage.success('已核验并加入公共题库')
+    importing.value = false
+    Object.assign(publicQuestion, { stem: '', answer: '', analysis: '', options: '' })
+    await load()
+  } catch (e) { ElMessage.error(e.message) }
+  finally { importingBusy.value = false }
+}
 
 const STATUS_OPTIONS = [
   { value: 'PENDING', label: '待审核' },
@@ -105,8 +140,23 @@ async function approve(row) {
         <el-option v-for="o in STATUS_OPTIONS" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
       <button class="link-btn small" type="button" @click="load">刷新</button>
+      <el-button @click="openImport">录入公共题源</el-button>
     </div>
 
+    <el-dialog v-model="importing" title="录入公共题源" width="min(620px, 94vw)">
+      <p class="small muted">请核验题目来源和答案，录入后即可供师生使用。</p>
+      <el-form label-position="top">
+        <el-form-item label="科目"><el-select v-model="subjectId" @change="changeSubject"><el-option v-for="s in catalog.subjects" :key="s.id" :value="s.id" :label="s.name" /></el-select></el-form-item>
+        <el-form-item label="知识点"><el-select v-model="publicQuestion.kpId" filterable><el-option v-for="k in knowledgePoints" :key="k.id" :value="k.id" :label="k.label" /></el-select></el-form-item>
+        <el-form-item label="题型"><el-select v-model="publicQuestion.type"><el-option v-for="(label, type) in TYPE_LABEL" :key="type" :value="type" :label="label" /></el-select></el-form-item>
+        <el-form-item label="难度（1~5）"><el-input-number v-model="publicQuestion.difficulty" :min="1" :max="5" /></el-form-item>
+        <el-form-item label="题干"><el-input v-model="publicQuestion.stem" type="textarea" :rows="3" maxlength="2000" /></el-form-item>
+        <el-form-item v-if="['CHOICE', 'MULTI'].includes(publicQuestion.type)" label="选项（每行一个，按顺序对应 A、B、C…）"><el-input v-model="publicQuestion.options" type="textarea" :rows="4" /></el-form-item>
+        <el-form-item label="答案（选择题填写字母）"><el-input v-model="publicQuestion.answer" maxlength="500" /></el-form-item>
+        <el-form-item label="解析"><el-input v-model="publicQuestion.analysis" type="textarea" :rows="3" maxlength="2000" /></el-form-item>
+      </el-form>
+      <template #footer><el-button @click="importing = false">取消</el-button><el-button type="primary" :loading="importingBusy" @click="importPublic">核验并录入</el-button></template>
+    </el-dialog>
     <ResponsiveTable :rows="rows" :loading="loading" class="table" empty-text="没有需要处理的题目">
       <el-table-column prop="questionId" label="题号" width="80" />
       <el-table-column label="题干" min-width="280">

@@ -15,6 +15,23 @@ const period = ref('ALL')
 const data = ref(null)
 const clazz = ref(null)
 const error = ref('')
+const plan = ref(null)
+const reply = ref('')
+const replying = ref(false)
+const planPath = () => `/teacher/classes/${clazzId.value}/students/${studentId.value}/plan`
+
+async function replyAdjustment() {
+  if (!reply.value.trim()) return ElMessage.warning('请填写建议')
+  replying.value = true
+  try {
+    plan.value = await http.post(`${planPath()}/${plan.value.id}/adjust-reply`, {
+      content: reply.value, requestedAt: plan.value.adjustRequestedAt,
+    })
+    reply.value = ''
+    ElMessage.success('已回复，学生将收到通知')
+  } catch (e) { ElMessage.error(e.message) }
+  finally { replying.value = false }
+}
 const PERIODS = [
   { value: 'WEEK', label: '本周' },
   { value: 'MONTH', label: '本月' },
@@ -24,6 +41,7 @@ const PERIODS = [
 async function load() {
   try {
     data.value = await http.get(`/teacher/classes/${clazzId.value}/students/${studentId.value}/analysis`, { period: period.value })
+    plan.value = await http.get(planPath())
     error.value = ''
   } catch (e) {
     error.value = e.message
@@ -67,6 +85,15 @@ onMounted(async () => {
       <p v-if="data.analysis.message" class="note-line">{{ data.analysis.message }}</p>
       <div v-if="data.analysis.suggestion" class="suggest sheet"><span class="muted small">学生端给出的建议</span><br />{{ data.analysis.suggestion }}</div>
 
+      <section v-if="plan?.adjustRequest" class="sheet block">
+        <h2 class="section-title">学习方案调整申请</h2>
+        <p>{{ plan.adjustRequest }}</p>
+        <p v-if="plan.adjustReply">已回复：{{ plan.adjustReply }}</p>
+        <form v-else @submit.prevent="replyAdjustment">
+          <el-input v-model="reply" type="textarea" :rows="3" maxlength="512" placeholder="给学生调整建议，具体方案仍由学生确认" />
+          <el-button native-type="submit" type="primary" :loading="replying">回复学生</el-button>
+        </form>
+      </section>
       <h2 class="section-title">薄弱知识点</h2>
       <ResponsiveTable :rows="data.analysis.weakPoints" empty-text="这个周期没有达到弱项标准的知识点。">
         <el-table-column prop="kpName" label="知识点" min-width="120" />

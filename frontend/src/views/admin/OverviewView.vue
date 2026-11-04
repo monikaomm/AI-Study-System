@@ -6,6 +6,7 @@ import { http } from '@/api/http'
 // UC-C-08 后台概览：各表规模 + 待处理量，以及 UC-A-04 的 AI 配置（只读）
 const data = ref(null)
 const ai = ref(null)
+const health = ref(null)
 const loading = ref(true)
 
 async function load() {
@@ -14,6 +15,7 @@ async function load() {
     const [o, a] = await Promise.all([http.get('/admin/overview'), http.get('/admin/ai-config')])
     data.value = o
     ai.value = a
+    health.value = await http.get('/admin/ai-health')
   } catch (e) {
     ElMessage.error(e.message)
   } finally {
@@ -72,6 +74,7 @@ const cards = [
       <section class="sheet">
         <h2 class="section-title">AI 配置</h2>
         <p class="hint small muted">{{ ai.note }}</p>
+        <p v-if="health && health.successes != null" class="small">今日调用 {{ health.todayCalls }} / {{ health.dailyLimit }} · 成功 {{ health.successes }} · 失败 {{ health.failures }} · 处理中 {{ health.inFlight }}</p>
         <dl class="kv">
           <dt>当前实现</dt>
           <dd>

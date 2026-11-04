@@ -72,6 +72,20 @@ async function toggle(row) {
 }
 
 const roleTag = (role) => (role === 'ADMIN' ? 'tag--accent' : '')
+async function resetPassword(row) {
+  let password
+  try {
+    const answer = await ElMessageBox.prompt('重置后该账号的所有登录立即失效，请通过约定渠道告知本人新密码。', '重置密码', {
+      inputType: 'password', inputPattern: /^(?=.*[A-Za-z])(?=.*\d)\S{8,20}$/,
+      inputErrorMessage: '密码需8~20位且包含字母和数字', confirmButtonText: '重置', cancelButtonText: '取消',
+    })
+    password = answer.value
+  } catch { return }
+  try {
+    await http.post(`/admin/users/${row.id}/reset-password`, { password })
+    ElMessage.success('已重置，原登录已失效')
+  } catch (e) { ElMessage.error(e.message) }
+}
 </script>
 
 <template>
@@ -115,11 +129,12 @@ const roleTag = (role) => (role === 'ADMIN' ? 'tag--accent' : '')
       <el-table-column label="创建时间" width="140">
         <template #default="{ row }">{{ monthDayTime(row.createTime) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="100" fixed="right">
+      <el-table-column label="操作" width="180" fixed="right">
         <template #default="{ row }">
           <el-button link :type="row.status === 1 ? 'danger' : 'primary'" @click="toggle(row)">
             {{ row.status === 1 ? '禁用' : '启用' }}
           </el-button>
+          <el-button link @click="resetPassword(row)">重置密码</el-button>
         </template>
       </el-table-column>
       <template #card="{ row }">
@@ -134,6 +149,7 @@ const roleTag = (role) => (role === 'ADMIN' ? 'tag--accent' : '')
         <div class="card-row"><span class="k">最近登录</span><span class="v">{{ row.lastLoginAt ? monthDayTime(row.lastLoginAt) : '—' }}</span></div>
         <div class="card-actions">
           <button class="link-btn" type="button" @click="toggle(row)">{{ row.status === 1 ? '禁用' : '启用' }}</button>
+          <button class="link-btn" type="button" @click="resetPassword(row)">重置密码</button>
         </div>
       </template>
     </ResponsiveTable>

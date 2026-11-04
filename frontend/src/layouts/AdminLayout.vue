@@ -11,6 +11,7 @@ const router = useRouter()
 const nav = [
   { key: 'overview', to: '/admin', label: '概览', icon: 'chart' },
   { key: 'users', to: '/admin/users', label: '用户', icon: 'users' },
+  { key: 'classes', to: '/admin/classes', label: '班级与学校', icon: 'users' },
   { key: 'audit', to: '/admin/audit', label: '题源审核', icon: 'clipboard' },
   { key: 'knowledge', to: '/admin/knowledge', label: '知识点', icon: 'books' },
   { key: 'announcements', to: '/admin/announcements', label: '公告', icon: 'bell' },
