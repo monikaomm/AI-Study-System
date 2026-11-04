@@ -8,7 +8,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -71,11 +73,17 @@ public class QaService {
     private final ParentAccessService access;
     private final AppProperties.Ai cfg;
     private final Clock clock;
-    private final ExecutorService aiExecutor = Executors.newFixedThreadPool(4, r -> {
+    private final ExecutorService aiExecutor = new ThreadPoolExecutor(4, 4, 0, TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>(32), r -> {
         Thread t = new Thread(r, "ai-tutor-call");
         t.setDaemon(true);
         return t;
-    });
+    }, new ThreadPoolExecutor.AbortPolicy());
+
+    @jakarta.annotation.PreDestroy
+    void shutdown() {
+        aiExecutor.shutdownNow();
+    }
 
     public QaService(QaRecordMapper qaMapper, QuestionMapper questionMapper, ClassMemberMapper memberMapper,
                      WrongBookService wrongBook, CatalogService catalog, AiTutorService tutor, ParentAccessService access,
@@ -160,7 +168,12 @@ public class QaService {
 
     private QaView answer(QaRecord r, Context ctx) {
         Prompt prompt = prompt(r.getAskText(), ctx);
-        Future<String> call = aiExecutor.submit(() -> tutor.explain(prompt));
+        Future<String> call;
+        try {
+            call = aiExecutor.submit(() -> tutor.explain(prompt));
+        } catch (RejectedExecutionException e) {
+            throw new BizException(HttpStatus.SERVICE_UNAVAILABLE, "AI_BUSY", "答疑请求较多，请稍后重试", Map.of("qaId", r.getId()));
+        }
         String text;
         try {
             text = call.get(cfg.getTimeout().toMillis(), TimeUnit.MILLISECONDS);
@@ -172,6 +185,7 @@ public class QaService {
             log.warn("AI 讲解出错（答疑 {}）：{}", r.getId(), e.getCause() == null ? e.getMessage() : e.getCause().getMessage());
             throw timeout(r);
         } catch (InterruptedException e) {
+            call.cancel(true);
             Thread.currentThread().interrupt();
             throw timeout(r);
         }

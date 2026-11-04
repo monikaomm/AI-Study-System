@@ -12,7 +12,9 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -76,12 +78,15 @@ public class PhotoEntryService {
     private final AppProperties.Upload uploadCfg;
     private final AppProperties.Ocr ocrCfg;
     private final Clock clock;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.transaction.support.TransactionTemplate transactions;
     /** OCR 调用放到独立线程，超过 app.ocr.timeout 视为不可用 */
-    private final ExecutorService ocrExecutor = Executors.newFixedThreadPool(2, r -> {
+    private final ExecutorService ocrExecutor = new ThreadPoolExecutor(2, 2, 0, TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>(18), r -> {
         Thread t = new Thread(r, "ocr-call");
         t.setDaemon(true);
         return t;
-    });
+    }, new ThreadPoolExecutor.AbortPolicy());
 
     public PhotoEntryService(FileRecordMapper fileMapper, WrongQuestionMapper wrongMapper, QuestionMapper questionMapper,
                              FileStorageService storage, OcrService ocr, AiAnalysisService ai, CatalogService catalog,
@@ -105,7 +110,6 @@ public class PhotoEntryService {
     }
 
     /** 单次 1~9 张，每张 ≤10MB，只收 jpg/png/webp（按文件头判断）。任何一张不合格则整批不保存。 */
-    @Transactional
     public UploadResult upload(Long studentId, List<MultipartFile> files) {
         if (files == null || files.isEmpty()) {
             throw BizException.badRequest("请至少选择 1 张图片");
@@ -136,41 +140,60 @@ public class PhotoEntryService {
             types.add(type);
         }
 
-        List<String> savedKeys = new ArrayList<>();
-        deleteFilesIfRolledBack(savedKeys);
-        String batchId = "p" + UUID.randomUUID().toString().replace("-", "");
-        LocalDateTime now = LocalDateTime.now(clock).withNano(0);
-        List<DraftView> drafts = new ArrayList<>();
+        // 外部识别和分类可能耗时；先完成调用，再进入短事务保存文件记录和草稿。
+        List<OcrOutcome> outcomes = new ArrayList<>();
+        List<WrongQuestion> recognized = new ArrayList<>();
         for (int i = 0; i < files.size(); i++) {
-            String name = safeName(files.get(i));
-            String key = storage.save(studentId, contents.get(i), types.get(i).ext);
-            savedKeys.add(key);
-
-            FileRecord fr = new FileRecord();
-            fr.setOwnerId(studentId);
-            fr.setBizType(BIZ_TYPE);
-            fr.setUrl(key);
-            fr.setOrigName(Texts.truncate(name, 128));
-            fr.setMimeType(types.get(i).mime);
-            fr.setSizeBytes((long) contents.get(i).length);
-            fr.setBatchId(batchId);
-            fr.setRetryCount(0);
-            fr.setCreateTime(now);
-
-            OcrOutcome outcome = recognize(contents.get(i), name);
-            if (outcome.kind() == Recognition.UNAVAILABLE) {
-                fr.setNextRetryAt(now.plus(ocrCfg.getRetryDelay()));
-            }
-            fileMapper.insert(fr);
-
-            WrongQuestion draft = newDraft(studentId, fr, now);
-            if (outcome.kind() == Recognition.RECOGNIZED) {
-                applyRecognition(draft, outcome.text());
-            }
-            wrongMapper.insert(draft);
-            drafts.add(toView(studentId, draft, fr));
+            OcrOutcome outcome = recognize(contents.get(i), safeName(files.get(i)));
+            outcomes.add(outcome);
+            WrongQuestion result = new WrongQuestion();
+            if (outcome.kind() == Recognition.RECOGNIZED) applyRecognition(result, outcome.text());
+            recognized.add(result);
         }
-        return new UploadResult(batchId, drafts);
+        return transactions.execute(status -> {
+            List<String> savedKeys = new ArrayList<>();
+            deleteFilesIfRolledBack(savedKeys);
+            String batchId = "p" + UUID.randomUUID().toString().replace("-", "");
+            LocalDateTime now = LocalDateTime.now(clock).withNano(0);
+            List<DraftView> drafts = new ArrayList<>();
+            for (int i = 0; i < files.size(); i++) {
+                String name = safeName(files.get(i));
+                String key = storage.save(studentId, contents.get(i), types.get(i).ext);
+                savedKeys.add(key);
+
+                FileRecord fr = new FileRecord();
+                fr.setOwnerId(studentId);
+                fr.setBizType(BIZ_TYPE);
+                fr.setUrl(key);
+                fr.setOrigName(Texts.truncate(name, 128));
+                fr.setMimeType(types.get(i).mime);
+                fr.setSizeBytes((long) contents.get(i).length);
+                fr.setBatchId(batchId);
+                fr.setRetryCount(0);
+                fr.setCreateTime(now);
+
+                OcrOutcome outcome = outcomes.get(i);
+                if (outcome.kind() == Recognition.UNAVAILABLE) {
+                    fr.setNextRetryAt(now.plus(ocrCfg.getRetryDelay()));
+                }
+                fileMapper.insert(fr);
+
+                WrongQuestion draft = newDraft(studentId, fr, now);
+                if (outcome.kind() == Recognition.RECOGNIZED) {
+                    WrongQuestion result = recognized.get(i);
+                    draft.setStemSnapshot(result.getStemSnapshot());
+                    draft.setSubjectId(result.getSubjectId());
+                    draft.setKpId(result.getKpId());
+                    draft.setQuestionType(result.getQuestionType());
+                    draft.setQuestionId(result.getQuestionId());
+                    draft.setCorrectAnswer(result.getCorrectAnswer());
+                    draft.setChapter(result.getChapter());
+                }
+                wrongMapper.insert(draft);
+                drafts.add(toView(studentId, draft, fr));
+            }
+            return new UploadResult(batchId, drafts);
+        });
     }
 
     public List<DraftView> drafts(Long studentId) {
@@ -239,7 +262,6 @@ public class PhotoEntryService {
      * 成功则补全草稿；仍失败则按次数递增延后，达到上限后停止，学生只能手动录入（E2）。
      * @return 本次处理的图片数
      */
-    @Transactional
     public int processRetryQueue() {
         LocalDateTime now = LocalDateTime.now(clock);
         List<FileRecord> due = fileMapper.selectList(new LambdaQueryWrapper<FileRecord>()
@@ -269,15 +291,20 @@ public class PhotoEntryService {
             OcrOutcome outcome = recognize(bytes, fr.getOrigName());
             LocalDateTime next = outcome.kind() == Recognition.UNAVAILABLE && attempt < ocrCfg.getMaxRetries()
                     ? now.plus(ocrCfg.getRetryDelay().multipliedBy(attempt + 1L)) : null;
-            fileMapper.update(null, new LambdaUpdateWrapper<FileRecord>()
-                    .eq(FileRecord::getId, fr.getId())
-                    .set(FileRecord::getRetryCount, attempt)
-                    .set(FileRecord::getNextRetryAt, next));
-            draft.setRetryCount(attempt);
-            if (outcome.kind() == Recognition.RECOGNIZED) {
-                applyRecognition(draft, outcome.text());
-            }
-            wrongMapper.updateById(draft);
+            if (outcome.kind() == Recognition.RECOGNIZED) applyRecognition(draft, outcome.text());
+            transactions.executeWithoutResult(status -> {
+                // 防止确认、删除草稿与后台识别并发时被旧记录覆盖。
+                WrongQuestion current = wrongMapper.selectOne(new LambdaQueryWrapper<WrongQuestion>()
+                        .eq(WrongQuestion::getId, draft.getId()).last("FOR UPDATE"));
+                if (current == null || current.getRecognizeStatus() != 0 || current.getDeletedAt() != null
+                        || current.getStemSnapshot() != null) return;
+                fileMapper.update(null, new LambdaUpdateWrapper<FileRecord>()
+                        .eq(FileRecord::getId, fr.getId())
+                        .set(FileRecord::getRetryCount, attempt)
+                        .set(FileRecord::getNextRetryAt, next));
+                draft.setRetryCount(attempt);
+                wrongMapper.updateById(draft);
+            });
         }
         return due.size();
     }
@@ -285,7 +312,12 @@ public class PhotoEntryService {
     // ------------------------------------------------------------------ 内部
 
     private OcrOutcome recognize(byte[] bytes, String name) {
-        Future<Optional<String>> call = ocrExecutor.submit(() -> ocr.recognize(bytes, name));
+        Future<Optional<String>> call;
+        try {
+            call = ocrExecutor.submit(() -> ocr.recognize(bytes, name));
+        } catch (RejectedExecutionException e) {
+            return new OcrOutcome(Recognition.UNAVAILABLE, null);
+        }
         try {
             Optional<String> text = call.get(ocrCfg.getTimeout().toMillis(), TimeUnit.MILLISECONDS);
             return text.map(String::trim).filter(t -> !t.isEmpty())
@@ -299,6 +331,7 @@ public class PhotoEntryService {
             log.warn("OCR 调用失败：{}", e.getCause() == null ? e.getMessage() : e.getCause().getMessage());
             return new OcrOutcome(Recognition.UNAVAILABLE, null);
         } catch (InterruptedException e) {
+            call.cancel(true);
             Thread.currentThread().interrupt();
             return new OcrOutcome(Recognition.UNAVAILABLE, null);
         }

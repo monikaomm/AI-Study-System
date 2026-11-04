@@ -112,6 +112,13 @@ public class AppProperties {
 
     @Data
     public static class Ai {
+        /** mock 或 compatible；密钥只从环境变量注入。 */
+        private String provider = "mock";
+        private String endpoint;
+        private String apiKey;
+        private String model;
+        private String visionModel;
+        private int dailyCallLimit = 500;
         /** 大模型超过该时长未返回视为超时，提示稍后再试（UC-S-13 E2） */
         private Duration timeout = Duration.ofSeconds(8);
         /** 每个学生 1 分钟内最多提问次数，超过限流（E4） */

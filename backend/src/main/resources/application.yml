@@ -57,6 +57,12 @@ app:
     max-files: 9
     max-file-bytes: 10485760
   ai:
+    provider: ${AI_PROVIDER:mock}
+    endpoint: ${AI_ENDPOINT:}
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:}
+    vision-model: ${AI_VISION_MODEL:}
+    daily-call-limit: ${AI_DAILY_CALL_LIMIT:500}
     timeout: 8s
     questions-per-minute: 10
   ocr:
