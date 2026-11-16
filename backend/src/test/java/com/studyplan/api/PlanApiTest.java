@@ -264,8 +264,8 @@ class PlanApiTest extends ApiTestBase {
     void taskPracticeUsesTheTaskKnowledgePoint() throws Exception {
         String token = studentToken();
         JsonNode paper = body(postJson("/api/student/plan-tasks/1/practice", token, Map.of()).andExpect(status().isOk())).get("data");
-        // 推荐 5 题，知识点 2 有 5 题（含主观题 101）
-        assertThat(paper.get("questionCount").asInt()).isEqualTo(5);
+        // 推荐 5 题，知识点 2 有 4 道客观题；主观题 101 不进入自主练习
+        assertThat(paper.get("questionCount").asInt()).isEqualTo(4);
         assertThat(paper.get("title").asText()).contains("根的判别式");
         postJson("/api/student/plan-tasks/3/practice", token, Map.of()).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("复习任务不需要做题，看完知识点卡片直接打卡即可"));
