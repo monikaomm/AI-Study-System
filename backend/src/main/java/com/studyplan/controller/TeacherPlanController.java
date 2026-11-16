@@ -19,8 +19,8 @@ public class TeacherPlanController {
     public TeacherPlanController(PlanService plans) { this.plans = plans; }
 
     @GetMapping
-    public ApiResponse<AdjustmentView> current(@PathVariable Long clazzId, @PathVariable Long studentId) {
-        return ApiResponse.ok(plans.teacherPlan(UserContext.userId(), clazzId, studentId));
+    public ApiResponse<AdjustmentView> current(@PathVariable Long clazzId, @PathVariable Long studentId, @RequestParam(required = false) Long planId) {
+        return ApiResponse.ok(plans.teacherPlan(UserContext.userId(), clazzId, studentId, planId));
     }
 
     @PostMapping("/{planId}/adjust-reply")

@@ -22,6 +22,8 @@ const routes = [
       { path: 'practice', component: S('PracticeSetupView'), meta: { tab: 'practice' } },
       { path: 'practice/:id', component: S('PracticePaperView') },
       { path: 'plan', component: S('PlanView'), meta: { tab: 'plan' } },
+      { path: 'plan/history', component: S('PlanHistoryView'), meta: { tab: 'plan' } },
+      { path: 'plan/:id', component: S('PlanView'), meta: { tab: 'plan' } },
       { path: 'photo', component: S('PhotoEntryView') },
       { path: 'analysis', component: S('AnalysisView') },
       { path: 'assignments', component: S('AssignmentsView') },

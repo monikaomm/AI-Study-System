@@ -30,11 +30,14 @@ public interface QuestionMapper extends BaseMapper<Question> {
               </if>
             """;
 
-    @Select("<script>SELECT COUNT(*) FROM question q WHERE " + POOL_WHERE + "</script>")
+    /** 自主练习没有教师批阅归属，只抽可即时判分的客观题；计数与抽题使用同一条件。 */
+    String PRACTICE_WHERE = POOL_WHERE + " AND q.type != 'SUBJECTIVE'";
+
+    @Select("<script>SELECT COUNT(*) FROM question q WHERE " + PRACTICE_WHERE + "</script>")
     long countPracticePool(@Param("subjectId") Long subjectId, @Param("studentId") Long studentId,
                            @Param("kpIds") List<Long> kpIds);
 
-    @Select("<script>SELECT q.* FROM question q WHERE " + POOL_WHERE + " ORDER BY RAND() LIMIT #{limit}</script>")
+    @Select("<script>SELECT q.* FROM question q WHERE " + PRACTICE_WHERE + " ORDER BY RAND() LIMIT #{limit}</script>")
     List<Question> selectPracticePool(@Param("subjectId") Long subjectId, @Param("studentId") Long studentId,
                                       @Param("kpIds") List<Long> kpIds, @Param("limit") int limit);
 

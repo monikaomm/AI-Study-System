@@ -1,16 +1,20 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showConfirmDialog, showToast } from 'vant'
 import { http } from '@/api/http'
+import ReviewCard from '@/components/ReviewCard.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import { monthDay, weekday } from '@/utils/format'
 
 const route = useRoute()
 const router = useRouter()
 
-const plan = ref(null) // 当前进行中的方案
+const plan = ref(null) // 当前或按 ID 打开的历史方案
 const loading = ref(true)
+const loadError = ref('')
+const reviewTask = ref(null)
+let loadVersion = 0
 const mode = ref('view') // view | generate
 const minutes = ref(30)
 const preview = ref(null)
@@ -47,16 +51,24 @@ function groupByDay(p) {
 const days = computed(() => groupByDay(plan.value))
 const progress = computed(() => (plan.value ? Math.round(Number(plan.value.completionRate)) : 0))
 
-async function loadCurrent() {
+async function loadCurrent(id = route.params.id) {
+  const version = ++loadVersion
   loading.value = true
+  loadError.value = ''
+  plan.value = null
+  preview.value = null
+  reviewTask.value = null
+  adjustment.value = ''
   try {
-    plan.value = await http.get('/student/plans/current')
+    const result = await http.get(id ? `/student/plans/${id}` : '/student/plans/current')
+    if (version !== loadVersion) return
+    plan.value = result
+    mode.value = !result || route.query.new ? 'generate' : 'view'
   } catch (e) {
-    showToast(e.message)
+    if (version === loadVersion) loadError.value = e.message
   } finally {
-    loading.value = false
+    if (version === loadVersion) loading.value = false
   }
-  if (!plan.value || route.query.new) mode.value = 'generate'
 }
 
 function stepMinutes(d) {
@@ -93,7 +105,7 @@ async function save(replaceExisting = false) {
     plan.value = await http.post('/student/plans', { dailyMinutes: minutes.value, tasks, replaceExisting })
     mode.value = 'view'
     preview.value = null
-    router.replace('/student/plan')
+    router.replace(`/student/plan/${plan.value.id}`)
     showToast('方案已保存，每天 18:00 会提醒你')
   } catch (e) {
     if (e.code === 'PLAN_EXISTS') {
@@ -134,7 +146,7 @@ async function submitCheckin() {
     })
     checkin.show = false
     showToast(r.planStatus === 2 ? '本周方案全部完成' : r.taskStatus === 2 ? '这项任务完成了' : '已记录')
-    await loadCurrent()
+    await loadCurrent(plan.value.id)
   } catch (e) {
     showToast(e.message)
   }
@@ -146,33 +158,42 @@ async function abandon() {
   } catch {
     return
   }
-  await http.post(`/student/plans/${plan.value.id}/abandon`)
-  plan.value = null
-  mode.value = 'generate'
+  try {
+    await http.post(`/student/plans/${plan.value.id}/abandon`)
+    await loadCurrent(plan.value.id)
+  } catch (e) { showToast(e.message) }
 }
 
 function dayLabel(date, today) {
   return `${monthDay(date)} ${weekday(date)}${date === today ? ' · 今天' : ''}`
 }
 
-onMounted(loadCurrent)
+watch(() => route.fullPath, () => loadCurrent(), { immediate: true })
 </script>
 
 <template>
   <div class="page">
     <header class="top spread">
       <h1 class="serif">学习方案</h1>
-      <button v-if="plan && mode === 'view'" class="link-btn small" type="button" @click="mode = 'generate'">重新生成</button>
-      <button v-else-if="plan" class="link-btn small" type="button" @click="mode = 'view'; preview = null">看当前方案</button>
+      <router-link to="/student/plan/history" class="link-btn small">历史方案</router-link>
     </header>
 
     <p v-if="loading" class="muted">加载中…</p>
 
-    <!-- 当前方案 -->
+    <div v-else-if="loadError" class="empty-note" role="alert">
+      <p>{{ loadError }}</p><button class="btn" @click="loadCurrent()">重试</button>
+    </div>
+
+    <!-- 当前或历史方案 -->
     <template v-else-if="mode === 'view' && plan">
       <section class="sheet head">
         <p class="muted small">{{ plan.period }} · 每天约 {{ plan.dailyMinutes }} 分钟 · {{ plan.creatorType === 'AI' ? '系统生成' : '自己调整过' }}</p>
+        <p class="small">{{ plan.statusText }} · {{ plan.startDate }} — {{ plan.endDate }}</p>
         <p class="goal">{{ plan.goal }}</p>
+        <div class="spread small">
+          <router-link to="/student/plan">当前方案</router-link>
+          <router-link to="/student/plan?new=1">生成新方案</router-link>
+        </div>
         <div class="spread small"><span class="muted">已完成 {{ plan.completedTasks }} / {{ plan.totalTasks }} 个任务</span><span class="num">{{ progress }}%</span></div>
         <div class="bar"><i :style="{ width: progress + '%' }" /></div>
         <p v-if="plan.deferredMessage" class="muted small deferred">
@@ -193,30 +214,32 @@ onMounted(loadCurrent)
                 <template v-if="t.checkedInToday"> · 今天已打卡</template>
               </span>
             </span>
+            <button v-if="t.taskType === 'REVIEW'" class="link-btn small" type="button" @click="reviewTask = t">看卡片</button>
             <span v-if="canAct(t)" class="ops small">
               <button v-if="t.taskType === 'PRACTICE'" class="link-btn" type="button" @click="startPractice(t)">做题</button>
-              <button class="link-btn" type="button" @click="openCheckin(t)">打卡</button>
+              <button v-if="t.taskType !== 'REVIEW'" class="link-btn" type="button" @click="openCheckin(t)">打卡</button>
             </span>
             <span v-else-if="t.planDate > plan.today" class="muted small">未开始</span>
           </li>
         </ul>
       </section>
 
-      <section class="sheet block">
+      <section v-if="plan.status === 1 || plan.adjustRequest" class="sheet block">
         <h2 class="section-title">方案调整建议</h2>
         <p v-if="plan.adjustRequest" class="small">我的申请：{{ plan.adjustRequest }}</p>
         <p v-if="plan.adjustReply" class="small">老师回复：{{ plan.adjustReply }}</p>
-        <p v-else-if="plan.adjustRequest" class="muted small">等待老师回复。你也可以自行重新生成方案。</p>
-        <form @submit.prevent="requestAdjustment">
+        <p v-else-if="plan.adjustRequest" class="muted small">{{ plan.status === 1 ? '等待老师回复。你也可以自行重新生成方案。' : '方案已结束，调整申请不再处理。' }}</p>
+        <form v-if="plan.status === 1" @submit.prevent="requestAdjustment">
           <textarea v-model="adjustment" class="textarea" rows="3" maxlength="512" placeholder="说明任务太多、难度不合适等情况" aria-label="方案调整申请" />
           <button class="btn" type="submit" :disabled="requesting">{{ requesting ? '提交中…' : '提交调整申请' }}</button>
         </form>
       </section>
-      <button class="btn btn--ghost btn--block abandon" type="button" @click="abandon">放弃这个方案</button>
+      <button v-if="plan.status === 1" class="btn btn--ghost btn--block abandon" type="button" @click="abandon">放弃这个方案</button>
     </template>
 
     <!-- 生成方案 -->
     <template v-else>
+      <router-link v-if="plan" to="/student/plan" class="small">← 返回当前方案</router-link>
       <section class="sheet">
         <p>按你的薄弱知识点排 7 天的任务：同一知识点不会连续 3 天出现，题库里没题的知识点改成复习卡片。</p>
         <div class="form-row">
@@ -259,6 +282,11 @@ onMounted(loadCurrent)
         </button>
       </template>
     </template>
+
+    <van-popup :show="!!reviewTask" position="bottom" round closeable :style="{ maxHeight: '85vh' }" @update:show="v => { if (!v) reviewTask = null }">
+      <ReviewCard v-if="reviewTask" :key="reviewTask.id" :task="reviewTask" :can-checkin="canAct(reviewTask)"
+        @checkin="openCheckin(reviewTask); reviewTask = null" />
+    </van-popup>
 
     <van-dialog v-model:show="checkin.show" title="打卡" show-cancel-button confirm-button-text="记录" @confirm="submitCheckin">
       <div v-if="checkin.task" class="ck">

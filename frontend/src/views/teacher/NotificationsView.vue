@@ -31,7 +31,11 @@ async function load() {
   }
 }
 
-function linkFor(n) {
+async function linkFor(n) {
+  if (n.type === 'SYSTEM' && n.subType === 'PLAN_ADJUST' && n.bizId) {
+    const t = await http.get(`/teacher/plan-adjustments/${n.bizId}/target`)
+    return { path: `/teacher/classes/${t.clazzId}/students/${t.studentId}`, query: { planId: t.planId }, hash: '#plan-adjustment' }
+  }
   if (n.type === 'SYSTEM' && n.subType === 'JOIN_REQUEST' && n.bizId) return { path: '/teacher/classes', query: { clazzId: n.bizId, tab: 'requests' } }
   if (n.type === 'HOMEWORK' && n.bizId) return `/teacher/papers/${n.bizId}`
   if (n.type === 'FEEDBACK' && n.bizId) return { path: '/teacher/messages', query: { c: n.bizId } }
@@ -47,8 +51,10 @@ async function open(n) {
       ElMessage.error(e.message)
     }
   }
-  const to = linkFor(n)
-  if (to) router.push(to)
+  try {
+    const to = await linkFor(n)
+    if (to) router.push(to)
+  } catch (e) { ElMessage.error(e.message) }
 }
 
 async function readAll() {

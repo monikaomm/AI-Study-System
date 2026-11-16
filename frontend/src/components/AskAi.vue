@@ -7,11 +7,12 @@ import QaAnswer from '@/components/QaAnswer.vue'
 // 向 AI 提问（UC-S-13）：错题详情、答疑页共用。target 为 { wrongQuestionId } / { questionId } / { kpId }
 const props = defineProps({
   target: { type: Object, required: true },
+  initialText: { type: String, default: '' },
   placeholder: { type: String, default: '哪一步没想明白？写下你的问题（不超过 500 字）' },
 })
 const emit = defineEmits(['answered'])
 
-const text = ref('')
+const text = ref(props.initialText)
 const asking = ref(false)
 const error = ref('')
 const result = ref(null)
