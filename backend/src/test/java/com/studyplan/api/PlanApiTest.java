@@ -70,7 +70,7 @@ class PlanApiTest extends ApiTestBase {
         for (JsonNode t : p.get("tasks")) {
             assertThat(t.get("kpId").asLong()).isEqualTo(2);
             assertThat(t.get("taskType").asText()).isEqualTo("PRACTICE");
-            assertThat(t.get("questionCnt").asInt()).isEqualTo(5); // 知识点 2 有 5 题（含主观题 101），30 分钟正好排 5 题
+            assertThat(t.get("questionCnt").asInt()).isEqualTo(4); // 知识点 2 有 4 道可自动判分的题
             dates.add(LocalDate.parse(t.get("planDate").asText()));
         }
         assertThat(dates).containsExactly(today, today.plusDays(1), today.plusDays(3), today.plusDays(4), today.plusDays(6));

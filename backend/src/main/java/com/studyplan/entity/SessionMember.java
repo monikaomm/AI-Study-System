@@ -20,4 +20,6 @@ public class SessionMember {
     private Long userId;
     /** 加入时间 */
     private LocalDateTime joinTime;
+    /** 该成员已经看到的最晚群消息 ID；私聊沿用消息行上的已读状态。 */
+    private Long lastReadMessageId;
 }

@@ -17,7 +17,7 @@ const current = computed(() => children.value.find((c) => String(c.studentId) ==
 function switchChild(e) {
   router.replace(`/parent/children/${e.target.value}`)
 }
-const tab = ref('plan')
+const tab = ref(route.query.tab === 'reports' ? 'reports' : 'plan')
 const TABS = [
   { k: 'plan', label: '学习方案' },
   { k: 'weak', label: '弱项' },
@@ -95,7 +95,7 @@ watch(tab, (k) => {
   if (k === 'wrong' && !subjects.value.length) http.get('/catalog/subjects').then((r) => (subjects.value = r)).catch(() => {})
 })
 onMounted(() => {
-  load('plan')
+  load(tab.value)
   http.get('/parent/children').then((r) => (children.value = r)).catch(() => {})
 })
 </script>
@@ -163,7 +163,10 @@ onMounted(() => {
     <template v-else-if="tab === 'reports'">
       <p v-if="!data.reports.length" class="empty-note">还没有学情报告。每周一 08:00 自动生成上周的周报。</p>
       <article v-for="r in data.reports" :key="r.id" class="sheet report">
-        <p class="muted small">{{ monthDay(r.generatedAt) }} 生成 · {{ { WEEK: '周报', MONTH: '月报', ALL: '全部' }[r.period] }}</p>
+        <div class="spread">
+          <p class="muted small">{{ monthDay(r.generatedAt) }} 生成 · {{ { WEEK: '周报', MONTH: '月报', ALL: '全部' }[r.period] }}</p>
+          <router-link :to="`/parent/children/${sid}/reports/${r.id}/print`" class="small print-link">打印 / 另存 PDF</router-link>
+        </div>
         <div class="nums">
           <div><span class="big-num">{{ r.wrongTotal }}</span><span class="muted small">新增错题</span></div>
           <div><span class="big-num">{{ r.correctRate == null ? '—' : Math.round(r.correctRate) }}</span><span class="muted small">正确率 %</span></div>

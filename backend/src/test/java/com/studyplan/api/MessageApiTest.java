@@ -1,9 +1,11 @@
 package com.studyplan.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -193,6 +195,42 @@ class MessageApiTest extends ApiTestBase {
         postJson("/api/teacher/classes/1/notices", t, Map.of("title", "再发一次", "content", "测试"))
                 .andExpect(status().isTooManyRequests());
         postJson("/api/teacher/classes/1/notices", t, Map.of("title", "", "content", "测试")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void groupUnreadAndNotificationsAreTrackedPerMemberAndIgnoreOldPages() throws Exception {
+        String teacher = teacherToken();
+        String student = studentToken();
+        String parent = parentToken();
+        String groupMessages = C + "/2/messages";
+
+        postJson(groupMessages, teacher, Map.of("content", "加入前的公告")).andExpect(status().isOk());
+        postJson("/api/teacher/groups/2/members", teacher, Map.of("studentIds", List.of(1)))
+                .andExpect(status().isOk());
+        assertThat(conversation(student, 2).get("unread").asLong()).isZero();
+
+        long firstNewId = body(postJson(groupMessages, teacher, Map.of("content", "新公告一"))
+                .andExpect(status().isOk())).at("/data/id").asLong();
+        postJson(groupMessages, teacher, Map.of("content", "新公告二")).andExpect(status().isOk());
+        assertThat(conversation(student, 2).get("unread").asLong()).isEqualTo(2);
+        assertThat(conversation(parent, 2).get("unread").asLong()).isEqualTo(3);
+        assertThat(unreadNotifications(1, "GROUP_MESSAGE")).isEqualTo(1);
+        assertThat(unreadNotifications(3, "GROUP_MESSAGE")).isEqualTo(1);
+        getWith(C + "/unread-count", teacher).andExpect(jsonPath("$.data.count").value(0));
+        getWith(groupMessages + "?before=" + firstNewId, student).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.messages.length()").value(2));
+        getWith(C + "/unread-count", student).andExpect(jsonPath("$.data.count").value(2));
+
+        getWith(groupMessages, student).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.conversation.unread").value(0));
+        assertThat(unreadNotifications(1, "GROUP_MESSAGE")).isZero();
+        assertThat(conversation(parent, 2).get("unread").asLong()).isEqualTo(3);
+        postJson(groupMessages, teacher, Map.of("content", "新公告三")).andExpect(status().isOk());
+        assertThat(unreadNotifications(1, "GROUP_MESSAGE")).isEqualTo(1);
+
+        mvc.perform(auth(delete("/api/teacher/groups/2/members/1"), teacher)).andExpect(status().isOk());
+        assertThat(unreadNotifications(1, "GROUP_MESSAGE")).isZero();
+        getWith(groupMessages, student).andExpect(status().isForbidden());
     }
 
     // ------------------------------------------------------------------ S6

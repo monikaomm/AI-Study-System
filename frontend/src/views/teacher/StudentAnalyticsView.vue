@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import { http } from '@/api/http'
 import ClassWrongTable from '@/components/ClassWrongTable.vue'
+import WeeklyComments from '@/components/WeeklyComments.vue'
 import { mastery, monthDay } from '@/utils/format'
 
 // UC-T-05 学生个人学情：与学生自己看到的同一套弱项分析（限本班学科）+ 个人错题（专项错题按知识点筛）
@@ -133,6 +134,7 @@ watch([period, clazzId, studentId, () => route.query.planId], load, { immediate:
         </template>
       </ResponsiveTable>
 
+      <WeeklyComments :key="`${clazzId}-${studentId}`" :clazz-id="clazzId" :student-id="studentId" />
       <h2 class="section-title wrong-title">个人错题</h2>
       <ClassWrongTable :clazz-id="clazzId" :subject-id="clazz?.subjectId ?? null" :student-id="studentId" />
     </template>

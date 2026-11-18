@@ -37,6 +37,7 @@ public class Report {
     private String suggestion;
     /** 教师评语（家校沟通/周报展示，UC-T-12、UC-P-04） */
     private String teacherComment;
+    private Long teacherCommentAuthorId;
     /** 方案完成率（百分比，家长周报展示） */
     private BigDecimal planRate;
     /** 生成时间 */

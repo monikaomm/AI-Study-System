@@ -67,6 +67,7 @@ const routes = [
       { path: '', component: P('HomeView') },
       { path: 'children/:id', component: P('ChildView') },
       { path: 'children/:id/print', component: () => import('@/views/WrongPrintView.vue') },
+      { path: 'children/:id/reports/:reportId/print', component: P('ReportPrintView') },
       { path: 'bindings', component: P('BindingsView') },
       { path: 'messages', component: P('MessagesView') },
       { path: 'messages/:id', component: P('ConversationView') },
