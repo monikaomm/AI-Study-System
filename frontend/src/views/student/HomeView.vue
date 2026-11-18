@@ -94,6 +94,7 @@ function logout() {
         </button>
       </span>
     </header>
+    <div class="cols">
 
     <!-- 今天的任务（学习方案） -->
     <section class="block">
@@ -229,6 +230,7 @@ function logout() {
         </li>
       </ul>
     </section>
+    </div>
 
     <router-link v-if="bindings" class="foot-link small" to="/student/parents">
       家长绑定{{ boundParents ? ` · 已绑定 ${boundParents} 位家长` : '' }}
@@ -526,4 +528,17 @@ function logout() {
   width: 56px;
   height: 2px;
 }
+
+  /* 宽屏：区块按列堆叠成两栏，避免按行对齐时右栏短内容下方露大段空白 */
+  @media (min-width: 1100px) {
+    .cols {
+      columns: 2;
+      column-gap: 32px;
+    }
+
+    .block {
+      break-inside: avoid;
+      margin-bottom: 24px;
+    }
+  }
 </style>

@@ -102,14 +102,16 @@ function logout() {
 }
 
 @media (min-width: 900px) {
+  /* 和教师端 .console 一致：侧栏固定 200px，正文铺满剩余宽度，不再居中限宽 */
   .parent-shell {
     display: grid;
     grid-template-columns: 200px minmax(0, 1fr);
-    gap: 32px;
-    max-width: 1040px;
+    min-height: 100vh;
+    max-width: none;
+    margin: 0;
     padding: 0;
-    border-left: 1px solid var(--rule);
-    border-right: 1px solid var(--rule);
+    border: 0;
+    background: var(--paper);
   }
 
   .parent-shell.has-tabbar {
@@ -173,14 +175,18 @@ function logout() {
     font-size: 13px;
     font-weight: 600;
     color: var(--ink);
+    text-decoration: none;
   }
 
   .content {
-    padding: 26px 28px 56px;
+    min-width: 0;
+    padding: 26px 36px 48px;
   }
 
-  /* 页面自带横向 gutter，桌面端由 .content 统一控制左右留白 */
-  .content :deep(.page) {
+  /* 页面自带 gutter，桌面端由 .content 统一控制左右留白 */
+  .content :deep(.page),
+  .content :deep(.home) {
+    max-width: none;
     padding-left: 0;
     padding-right: 0;
   }
