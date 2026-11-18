@@ -122,23 +122,35 @@ function logout() {
 }
 
 @media (max-width: 720px) {
+  /*
+   * 窄屏：侧栏变成两行顶部栏（品牌 + 退出 / 可横滑的导航）。
+   * align-content: start 必须有，否则 grid 两行会把 100vh 平分，头部下方空一大块。
+   */
   .console {
     grid-template-columns: minmax(0, 1fr);
+    align-content: start;
   }
 
   .side {
-    position: static;
-    flex-direction: row;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
+    gap: 6px 10px;
     height: auto;
-    padding: 10px 12px;
+    padding: 10px 12px 0;
     border-right: 0;
     border-bottom: 1px solid var(--rule);
+    background: var(--sheet);
   }
 
   .brand {
-    padding: 0 12px 0 0;
-    font-size: 18px;
+    grid-column: 1;
+    grid-row: 1;
+    padding: 0;
+    font-size: 17px;
     white-space: nowrap;
   }
 
@@ -148,27 +160,35 @@ function logout() {
   }
 
   nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
     display: flex;
-    flex: 1;
     gap: 4px;
     min-width: 0;
+    padding-bottom: 8px;
     overflow-x: auto;
     scrollbar-width: none;
   }
 
   .nav {
+    flex: none;
     margin: 0;
     white-space: nowrap;
   }
 
   .me {
-    margin: 0 0 0 auto;
+    grid-column: 2;
+    grid-row: 1;
+    justify-content: flex-end;
+    gap: 8px;
+    margin: 0;
     padding: 0;
     border: 0;
+    font-size: 13px;
   }
 
   .main {
-    padding: 18px 16px 40px;
+    padding: 16px 14px 40px;
   }
 }
 

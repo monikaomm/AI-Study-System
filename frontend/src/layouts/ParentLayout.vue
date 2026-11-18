@@ -1,11 +1,79 @@
+<script setup>
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import AppIcon from '@/components/AppIcon.vue'
+import { useAuthStore } from '@/stores/auth'
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+
+const tabs = [
+  { name: 'children', to: '/parent', label: '孩子', icon: 'users' },
+  { name: 'messages', to: '/parent/messages', label: '消息', icon: 'chat' },
+  { name: 'me', to: '/parent/account', label: '我的', icon: 'user' },
+]
+
+const active = computed(() => route.meta.tab)
+
+function go(name) {
+  const t = tabs.find((x) => x.name === name)
+  if (!t) return
+  if (route.path !== t.to) router.replace(t.to)
+}
+
+function logout() {
+  auth.clear()
+  router.replace('/login')
+}
+</script>
+
 <template>
-  <div class="parent-shell">
-    <router-view :key="$route.fullPath" />
+  <div class="parent-shell" :class="{ 'has-tabbar': active }">
+    <aside class="side">
+      <div class="brand serif">错题本<span class="muted">家长</span></div>
+      <nav>
+        <router-link
+          v-for="t in tabs"
+          :key="t.name"
+          :to="t.to"
+          class="nav"
+          :class="{ on: active === t.name }"
+        >
+          <AppIcon :name="t.icon" :size="18" />
+          {{ t.label }}
+        </router-link>
+      </nav>
+      <div class="me">
+        <span class="me-name">{{ auth.user?.nickname || '我的' }}</span>
+        <button class="link-btn small" type="button" @click="logout">退出</button>
+      </div>
+    </aside>
+
+    <main class="content">
+      <router-view :key="$route.fullPath" />
+    </main>
+
+    <van-tabbar
+      v-if="active"
+      :model-value="active"
+      :border="false"
+      class="tabbar"
+      safe-area-inset-bottom
+      @change="go"
+    >
+      <van-tabbar-item v-for="t in tabs" :key="t.name" :name="t.name">
+        <template #icon>
+          <AppIcon :name="t.icon" :size="22" />
+        </template>
+        {{ t.label }}
+      </van-tabbar-item>
+    </van-tabbar>
   </div>
 </template>
 
 <style scoped>
-/* 与学生端同一套规则：手机上占满，平板 / 桌面按 --shell-w 放宽并加细边 */
+/* 与学生端同一套规则：手机占满，桌面左栏导航 + 放宽正文 */
 .parent-shell {
   max-width: var(--shell-w);
   min-height: 100vh;
@@ -13,10 +81,112 @@
   background: var(--paper);
 }
 
-@media (min-width: 720px) {
+.parent-shell.has-tabbar {
+  padding-bottom: calc(56px + env(safe-area-inset-bottom));
+}
+
+.side {
+  display: none;
+}
+
+.tabbar {
+  left: 50%;
+  max-width: var(--shell-w);
+  transform: translateX(-50%);
+  border-top: 1px solid var(--rule);
+}
+
+.tabbar :deep(.van-tabbar-item__text) {
+  margin-top: 2px;
+  font-size: 11px;
+}
+
+@media (min-width: 900px) {
   .parent-shell {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 32px;
+    max-width: 1040px;
+    padding: 0;
     border-left: 1px solid var(--rule);
     border-right: 1px solid var(--rule);
+  }
+
+  .parent-shell.has-tabbar {
+    padding-bottom: 0;
+  }
+
+  .side {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    padding: 22px 14px;
+    border-right: 1px solid var(--rule);
+    background: var(--sheet);
+  }
+
+  .brand {
+    padding: 0 6px 18px;
+    font-size: 17px;
+  }
+
+  .brand .muted {
+    margin-left: 6px;
+    font-size: 12px;
+  }
+
+  nav {
+    display: grid;
+    gap: 2px;
+  }
+
+  .nav {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: var(--radius);
+    color: var(--ink-2);
+    font-size: 14px;
+    text-decoration: none;
+  }
+
+  .nav.on {
+    background: var(--accent-wash);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .me {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px solid var(--rule);
+  }
+
+  .me-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .content {
+    padding: 26px 28px 56px;
+  }
+
+  /* 页面自带横向 gutter，桌面端由 .content 统一控制左右留白 */
+  .content :deep(.page) {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .tabbar {
+    display: none;
   }
 }
 </style>
