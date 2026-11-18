@@ -7,18 +7,18 @@ import { useCatalogStore, kpOptions } from '@/stores/catalog'
 import MobilePage from '@/components/MobilePage.vue'
 import AuthImage from '@/components/AuthImage.vue'
 import { TYPE_LABEL } from '@/utils/format'
+import { preparePhoto } from '@/utils/preparePhoto'
 
 const router = useRouter()
 const catalog = useCatalogStore()
 const isDev = import.meta.env.DEV
 const MAX_FILES = 9
-const MAX_BYTES = 10 * 1024 * 1024
 const REASONS = ['概念不清', '计算失误', '审题错误', '其他']
 
 const drafts = ref([])
 const forms = reactive({})
 const kpLists = reactive({})
-const uploading = ref(false)
+const uploadStatus = ref('')
 const fileError = ref('')
 const busy = ref(null)
 const fileInput = ref(null)
@@ -63,27 +63,25 @@ async function onFiles(e) {
   const files = Array.from(e.target.files || [])
   e.target.value = ''
   fileError.value = ''
-  if (!files.length) return
+  if (!files.length || uploadStatus.value) return
   if (files.length > MAX_FILES) {
     fileError.value = `单次最多 ${MAX_FILES} 张，你选了 ${files.length} 张`
     return
   }
-  const big = files.find((f) => f.size > MAX_BYTES)
-  if (big) {
-    fileError.value = `「${big.name}」超过 10MB`
-    return
-  }
   const form = new FormData()
-  files.forEach((f) => form.append('files', f))
-  uploading.value = true
   try {
+    for (const [index, file] of files.entries()) {
+      uploadStatus.value = `正在处理图片 ${index + 1}/${files.length}…`
+      form.append('files', await preparePhoto(file))
+    }
+    uploadStatus.value = '正在上传和识别…'
     const r = await http.upload('/student/photo-entries', form)
     showToast(`已上传 ${r.drafts.length} 张，请核对识别结果`)
     await loadDrafts()
   } catch (err) {
     fileError.value = err.message
   } finally {
-    uploading.value = false
+    uploadStatus.value = ''
   }
 }
 
@@ -135,10 +133,10 @@ onMounted(async () => {
     <section class="block">
       <div class="upload sheet">
         <p>拍下做错的题，系统识别题干并推荐知识点，核对后收进错题本。</p>
-        <p class="muted small">jpg / png / webp，每张不超过 10MB，一次最多 9 张。</p>
+        <p class="muted small">支持 JPG、PNG、WebP，一次最多 9 张。大图会先压缩再上传。</p>
         <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden @change="onFiles" />
-        <button class="btn btn--block" type="button" :disabled="uploading" @click="fileInput.click()">
-          {{ uploading ? '上传识别中…' : '拍照或选择图片' }}
+        <button class="btn btn--block" type="button" :disabled="Boolean(uploadStatus)" @click="fileInput.click()">
+          {{ uploadStatus || '拍照或选择图片' }}
         </button>
         <p v-if="fileError" class="err small">{{ fileError }}</p>
         <p v-if="isDev" class="muted small dev">开发环境用的是模拟识别：文件名含 sample-1 ~ sample-4 返回固定题目，含 blur 模拟识别不出，含 timeout 模拟服务繁忙。</p>

@@ -122,8 +122,12 @@ class CommsApiTest extends ApiTestBase {
         }
         assertThat(inList.get("canSend").asBoolean()).isTrue();
         assertThat(body(getWith("/api/conversations/" + gid + "/messages", s)).at("/data/messages").size()).isEqualTo(2);
-        // 群消息不发通知、不计未读
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE biz_id = ? AND type = 'FEEDBACK'", Integer.class, gid)).isZero();
+        assertThat(inList.get("unread").asLong()).isEqualTo(1);
+        // 学生打开后清除自己的提醒，老师仍有一条未读提醒。
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM notification
+                WHERE biz_id = ? AND sub_type = 'GROUP_MESSAGE' AND read_flag = 0
+                """, Integer.class, gid)).isEqualTo(1);
         // 家长不是成员
         getWith("/api/conversations/" + gid + "/messages", parentToken()).andExpect(status().isForbidden());
         // 家校群里家长仍然只读

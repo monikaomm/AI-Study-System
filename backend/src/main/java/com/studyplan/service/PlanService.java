@@ -30,6 +30,11 @@ import com.studyplan.common.BizException;
 import com.studyplan.common.Texts;
 import com.studyplan.config.AppProperties;
 import com.studyplan.dto.AnalysisDtos.KnowledgePointStat;
+import com.studyplan.dto.PlanDtos.AdjustmentView;
+import com.studyplan.dto.PlanDtos.AdjustmentTarget;
+import com.studyplan.dto.PlanDtos.ReviewCard;
+import com.studyplan.mapper.WrongQuestionMapper;
+import com.studyplan.entity.WrongQuestion;
 import com.studyplan.dto.PlanDtos.CheckinRequest;
 import com.studyplan.dto.PlanDtos.CheckinResult;
 import com.studyplan.dto.PlanDtos.KpRef;
@@ -95,6 +100,10 @@ public class PlanService {
     private ClassMemberMapper classMembers;
     @Autowired
     private ClazzMapper classes;
+    @Autowired
+    private WrongQuestionMapper wrongQuestions;
+    @Autowired
+    private WrongBookService wrongBook;
 
     public PlanService(StudyPlanMapper planMapper, PlanTaskMapper taskMapper, PlanCheckinMapper checkinMapper,
                        NotificationMapper notificationMapper, QuestionMapper questionMapper, UserMapper userMapper,
@@ -380,15 +389,19 @@ public class PlanService {
         return view(planMapper.selectById(planId));
     }
 
-    public com.studyplan.dto.PlanDtos.AdjustmentView teacherPlan(Long teacherId, Long clazzId, Long studentId) {
+    public AdjustmentView teacherPlan(Long teacherId, Long clazzId, Long studentId) {
+        return teacherPlan(teacherId, clazzId, studentId, null);
+    }
+
+    public AdjustmentView teacherPlan(Long teacherId, Long clazzId, Long studentId, Long planId) {
         requireTeacherMember(teacherId, clazzId, studentId);
-        StudyPlan plan = activePlan(studentId);
+        StudyPlan plan = planId == null ? activePlan(studentId) : requireOwn(studentId, planId);
         return plan == null ? null : adjustmentView(plan);
     }
 
     /** 教师给建议，方案是否替换仍由学生决定。锁住学生行避免同时回复/重新申请。 */
     @Transactional
-    public com.studyplan.dto.PlanDtos.AdjustmentView replyAdjustment(Long teacherId, Long clazzId, Long studentId, Long planId,
+    public AdjustmentView replyAdjustment(Long teacherId, Long clazzId, Long studentId, Long planId,
                                    String reply, LocalDateTime requestedAt) {
         requireTeacherMember(teacherId, clazzId, studentId);
         lockStudent(studentId);
@@ -413,9 +426,9 @@ public class PlanService {
         return adjustmentView(planMapper.selectById(planId));
     }
 
-    private com.studyplan.dto.PlanDtos.AdjustmentView adjustmentView(StudyPlan plan) {
-        return new com.studyplan.dto.PlanDtos.AdjustmentView(plan.getId(), plan.getAdjustRequest(),
-                plan.getAdjustRequestedAt(), plan.getAdjustReply(), plan.getAdjustRepliedAt());
+    private AdjustmentView adjustmentView(StudyPlan plan) {
+        return new AdjustmentView(plan.getId(), plan.getAdjustRequest(),
+                plan.getAdjustRequestedAt(), plan.getAdjustReply(), plan.getAdjustRepliedAt(), plan.getStatus());
     }
 
     private void requireTeacherMember(Long teacherId, Long clazzId, Long studentId) {
@@ -494,6 +507,43 @@ public class PlanService {
         KnowledgePoint kp = catalog.kpMap(List.of(task.getKpId())).get(task.getKpId());
         return practiceService.start(studentId, new StartRequest(kp.getSubjectId(), kp.getId(),
                 Math.max(1, task.getQuestionCnt()), true));
+    }
+
+    /** 通知只提供方案 ID；重新校验接收者和当前班级关系，不信任前端传来的学生身份。 */
+    public AdjustmentTarget adjustmentTarget(Long teacherId, Long planId) {
+        if (notificationMapper.selectCount(new LambdaQueryWrapper<Notification>()
+                .eq(Notification::getReceiverId, teacherId).eq(Notification::getType, "SYSTEM")
+                .eq(Notification::getSubType, "PLAN_ADJUST").eq(Notification::getBizId, planId)) == 0) {
+            throw BizException.forbidden();
+        }
+        StudyPlan plan = planMapper.selectById(planId);
+        if (plan == null) throw BizException.forbidden();
+        List<Long> clazzIds = classMembers.selectList(new LambdaQueryWrapper<ClassMember>()
+                .eq(ClassMember::getStudentId, plan.getStudentId()).eq(ClassMember::getJoinStatus, 1))
+                .stream().map(ClassMember::getClazzId).toList();
+        if (clazzIds.isEmpty()) throw BizException.forbidden();
+        Clazz clazz = classes.selectList(new LambdaQueryWrapper<Clazz>()
+                .in(Clazz::getId, clazzIds).eq(Clazz::getTeacherId, teacherId)
+                .isNull(Clazz::getDeletedAt).eq(Clazz::getStatus, 1).orderByAsc(Clazz::getId))
+                .stream().findFirst().orElseThrow(BizException::forbidden);
+        return new AdjustmentTarget(clazz.getId(), plan.getStudentId(), planId);
+    }
+
+    /** 历史方案也可阅读卡片，内容只取本人已确认、未删除的错题。 */
+    public ReviewCard reviewCard(Long studentId, Long taskId) {
+        PlanTask task = requireOwnTask(studentId, taskId);
+        if (!"REVIEW".equals(task.getTaskType())) throw BizException.badRequest("该任务不是复习任务");
+        KnowledgePoint kp = catalog.kpMap(List.of(task.getKpId())).get(task.getKpId());
+        if (kp == null) throw BizException.badRequest("知识点已不存在");
+        var examples = wrongQuestions.selectList(new LambdaQueryWrapper<WrongQuestion>()
+                .eq(WrongQuestion::getStudentId, studentId)
+                .eq(WrongQuestion::getRecognizeStatus, 1)
+                .isNull(WrongQuestion::getDeletedAt)
+                .in(WrongQuestion::getKpId, catalog.subtreeIds(kp))
+                .orderByDesc(WrongQuestion::getFirstAt, WrongQuestion::getId)
+                .last("LIMIT 3")).stream().map(w -> wrongBook.detail(studentId, w.getId())).toList();
+        return new ReviewCard(taskId, task.getPlanId(), kp.getId(), kp.getName(),
+                catalog.chapterOf(kp), examples);
     }
 
     // ------------------------------------------------------------------ 内部

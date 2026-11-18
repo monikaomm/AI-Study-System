@@ -2,6 +2,7 @@ package com.studyplan.controller;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.List;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ContentDisposition;
@@ -10,12 +11,16 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.studyplan.common.ApiResponse;
 import com.studyplan.common.PageResult;
+import com.studyplan.dto.AnalysisDtos.WeeklyCommentRequest;
+import com.studyplan.dto.AnalysisDtos.WeeklyCommentView;
 import com.studyplan.dto.TeacherAnalyticsDtos.ClassAnalysis;
 import com.studyplan.dto.TeacherAnalyticsDtos.ClassWrongItem;
 import com.studyplan.dto.TeacherAnalyticsDtos.StudentAnalysis;
@@ -23,11 +28,13 @@ import com.studyplan.security.RequireRole;
 import com.studyplan.security.Role;
 import com.studyplan.security.UserContext;
 import com.studyplan.service.AnalysisService;
+import com.studyplan.service.ReportService;
 import com.studyplan.service.TeacherAnalyticsService;
 import com.studyplan.service.TeacherExportService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
@@ -42,10 +49,12 @@ public class TeacherAnalyticsController {
 
     private final TeacherAnalyticsService analytics;
     private final TeacherExportService exports;
+    private final ReportService reports;
 
-    public TeacherAnalyticsController(TeacherAnalyticsService analytics, TeacherExportService exports) {
+    public TeacherAnalyticsController(TeacherAnalyticsService analytics, TeacherExportService exports, ReportService reports) {
         this.analytics = analytics;
         this.exports = exports;
+        this.reports = reports;
     }
 
     @Operation(summary = "班级学情分析",
@@ -82,6 +91,23 @@ public class TeacherAnalyticsController {
             @PathVariable Long clazzId, @PathVariable Long studentId,
             @RequestParam(defaultValue = "ALL") @Pattern(regexp = "^(WEEK|MONTH|ALL)$", message = "统计周期只能是 WEEK / MONTH / ALL") String period) {
         return ApiResponse.ok(analytics.studentAnalysis(UserContext.userId(), clazzId, studentId, AnalysisService.parsePeriod(period)));
+    }
+
+    @Operation(summary = "查看本班学生可评语的周报", description = "仅提供报告日期与本人评语")
+    @GetMapping("/students/{studentId}/weekly-comments")
+    public ApiResponse<List<WeeklyCommentView>> weeklyComments(@PathVariable Long clazzId, @PathVariable Long studentId) {
+        Long teacher = UserContext.userId();
+        analytics.requireStudentInClass(teacher, clazzId, studentId);
+        return ApiResponse.ok(reports.weeklyComments(teacher, studentId));
+    }
+
+    @Operation(summary = "填写或修改本人周报评语")
+    @PutMapping("/students/{studentId}/weekly-comments/{reportId}")
+    public ApiResponse<WeeklyCommentView> saveWeeklyComment(@PathVariable Long clazzId, @PathVariable Long studentId,
+            @PathVariable Long reportId, @Valid @RequestBody WeeklyCommentRequest request) {
+        Long teacher = UserContext.userId();
+        analytics.requireStudentInClass(teacher, clazzId, studentId);
+        return ApiResponse.ok(reports.saveWeeklyComment(teacher, studentId, reportId, request.content()));
     }
 
     // ------------------------------------------------------------------ UC-T-13 教学数据导出

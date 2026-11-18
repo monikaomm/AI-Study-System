@@ -12,11 +12,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.dao.DuplicateKeyException;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.studyplan.common.BizException;
 import com.studyplan.dto.AnalysisDtos.ReportView;
 import com.studyplan.dto.AnalysisDtos.WeakSnapshotItem;
+import com.studyplan.dto.AnalysisDtos.WeeklyCommentView;
 import com.studyplan.dto.AnalysisDtos.WeaknessReport;
 import com.studyplan.entity.FamilyBinding;
 import com.studyplan.entity.Notification;
@@ -103,11 +105,56 @@ public class ReportService {
     }
 
     public ReportView get(Long studentId, Long reportId) {
+        return toView(requirePersonalReport(studentId, reportId));
+    }
+
+    public List<WeeklyCommentView> weeklyComments(Long teacherId, Long studentId) {
+        return reportMapper.selectList(new LambdaQueryWrapper<Report>()
+                        .eq(Report::getOwnerId, studentId).eq(Report::getType, "PERSONAL")
+                        .eq(Report::getPeriod, "WEEK")
+                        .orderByDesc(Report::getGeneratedAt, Report::getId).last("LIMIT 20"))
+                .stream().map(r -> commentView(teacherId, r)).toList();
+    }
+
+    @Transactional
+    public WeeklyCommentView saveWeeklyComment(Long teacherId, Long studentId, Long reportId, String content) {
+        Report r = requirePersonalReport(studentId, reportId);
+        if (!"WEEK".equals(r.getPeriod())) {
+            throw BizException.forbidden();
+        }
+        String trimmed = content.trim();
+        if (teacherId.equals(r.getTeacherCommentAuthorId()) && trimmed.equals(r.getTeacherComment())) {
+            return commentView(teacherId, r);
+        }
+        int updated = reportMapper.update(null, new LambdaUpdateWrapper<Report>()
+                .eq(Report::getId, reportId)
+                .and(w -> w.eq(Report::getTeacherCommentAuthorId, teacherId)
+                        .or(blank -> blank.isNull(Report::getTeacherCommentAuthorId)
+                                .and(text -> text.isNull(Report::getTeacherComment).or().eq(Report::getTeacherComment, ""))))
+                .set(Report::getTeacherComment, trimmed)
+                .set(Report::getTeacherCommentAuthorId, teacherId));
+        if (updated == 0) {
+            throw BizException.conflict("COMMENT_ALREADY_WRITTEN", "这份周报已有评语，只能由原作者修改", null);
+        }
+        r.setTeacherComment(trimmed);
+        r.setTeacherCommentAuthorId(teacherId);
+        return commentView(teacherId, r);
+    }
+
+    private Report requirePersonalReport(Long studentId, Long reportId) {
         Report r = reportId == null ? null : reportMapper.selectById(reportId);
         if (r == null || !"PERSONAL".equals(r.getType()) || !r.getOwnerId().equals(studentId)) {
             throw BizException.forbidden();
         }
-        return toView(r);
+        return r;
+    }
+
+    private WeeklyCommentView commentView(Long teacherId, Report r) {
+        boolean own = teacherId.equals(r.getTeacherCommentAuthorId());
+        boolean empty = r.getTeacherCommentAuthorId() == null
+                && (r.getTeacherComment() == null || r.getTeacherComment().isEmpty());
+        return new WeeklyCommentView(r.getId(), r.getGeneratedAt(), r.getPeriodStart(), r.getPeriodEnd(),
+                own ? r.getTeacherComment() : null, own || empty);
     }
 
     /** 为所有正常状态的学生生成上周周报，并给已绑定的家长发通知；单个学生失败不影响其他人 */

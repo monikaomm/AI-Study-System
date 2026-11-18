@@ -85,6 +85,11 @@ public class PlanController {
         return ApiResponse.ok(planService.requestAdjustment(UserContext.userId(), id, req.content()));
     }
 
+    @GetMapping("/plan-tasks/{taskId}/review")
+    public ApiResponse<com.studyplan.dto.PlanDtos.ReviewCard> review(@PathVariable Long taskId) {
+        return ApiResponse.ok(planService.reviewCard(UserContext.userId(), taskId));
+    }
+
     @Operation(summary = "任务打卡", description = "日期已到的任务才能打卡；同一天重复打卡覆盖当天记录；全部任务完成后方案自动完成")
     @PostMapping("/plan-tasks/{taskId}/checkin")
     public ApiResponse<CheckinResult> checkin(@PathVariable Long taskId, @Valid @RequestBody CheckinRequest req) {
