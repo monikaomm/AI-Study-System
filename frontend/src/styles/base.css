@@ -108,7 +108,7 @@ button {
   font-size: 16px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.15s;
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), opacity var(--dur) var(--ease);
 }
 
 .btn:hover {
@@ -245,12 +245,111 @@ button {
   color: var(--ink-3);
   font-size: 15px;
   cursor: pointer;
+  transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+
+.seg button:hover {
+  color: var(--ink-2);
 }
 
 .seg button.on {
   border-bottom-color: var(--accent);
   color: var(--ink);
   font-weight: 600;
+}
+
+/* ============================================================
+   动效：切换选项时的过渡
+   ============================================================ */
+
+/* v-ink（utils/ink.js）：一条墨线在选项之间滑动，代替各自的 border-bottom */
+.has-ink {
+  position: relative;
+}
+
+.has-ink > button.on {
+  border-bottom-color: transparent;
+}
+
+.ink-bar {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  width: 0;
+  background: var(--accent);
+  pointer-events: none;
+  transition: transform var(--dur-slow) var(--ease), width var(--dur-slow) var(--ease), opacity var(--dur) var(--ease);
+  will-change: transform, width;
+}
+
+/* 切换后的内容区轻轻淡入上浮（配合 <Transition name="swap" mode="out-in">） */
+.swap-enter-active {
+  transition: opacity var(--dur-slow) var(--ease), transform var(--dur-slow) var(--ease);
+}
+
+.swap-leave-active {
+  transition: opacity 0.12s ease-in;
+}
+
+.swap-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.swap-leave-to {
+  opacity: 0;
+}
+
+/*
+ * 路由切换：旧页快速淡出，新页淡入（out-in，两页不会叠在一起）。
+ * 只动 opacity，不用 transform：transform 会让页面里 position: fixed 的弹层 / 底栏在动画期间错位。
+ */
+.page-leave-active {
+  transition: opacity 0.1s ease-in;
+}
+
+.page-enter-active {
+  transition: opacity var(--dur-slow) var(--ease);
+}
+
+.page-enter-from,
+.page-leave-to {
+  opacity: 0;
+}
+
+/* Element Plus 标签页：文字颜色跟着下划线一起过渡 */
+.el-tabs__item {
+  transition: color var(--dur) var(--ease) !important;
+}
+
+.el-tabs__active-bar {
+  transition: transform var(--dur-slow) var(--ease), width var(--dur-slow) var(--ease) !important;
+}
+
+/* Vant 底部导航：图标和文字颜色过渡，选中时图标轻微上提 */
+.van-tabbar-item {
+  transition: color var(--dur) var(--ease);
+}
+
+.van-tabbar-item__icon {
+  transition: transform var(--dur-slow) var(--ease);
+}
+
+.van-tabbar-item--active .van-tabbar-item__icon {
+  transform: translateY(-1px);
+}
+
+/* 系统设置了"减少动态效果"时，全部关掉 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* 表单：标签在上，控件是书写横线 */

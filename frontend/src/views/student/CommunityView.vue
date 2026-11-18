@@ -139,7 +139,7 @@ onMounted(async () => {
       </section>
 
       <section class="block">
-        <h2 class="section-title">大家再说</h2>
+        <h2 class="section-title">大家在说</h2>
         <p v-if="!posts.length && !loading" class="empty-note">
           还没有人发言，来做第一个吧。
         </p>

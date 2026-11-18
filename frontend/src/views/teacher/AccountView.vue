@@ -51,7 +51,11 @@ async function pickAvatar(e) {
 }
 
 async function removeAvatar() {
-  me.value = await http.del('/account/avatar')
+  try {
+    me.value = await http.del('/account/avatar')
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
 }
 
 async function savePassword() {

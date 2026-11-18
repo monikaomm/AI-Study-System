@@ -175,6 +175,7 @@ watch([period, clazzId, studentId, () => route.query.planId], load, { immediate:
   color: var(--ink-2);
   font-size: 14px;
   cursor: pointer;
+  transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease), background-color var(--dur) var(--ease);
 }
 
 .periods button + button {

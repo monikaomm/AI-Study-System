@@ -47,7 +47,7 @@ async function loadDetail() {
   weak.value = w
 }
 
-watch(selectedId, loadDetail)
+watch(selectedId, () => loadDetail().catch((e) => ElMessage.error(e.message)))
 
 async function create() {
   createError.value = ''
@@ -80,8 +80,13 @@ async function resetCode() {
   } catch {
     return
   }
-  detail.value = await http.post(`/teacher/classes/${selectedId.value}/invite-code/reset`)
-  await loadClasses()
+  try {
+    detail.value = await http.post(`/teacher/classes/${selectedId.value}/invite-code/reset`)
+    await loadClasses()
+    ElMessage.success('邀请码已重置')
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
 }
 
 async function removeMember(m) {
@@ -133,8 +138,12 @@ function nameOf(s) {
 }
 
 onMounted(async () => {
-  catalog.loadSubjects()
-  await loadClasses()
+  catalog.loadSubjects().catch(() => {})
+  try {
+    await loadClasses()
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
 })
 </script>
 

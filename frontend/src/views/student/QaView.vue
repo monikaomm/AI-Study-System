@@ -32,6 +32,7 @@ async function load(reset = true) {
     records.value = reset ? r.records : [...records.value, ...r.records]
     total.value = r.total
   } catch (e) {
+    if (!reset) page.value-- // 加载更多失败时回退页码
     showToast(e.message)
   } finally {
     loading.value = false

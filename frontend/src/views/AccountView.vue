@@ -83,9 +83,9 @@ async function pickAvatar(e) {
   }
 }
 
-async function removeAvatar() {
+const removeAvatar = () => run(async () => {
   me.value = await http.del('/account/avatar')
-}
+})
 
 const savePassword = () => run(async () => {
   if (!PASSWORD_RE.test(pwd.newPassword)) throw new Error('新密码需 8~20 位且包含字母和数字')

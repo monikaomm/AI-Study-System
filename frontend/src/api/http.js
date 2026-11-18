@@ -38,6 +38,12 @@ export function setToken(token) {
   }
 }
 
+/** 有 token 才带 Authorization，避免发出 "Bearer null" */
+function authHeaders() {
+  const token = getToken()
+  return token ? { Authorization: 'Bearer ' + token } : {}
+}
+
 function buildUrl(path, query) {
   const url = new URL('/api' + path, window.location.origin)
   if (query) {
@@ -50,8 +56,7 @@ function buildUrl(path, query) {
 
 async function request(method, path, { body, query, form } = {}) {
   const headers = {}
-  const token = getToken()
-  if (token) headers.Authorization = 'Bearer ' + token
+  Object.assign(headers, authHeaders())
   let payload
   if (form) {
     payload = form // FormData：让浏览器自己设置 multipart 边界
@@ -94,7 +99,12 @@ export const http = {
 
 /** /api/files/{id} 需要带 token，不能直接放进 <img src>：取回 blob 生成本地地址 */
 export async function fetchImageUrl(apiPath) {
-  const res = await fetch(apiPath, { headers: { Authorization: 'Bearer ' + getToken() } })
+  let res
+  try {
+    res = await fetch(apiPath, { headers: authHeaders() })
+  } catch {
+    throw new ApiError(0, 'NETWORK', '图片加载失败，请检查网络')
+  }
   if (res.status === 401) {
     onUnauthorized()
     throw new ApiError(401, 'UNAUTHORIZED', '登录已失效，请重新登录')
@@ -110,7 +120,7 @@ export async function fetchImageUrl(apiPath) {
 export async function download(path, query) {
   let res
   try {
-    res = await fetch(buildUrl(path, query), { headers: { Authorization: 'Bearer ' + getToken() } })
+    res = await fetch(buildUrl(path, query), { headers: authHeaders() })
   } catch {
     throw new ApiError(0, 'NETWORK', '网络连接失败，请检查网络后重试')
   }

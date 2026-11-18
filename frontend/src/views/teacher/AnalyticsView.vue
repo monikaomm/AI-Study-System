@@ -99,11 +99,12 @@ onMounted(async () => {
 
     <p v-if="!classes.length" class="empty-note">先创建班级、邀请学生，这里会汇总全班的错题和薄弱知识点。</p>
     <template v-else-if="clazz">
-      <div class="seg no-print" role="tablist">
+      <div v-ink class="seg no-print" role="tablist">
         <button type="button" role="tab" :class="{ on: tab === 'analysis' }" @click="tab = 'analysis'">班级学情</button>
         <button type="button" role="tab" :class="{ on: tab === 'wrongs' }" @click="tab = 'wrongs'">班级错题</button>
       </div>
 
+      <Transition name="swap" mode="out-in">
       <section v-if="tab === 'analysis'" v-loading="loading">
         <div class="period-line">
           <div class="periods no-print" role="radiogroup" aria-label="统计周期">
@@ -199,6 +200,7 @@ onMounted(async () => {
 
       <ClassWrongTable v-else :clazz-id="clazzId" :subject-id="clazz.subjectId" :members="members"
         :question-id="questionFilter" @clear-question="questionFilter = null" />
+      </Transition>
     </template>
   </div>
 </template>
@@ -248,6 +250,7 @@ onMounted(async () => {
   color: var(--ink-2);
   font-size: 14px;
   cursor: pointer;
+  transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease), background-color var(--dur) var(--ease);
 }
 
 .periods button + button {

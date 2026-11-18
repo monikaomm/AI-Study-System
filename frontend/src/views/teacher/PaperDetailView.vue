@@ -11,6 +11,7 @@ const router = useRouter()
 const id = computed(() => route.params.id)
 
 const paper = ref(null)
+const loadError = ref('')
 const tab = ref('questions')
 const addId = ref(null)
 const busy = ref(false)
@@ -97,9 +98,13 @@ async function rename() {
 }
 
 async function copy() {
-  const p = await http.post(`/teacher/papers/${id.value}/copy`)
-  ElMessage.success('已复制为新草稿')
-  router.push(`/teacher/papers/${p.id}`)
+  try {
+    const p = await http.post(`/teacher/papers/${id.value}/copy`)
+    ElMessage.success('已复制为新草稿')
+    router.push(`/teacher/papers/${p.id}`)
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
 }
 
 async function withdraw() {
@@ -119,8 +124,12 @@ async function withdraw() {
 async function openAssign() {
   tab.value = 'assign'
   if (!members.value.length) {
-    members.value = await http.get(`/teacher/classes/${paper.value.clazzId}/members`)
-    members.value.forEach((m) => (layers[m.studentId] ??= 'BASIC'))
+    try {
+      members.value = await http.get(`/teacher/classes/${paper.value.clazzId}/members`)
+      members.value.forEach((m) => (layers[m.studentId] ??= 'BASIC'))
+    } catch (e) {
+      ElMessage.error(e.message)
+    }
   }
   if (!deadline.value) {
     const d = new Date(today().iso + 'T00:00:00')
@@ -130,10 +139,14 @@ async function openAssign() {
 }
 
 async function suggest() {
-  const s = await http.get(`/teacher/papers/${id.value}/layer-suggestion`)
-  for (const [layer, list] of Object.entries(s.layers)) list.forEach((x) => (layers[x.studentId] = layer))
-  autoLayered.value = true
-  ElMessage.info(s.rule)
+  try {
+    const s = await http.get(`/teacher/papers/${id.value}/layer-suggestion`)
+    for (const [layer, list] of Object.entries(s.layers)) list.forEach((x) => (layers[x.studentId] = layer))
+    autoLayered.value = true
+    ElMessage.info(s.rule)
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
 }
 
 function setAll(layer) {
@@ -178,7 +191,13 @@ watch(tab, (t) => {
   if (t === 'assign') openAssign()
 })
 
-onMounted(load)
+onMounted(async () => {
+  try {
+    await load()
+  } catch (e) {
+    loadError.value = e.message
+  }
+})
 </script>
 
 <template>
@@ -335,6 +354,10 @@ onMounted(load)
         </el-table>
       </el-tab-pane>
     </el-tabs>
+  </div>
+  <div v-else-if="loadError" class="load-error">
+    <p>{{ loadError }}</p>
+    <el-button @click="router.push('/teacher/papers')">返回试卷列表</el-button>
   </div>
 </template>
 

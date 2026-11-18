@@ -4,6 +4,7 @@ import App from './App.vue'
 import router from './router'
 import { setUnauthorizedHandler } from './api/http'
 import { useAuthStore } from './stores/auth'
+import { ink } from './utils/ink'
 
 // 函数式调用的组件（Toast / Dialog / ElMessage 等）不经过模板，样式需手动引入
 import 'vant/es/toast/style'
@@ -16,6 +17,7 @@ import './styles/base.css'
 const app = createApp(App)
 app.use(createPinia())
 app.use(router)
+app.directive('ink', ink)
 
 setUnauthorizedHandler(() => {
   useAuthStore().clear()

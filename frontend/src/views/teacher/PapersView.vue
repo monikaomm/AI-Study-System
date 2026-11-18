@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { http } from '@/api/http'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ComposeDialog from './ComposeDialog.vue'
@@ -15,7 +16,11 @@ const preset = ref(null)
 const STATUS_TYPE = { 0: 'info', 1: 'success', 2: 'warning' }
 
 async function load() {
-  ;[papers.value, classes.value] = await Promise.all([http.get('/teacher/papers'), http.get('/teacher/classes')])
+  try {
+    ;[papers.value, classes.value] = await Promise.all([http.get('/teacher/papers'), http.get('/teacher/classes')])
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
 }
 
 function onCreated(paper) {

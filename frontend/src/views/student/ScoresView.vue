@@ -30,6 +30,7 @@ async function load(reset = true) {
     data.value = r
     records.value = reset ? r.records : [...records.value, ...r.records]
   } catch (e) {
+    if (!reset) page.value-- // 加载更多失败时回退页码
     showToast(e.message)
   } finally {
     loading.value = false
@@ -46,7 +47,7 @@ onMounted(load)
 
 <template>
   <MobilePage title="我的成绩">
-    <div class="seg">
+    <div v-ink class="seg">
       <button v-for="t in TYPES" :key="t.v" type="button" :class="{ on: type === t.v }" @click="type = t.v">{{ t.label }}</button>
     </div>
 
