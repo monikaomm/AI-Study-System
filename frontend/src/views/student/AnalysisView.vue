@@ -34,7 +34,7 @@ onMounted(load)
 
 <template>
   <MobilePage title="弱项分析" back="/student">
-    <div class="seg">
+    <div v-ink class="seg">
       <button v-for="p in PERIODS" :key="p.k" type="button" :class="{ on: period === p.k }" @click="period = p.k">{{ p.label }}</button>
     </div>
 
@@ -103,6 +103,13 @@ onMounted(load)
   grid-template-columns: repeat(2, 1fr);
   margin-bottom: 10px;
   text-align: center;
+}
+
+/* 宽屏：四个指标排成一行（窄屏两列各堆两个，看着像错位） */
+@media (min-width: 720px) {
+  .nums {
+    grid-template-columns: repeat(4, 1fr);
+  }
 }
 
 .nums > div {

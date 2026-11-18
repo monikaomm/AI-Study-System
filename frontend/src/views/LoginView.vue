@@ -117,7 +117,10 @@ function validate() {
 }
 
 function goHome() {
-  const target = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/') ? route.query.redirect : auth.homePath
+  // 只接受站内路径：以 / 开头，但不能是 //host 或 /\host 这种会被浏览器当成外站的写法
+  const r = route.query.redirect
+  const safe = typeof r === 'string' && r.startsWith('/') && !r.startsWith('//') && !r.startsWith('/\\')
+  const target = safe ? r : auth.homePath
   router.replace(target)
 }
 
@@ -165,7 +168,7 @@ onBeforeUnmount(() => clearInterval(timer))
     </header>
 
     <form class="sheet" novalidate @submit.prevent="submit">
-      <div v-if="view === 'login'" class="modes" role="tablist">
+      <div v-if="view === 'login'" v-ink class="modes" role="tablist">
         <button type="button" role="tab" :aria-selected="mode === 'password'" :class="{ on: mode === 'password' }" @click="switchMode('password')">
           密码登录
         </button>
@@ -305,6 +308,11 @@ onBeforeUnmount(() => clearInterval(timer))
   color: var(--ink-3);
   font-size: 15px;
   cursor: pointer;
+  transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+
+.modes button:hover {
+  color: var(--ink-2);
 }
 
 .modes button.on {
@@ -342,6 +350,11 @@ onBeforeUnmount(() => clearInterval(timer))
   color: var(--ink-2);
   font-size: 15px;
   cursor: pointer;
+  transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease), background-color var(--dur) var(--ease);
+}
+
+.roles button:not(.on):hover {
+  border-color: var(--ink-3);
 }
 
 .roles button.on {

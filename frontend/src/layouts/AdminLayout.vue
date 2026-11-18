@@ -40,7 +40,11 @@ function logout() {
       </div>
     </aside>
     <main class="main">
-      <router-view />
+      <router-view v-slot="{ Component, route: r }">
+        <Transition name="page" mode="out-in">
+          <div :key="r.path" class="route-page"><component :is="Component" /></div>
+        </Transition>
+      </router-view>
     </main>
   </div>
 </template>
@@ -92,6 +96,10 @@ function logout() {
 .nav:hover {
   background: var(--paper);
   text-decoration: none;
+}
+
+.nav {
+  transition: color var(--dur) var(--ease), background-color var(--dur) var(--ease);
 }
 
 .nav.on {

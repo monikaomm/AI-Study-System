@@ -119,6 +119,7 @@ onMounted(load)
   color: var(--ink-3);
   font-size: 13px;
   cursor: pointer;
+  transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease), background-color var(--dur) var(--ease);
 }
 
 .switch.on {
@@ -147,6 +148,7 @@ onMounted(load)
   background: var(--sheet);
   color: var(--ink-2);
   cursor: pointer;
+  transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease), background-color var(--dur) var(--ease);
 }
 
 .follow button:first-child {

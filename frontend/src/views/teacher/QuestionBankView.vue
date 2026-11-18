@@ -217,8 +217,10 @@ function downloadTemplate() {
   const a2 = document.createElement('a')
   a2.href = URL.createObjectURL(blob)
   a2.download = '题库导入模板.csv'
+  document.body.appendChild(a2) // 部分浏览器要求 <a> 在文档里才会触发下载
   a2.click()
-  URL.revokeObjectURL(a2.href)
+  a2.remove()
+  setTimeout(() => URL.revokeObjectURL(a2.href), 1000)
 }
 
 async function doImport() {
@@ -275,7 +277,7 @@ onMounted(async () => {
     <p v-if="!classes.length" class="empty-note">先创建班级，才能建设班级题库。</p>
     <template v-else-if="clazz">
       <div class="bar-line">
-        <div class="seg" role="tablist">
+        <div v-ink class="seg" role="tablist">
           <button type="button" role="tab" :class="{ on: scope === 'CLASS' }" @click="scope = 'CLASS'">本班自建</button>
           <button type="button" role="tab" :class="{ on: scope === 'ALL' }" @click="scope = 'ALL'">本班可用的全部题</button>
         </div>

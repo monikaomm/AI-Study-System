@@ -30,7 +30,7 @@ const hidden = ref({})
 const errors = ref({})
 const loading = ref(false)
 
-const URL = {
+const API = {
   plan: `/parent/children/${sid}/plan`,
   weak: `/parent/children/${sid}/weakness`,
   reports: `/parent/children/${sid}/reports`,
@@ -44,7 +44,7 @@ const subjects = ref([])
 
 async function filterWrong() {
   try {
-    data.value = { ...data.value, wrong: await http.get(URL.wrong, { ...wf.value, size: 50 }) }
+    data.value = { ...data.value, wrong: await http.get(API.wrong, { ...wf.value, size: 50 }) }
   } catch (e) {
     errors.value = { ...errors.value, wrong: e.message }
   }
@@ -56,7 +56,7 @@ const qaKps = ref([])
 
 async function filterQa() {
   try {
-    data.value = { ...data.value, qa: await http.get(URL.qa, { kpId: qaKp.value || undefined, size: 50 }) }
+    data.value = { ...data.value, qa: await http.get(API.qa, { kpId: qaKp.value || undefined, size: 50 }) }
   } catch (e) {
     errors.value = { ...errors.value, qa: e.message }
   }
@@ -66,7 +66,7 @@ async function load(k) {
   if (k in data.value || hidden.value[k] || errors.value[k]) return
   loading.value = true
   try {
-    data.value = { ...data.value, [k]: await http.get(URL[k], k === 'weak' ? { period: 'ALL' } : k === 'qa' ? { size: 50 } : undefined) }
+    data.value = { ...data.value, [k]: await http.get(API[k], k === 'weak' ? { period: 'ALL' } : k === 'qa' ? { size: 50 } : undefined) }
     if (k === 'qa') {
       const seen = new Map()
       data.value.qa.records.forEach((q) => q.kpId && seen.set(q.kpId, q.kpName))
@@ -107,10 +107,13 @@ onMounted(() => {
         <option v-for="c in children" :key="c.studentId" :value="c.studentId">{{ c.realName || c.nickname }}</option>
       </select>
     </template>
-    <div class="seg">
+    <div v-ink class="seg">
       <button v-for="t in TABS" :key="t.k" type="button" :class="{ on: tab === t.k }" @click="tab = t.k">{{ t.label }}</button>
     </div>
 
+    <!-- 切换标签时内容淡入；key 跟着 tab 变，旧内容先淡出 -->
+    <Transition name="swap" mode="out-in">
+    <div :key="tab">
     <p v-if="hidden[tab]" class="empty-note">孩子没有开放这部分给家长查看。</p>
     <p v-else-if="errors[tab]" class="empty-note">{{ errors[tab] }}</p>
     <p v-else-if="!(tab in data)" class="muted">加载中…</p>
@@ -213,6 +216,8 @@ onMounted(() => {
       </ul>
       <p class="muted small">家长只能查看，不能回复或继续提问。</p>
     </template>
+    </div>
+    </Transition>
   </MobilePage>
 </template>
 

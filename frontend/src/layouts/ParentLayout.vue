@@ -51,7 +51,11 @@ function logout() {
     </aside>
 
     <main class="content">
-      <router-view :key="$route.fullPath" />
+      <router-view v-slot="{ Component, route: r }">
+        <Transition name="page" mode="out-in">
+          <div :key="r.fullPath" class="route-page"><component :is="Component" /></div>
+        </Transition>
+      </router-view>
     </main>
 
     <van-tabbar
@@ -155,6 +159,10 @@ function logout() {
     text-decoration: none;
   }
 
+  .nav {
+    transition: color var(--dur) var(--ease), background-color var(--dur) var(--ease);
+  }
+
   .nav.on {
     background: var(--accent-wash);
     color: var(--accent);
@@ -180,6 +188,12 @@ function logout() {
 
   .content {
     min-width: 0;
+    /*
+     * 铺到 1240 为止，再宽列表和指标卡会被拉散。
+     * 注意不要在这里写 margin: auto —— grid 项上的 auto 外边距会吃掉自由空间，
+     * 结果整列收缩到内容宽度（就是内容只剩 500 多像素的原因）。
+     */
+    max-width: 1240px;
     padding: 26px 36px 48px;
   }
 

@@ -118,13 +118,21 @@ async function discard(d) {
   } catch {
     return
   }
-  await http.del(`/student/photo-entries/drafts/${d.draftId}`)
-  drafts.value = drafts.value.filter((x) => x.draftId !== d.draftId)
+  try {
+    await http.del(`/student/photo-entries/drafts/${d.draftId}`)
+    drafts.value = drafts.value.filter((x) => x.draftId !== d.draftId)
+  } catch (e) {
+    showToast(e.message)
+  }
 }
 
 onMounted(async () => {
-  await catalog.loadSubjects()
-  await loadDrafts()
+  try {
+    await catalog.loadSubjects()
+    await loadDrafts()
+  } catch (e) {
+    showToast(e.message)
+  }
 })
 </script>
 
