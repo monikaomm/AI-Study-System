@@ -44,6 +44,11 @@ public final class PlanDtos {
             boolean replaceExisting) {
     }
 
+    public record AdjustmentTarget(Long clazzId, Long studentId, Long planId) {}
+
+    public record ReviewCard(Long taskId, Long planId, Long kpId, String kpName, String chapter,
+                             List<WrongBookDtos.WrongDetail> examples) {}
+
     public record KpRef(Long kpId, String kpName) {
     }
 
@@ -93,6 +98,6 @@ public final class PlanDtos {
 
     /** 教师只接收学生主动提交的申请与回复，避免返回跨学科的完整私人方案。 */
     public record AdjustmentView(Long id, String adjustRequest, LocalDateTime adjustRequestedAt,
-                                 String adjustReply, LocalDateTime adjustRepliedAt) {
+                                 String adjustReply, LocalDateTime adjustRepliedAt, Integer status) {
     }
 }

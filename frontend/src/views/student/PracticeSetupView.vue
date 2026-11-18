@@ -72,7 +72,7 @@ onMounted(() => catalog.loadSubjects())
   <div class="page">
     <header class="top">
       <h1 class="serif">练习</h1>
-      <p class="muted small">按科目或知识点抽题，交卷后马上判分，做错的题自动收进错题本。</p>
+      <p class="muted small">自主练习只抽取可即时判分的客观题，做错的题自动收进错题本。主观题由老师在作业中布置和批阅。</p>
     </header>
 
     <div class="sheet">

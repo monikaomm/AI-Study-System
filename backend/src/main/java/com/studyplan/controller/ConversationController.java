@@ -38,7 +38,7 @@ public class ConversationController {
         this.messages = messages;
     }
 
-    @Operation(summary = "我的会话", description = "按最近消息倒序；私聊的 unread 为对方发来未读的条数，群聊不计未读")
+    @Operation(summary = "我的会话", description = "按最近消息倒序；unread 为其他成员发来且本人未读的条数")
     @GetMapping
     public ApiResponse<List<ConversationView>> list() {
         return ApiResponse.ok(messages.conversations(UserContext.userId()));

@@ -27,6 +27,8 @@ const unread = computed(() => items.value.some((n) => !n.read))
 /** 点开后去哪：没有对应页面的只标已读 */
 function linkFor(n) {
   if (auth.role === 'STUDENT') {
+    if (n.type === 'SYSTEM' && n.subType === 'PLAN_ADJUST' && n.bizId) return `/student/plan/${n.bizId}`
+    if (n.type === 'REMIND' && n.subType === 'PLAN' && n.bizId) return `/student/plan/${n.bizId}`
     if (n.type === 'HOMEWORK' && n.bizId) return `/student/assignments/${n.bizId}`
     if (n.type === 'REMIND' && n.subType === 'WRONG') return '/student/wrong-book'
     if (n.type === 'REMIND') return '/student/plan'

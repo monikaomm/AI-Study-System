@@ -166,22 +166,22 @@ class PracticeApiTest extends ApiTestBase {
     @Test
     void insufficientQuestionsAsksBeforeContinuing() throws Exception {
         String token = studentToken();
-        // 数学共 22 题（21 道公共题，含主观题 101 + 学生所在班级的 1 道班级题）
+        // 数学可自主练习 21 道客观题，主观题 101 只在教师作业中出现
         postJson("/api/student/practice", token, Map.of("subjectId", 1, "count", 50))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("INSUFFICIENT_QUESTIONS"))
-                .andExpect(jsonPath("$.data").value(22))
-                .andExpect(jsonPath("$.message").value("该范围仅有 22 题，是否继续？"));
+                .andExpect(jsonPath("$.data").value(21))
+                .andExpect(jsonPath("$.message").value("该范围仅有 21 题，是否继续？"));
         postJson("/api/student/practice", token, Map.of("subjectId", 1, "count", 50, "allowFewer", true))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.questionCount").value(22));
+                .andExpect(jsonPath("$.data.questionCount").value(21));
     }
 
     @Test
     void chapterIncludesSubsections() throws Exception {
-        // 知识点 1 "一元二次方程" 是章节，含小节 2、3：共 12 题（含主观题 101）
+        // 知识点 1 "一元二次方程" 是章节，含小节 2、3：共 11 道客观题（排除主观题 101）
         postJson("/api/student/practice", studentToken(), Map.of("subjectId", 1, "kpId", 1, "count", 50))
-                .andExpect(jsonPath("$.data").value(12));
+                .andExpect(jsonPath("$.data").value(11));
     }
 
     @Test
@@ -189,7 +189,7 @@ class PracticeApiTest extends ApiTestBase {
         String outsider = registerUser("13512345678", "STUDENT");
         postJson("/api/student/practice", outsider, Map.of("subjectId", 1, "count", 50))
                 .andExpect(jsonPath("$.code").value("INSUFFICIENT_QUESTIONS"))
-                .andExpect(jsonPath("$.data").value(21));
+                .andExpect(jsonPath("$.data").value(20));
     }
 
     @Test

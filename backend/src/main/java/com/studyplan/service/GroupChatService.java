@@ -29,7 +29,7 @@ import com.studyplan.service.ClassService.StudentInfo;
 /**
  * UC-T-11 通讯 · 群聊：老师建"师生群"（type=GROUP，群主 = 老师，成员 = 本班学生），管理成员。
  * 群里发消息、看消息走会话接口（{@link MessageService}）：学生成员仍在群主班里时可以发言和查看，离开班级后自动失去权限，
- * 不需要同步删成员。群消息不发通知、不计未读（避免一群人刷屏消息中心）。
+ * 不需要同步删成员。每位成员独立计未读，同一群的未读通知会合并。
  * 群不绑定某个班级（session 表没有班级字段）：建群时从一个班里选人，之后可以再拉群主其他班的学生。
  */
 @Service
@@ -79,8 +79,8 @@ public class GroupChatService {
         s.setOwnerId(teacherId);
         s.setCreateTime(now);
         sessionMapper.insert(s);
-        addRows(s.getId(), teacherId, now);
-        picked.forEach(id -> addRows(s.getId(), id, now));
+        addRows(s.getId(), teacherId, now, 0);
+        picked.forEach(id -> addRows(s.getId(), id, now, 0));
         return messages.conversationOf(s.getId(), teacherId);
     }
 
@@ -106,17 +106,18 @@ public class GroupChatService {
     /** 拉人：必须是群主班里的学生（400）；已在群里的跳过 */
     @Transactional
     public List<GroupMember> addMembers(Long teacherId, Long groupId, List<Long> studentIds) {
-        ChatSession s = requireOwnedGroup(teacherId, groupId);
+        ChatSession s = requireOwnedGroup(teacherId, groupId, true);
         List<Long> ids = studentIds.stream().distinct().toList();
         if (ids.stream().anyMatch(id -> !messages.teaches(teacherId, id))) {
             throw BizException.badRequest("只能拉自己班里的学生");
         }
         LocalDateTime now = LocalDateTime.now(clock);
+        long latest = messages.latestMessageId(groupId);
         for (Long id : ids) {
             boolean exists = memberMapper.selectCount(new LambdaQueryWrapper<SessionMember>()
                     .eq(SessionMember::getSessionId, s.getId()).eq(SessionMember::getUserId, id)) > 0;
             if (!exists) {
-                addRows(s.getId(), id, now);
+                addRows(s.getId(), id, now, latest);
             }
         }
         return members(teacherId, groupId);
@@ -125,7 +126,7 @@ public class GroupChatService {
     /** 移出：不能移出群主自己（400）；不在群里 400。历史消息保留 */
     @Transactional
     public List<GroupMember> removeMember(Long teacherId, Long groupId, Long userId) {
-        ChatSession s = requireOwnedGroup(teacherId, groupId);
+        ChatSession s = requireOwnedGroup(teacherId, groupId, true);
         if (userId.equals(s.getOwnerId())) {
             throw BizException.badRequest("不能把群主移出群");
         }
@@ -134,22 +135,29 @@ public class GroupChatService {
         if (removed == 0) {
             throw BizException.badRequest("这个人不在群里");
         }
+        messages.clearGroupAlert(groupId, userId);
         return members(teacherId, groupId);
     }
 
     private ChatSession requireOwnedGroup(Long teacherId, Long groupId) {
-        ChatSession s = groupId == null ? null : sessionMapper.selectById(groupId);
+        return requireOwnedGroup(teacherId, groupId, false);
+    }
+
+    private ChatSession requireOwnedGroup(Long teacherId, Long groupId, boolean lock) {
+        ChatSession s = groupId == null ? null : sessionMapper.selectOne(new LambdaQueryWrapper<ChatSession>()
+                .eq(ChatSession::getId, groupId).last(lock, "FOR UPDATE"));
         if (s == null || !"GROUP".equals(s.getType()) || !teacherId.equals(s.getOwnerId())) {
             throw BizException.forbidden();
         }
         return s;
     }
 
-    private void addRows(Long sessionId, Long userId, LocalDateTime now) {
+    private void addRows(Long sessionId, Long userId, LocalDateTime now, long lastReadMessageId) {
         SessionMember m = new SessionMember();
         m.setSessionId(sessionId);
         m.setUserId(userId);
         m.setJoinTime(now);
+        m.setLastReadMessageId(lastReadMessageId);
         memberMapper.insert(m);
     }
 }

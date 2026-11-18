@@ -1,10 +1,11 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import { http } from '@/api/http'
 import ClassWrongTable from '@/components/ClassWrongTable.vue'
+import WeeklyComments from '@/components/WeeklyComments.vue'
 import { mastery, monthDay } from '@/utils/format'
 
 // UC-T-05 学生个人学情：与学生自己看到的同一套弱项分析（限本班学科）+ 个人错题（专项错题按知识点筛）
@@ -38,26 +39,32 @@ const PERIODS = [
   { value: 'ALL', label: '全部' },
 ]
 
+let loadVersion = 0
 async function load() {
+  const version = ++loadVersion
+  data.value = null
+  plan.value = null
+  reply.value = ''
+  error.value = ''
   try {
-    data.value = await http.get(`/teacher/classes/${clazzId.value}/students/${studentId.value}/analysis`, { period: period.value })
-    plan.value = await http.get(planPath())
-    error.value = ''
+    const [analysis, adjustment, classroom] = await Promise.all([
+      http.get(`/teacher/classes/${clazzId.value}/students/${studentId.value}/analysis`, { period: period.value }),
+      http.get(planPath(), { planId: route.query.planId || undefined }),
+      http.get(`/teacher/classes/${clazzId.value}`),
+    ])
+    if (version !== loadVersion) return
+    data.value = analysis
+    plan.value = adjustment
+    clazz.value = classroom
+    await nextTick()
+    if (route.hash === '#plan-adjustment') document.getElementById('plan-adjustment')?.scrollIntoView({ block: 'start' })
   } catch (e) {
-    error.value = e.message
+    if (version === loadVersion) error.value = e.message
   }
 }
 
-watch(period, load)
+watch([period, clazzId, studentId, () => route.query.planId], load, { immediate: true })
 
-onMounted(async () => {
-  try {
-    clazz.value = await http.get(`/teacher/classes/${clazzId.value}`)
-  } catch (e) {
-    ElMessage.error(e.message)
-  }
-  load()
-})
 </script>
 
 <template>
@@ -85,10 +92,11 @@ onMounted(async () => {
       <p v-if="data.analysis.message" class="note-line">{{ data.analysis.message }}</p>
       <div v-if="data.analysis.suggestion" class="suggest sheet"><span class="muted small">学生端给出的建议</span><br />{{ data.analysis.suggestion }}</div>
 
-      <section v-if="plan?.adjustRequest" class="sheet block">
+      <section id="plan-adjustment" v-if="plan?.adjustRequest" class="sheet block">
         <h2 class="section-title">学习方案调整申请</h2>
         <p>{{ plan.adjustRequest }}</p>
         <p v-if="plan.adjustReply">已回复：{{ plan.adjustReply }}</p>
+        <p v-else-if="plan.status !== 1" class="muted">该方案已结束，申请仅供回看。学生可在新方案中重新申请调整。</p>
         <form v-else @submit.prevent="replyAdjustment">
           <el-input v-model="reply" type="textarea" :rows="3" maxlength="512" placeholder="给学生调整建议，具体方案仍由学生确认" />
           <el-button native-type="submit" type="primary" :loading="replying">回复学生</el-button>
@@ -126,6 +134,7 @@ onMounted(async () => {
         </template>
       </ResponsiveTable>
 
+      <WeeklyComments :key="`${clazzId}-${studentId}`" :clazz-id="clazzId" :student-id="studentId" />
       <h2 class="section-title wrong-title">个人错题</h2>
       <ClassWrongTable :clazz-id="clazzId" :subject-id="clazz?.subjectId ?? null" :student-id="studentId" />
     </template>

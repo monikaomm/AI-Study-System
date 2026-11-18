@@ -7,6 +7,7 @@ import java.util.List;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 /** 弱项分析与学情报告（UC-S-08 / UC-P-04） */
 public final class AnalysisDtos {
@@ -42,6 +43,15 @@ public final class AnalysisDtos {
                              List<WeakSnapshotItem> weakSnapshot, String suggestion, String teacherComment,
                              BigDecimal planRate, LocalDateTime generatedAt, LocalDateTime periodStart,
                              LocalDateTime periodEnd, Integer errorTotal) {
+    }
+
+    public record WeeklyCommentView(Long id, LocalDateTime generatedAt, LocalDateTime periodStart,
+                                    LocalDateTime periodEnd, String teacherComment, boolean editable) {
+    }
+
+    public record WeeklyCommentRequest(
+            @NotBlank(message = "请填写周报评语")
+            @Size(max = 512, message = "评语不能超过 512 字") String content) {
     }
 
     /** 与 seed.sql 中 report.weak_snapshot 的 JSON 格式一致 */
