@@ -38,6 +38,37 @@ class ParentChildApiTest extends ApiTestBase {
     }
 
     @Test
+    void teacherWritesAndEditsAWeeklyCommentAndOnlyAuthorizedParentsCanPrintIt() throws Exception {
+        String teacher = teacherToken();
+        String parent = parentToken();
+        String path = "/api/teacher/classes/1/students/1/weekly-comments";
+        jdbc.update("UPDATE report SET teacher_comment = NULL, teacher_comment_author_id = NULL WHERE id = 1");
+
+        getWith(path, teacher).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].editable").value(true))
+                .andExpect(jsonPath("$.data[0].weakSnapshot").doesNotExist());
+        putJson(path + "/1", teacher, Map.of("content", "  注意验算。  ")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.teacherComment").value("注意验算。"));
+        putJson(path + "/1", teacher, Map.of("content", "巩固根的判别式。")).andExpect(status().isOk());
+        getWith(CHILD + "/reports/1", parent).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.teacherComment").value("巩固根的判别式。"));
+        getWith(CHILD + "/reports/2", parent).andExpect(status().isForbidden());
+        putJson(path + "/2", teacher, Map.of("content", "班级报告")).andExpect(status().isForbidden());
+        putJson(path + "/1", parent, Map.of("content", "家长写评语")).andExpect(status().isForbidden());
+        putJson(path + "/1", teacher, Map.of("content", "字".repeat(513))).andExpect(status().isBadRequest());
+        String otherTeacher = registerUser("13644440005", "TEACHER");
+        getWith(path, otherTeacher).andExpect(status().isForbidden());
+        putJson(path + "/1", otherTeacher, Map.of("content", "外班老师评语")).andExpect(status().isForbidden());
+
+        jdbc.update("UPDATE report SET teacher_comment_author_id = NULL WHERE id = 1");
+        putJson(path + "/1", teacher, Map.of("content", "覆盖历史评语")).andExpect(status().isConflict());
+        jdbc.update("UPDATE family_binding SET visibility_scope = '{\"report\":false}' WHERE parent_id = 3");
+        getWith(CHILD + "/reports/1", parent).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("SCOPE_HIDDEN"));
+    }
+
+    @Test
     void parentCannotModifyThePlan() throws Exception {
         // S2：修改方案的接口都在 /api/student 下，家长调用一律 403
         String token = parentToken();

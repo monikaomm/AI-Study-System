@@ -17,7 +17,7 @@ public final class MessageDtos {
 
     public static final int MAX_LENGTH = 500;
 
-    /** 会话列表的一行。PRIVATE 的 title 为对方称呼；unread 为对方发来、我还没读的条数（群聊不计未读） */
+    /** 会话列表的一行。PRIVATE 的 title 为对方称呼；unread 为其他成员发来且本人未读的条数 */
     public record ConversationView(Long id, String type, String title, Long peerId, String peerRole, String lastMessage,
                                    LocalDateTime lastMsgAt, long unread, boolean canSend) {
     }

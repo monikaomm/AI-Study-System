@@ -77,6 +77,7 @@ import com.studyplan.service.ClassService.StudentInfo;
 public class MessageService {
 
     static final int RATE_PER_MINUTE = 10;
+    private static final String GROUP_MESSAGE = "GROUP_MESSAGE";
     static final String ACK = "ACK";
     static final String ACK_TEXT = "已确认收到";
     private static final int PAGE = 30;
@@ -266,9 +267,13 @@ public class MessageService {
      */
     @Transactional
     public MessageView reply(Long userId, Long sessionId, String content) {
-        ChatSession s = requireMember(sessionId, userId);
+        // 与群成员变更和已读进度串行化，按消息 ID 顺序提交。
+        ChatSession s = requireMember(sessionId, userId, true);
         Long receiver = "PRIVATE".equals(s.getType()) ? requirePrivatePeer(s, userId) : requireGroupSpeaker(s, userId);
         Message m = deliver(sessionId, userId, receiver, content, null, "TEXT");
+        if ("GROUP".equals(s.getType())) {
+            notifyGroup(s, userId);
+        }
         return view(m, userId, Map.of(userId, userMapper.selectById(userId)), null, null);
     }
 
@@ -329,7 +334,7 @@ public class MessageService {
         return receiver;
     }
 
-    /** 群聊发言权限；群消息不发通知、不计未读，所以没有单个接收者（返回 null） */
+    /** 群聊发言权限；群消息没有单个接收者（返回 null） */
     private Long requireGroupSpeaker(ChatSession s, Long userId) {
         if (userId.equals(s.getOwnerId())) {
             return null;
@@ -413,18 +418,22 @@ public class MessageService {
         if (ids.isEmpty()) {
             return 0;
         }
-        List<Long> privateIds = sessionMapper.selectBatchIds(ids).stream()
+        List<ChatSession> sessions = sessionMapper.selectBatchIds(ids);
+        List<Long> privateIds = sessions.stream()
                 .filter(s -> "PRIVATE".equals(s.getType())).map(ChatSession::getId).toList();
-        return privateIds.isEmpty() ? 0 : messageMapper.selectCount(new LambdaQueryWrapper<Message>()
+        long privateUnread = privateIds.isEmpty() ? 0 : messageMapper.selectCount(new LambdaQueryWrapper<Message>()
                 .in(Message::getSessionId, privateIds)
                 .ne(Message::getSenderId, userId)
                 .eq(Message::getReadFlag, 0));
+        List<Long> groupIds = sessions.stream().filter(s -> "GROUP".equals(s.getType()) && groupVisible(s, userId))
+                .map(ChatSession::getId).toList();
+        return privateUnread + (groupIds.isEmpty() ? 0 : messageMapper.countGroupUnread(userId, groupIds));
     }
 
     /** 拉一页消息（时间正序），并把对方发来的标为已读 */
     @Transactional
     public MessagePage messages(Long userId, Long sessionId, Long before) {
-        ChatSession s = requireMember(sessionId, userId);
+        ChatSession s = requireMember(sessionId, userId, before == null);
         if (!groupVisible(s, userId)) {
             throw BizException.forbidden();
         }
@@ -442,6 +451,13 @@ public class MessageService {
                     .ne(Message::getSenderId, userId)
                     .eq(Message::getReadFlag, 0)
                     .set(Message::getReadFlag, 1));
+        } else if ("GROUP".equals(s.getType()) && before == null && !page.isEmpty()) {
+            Long newest = page.get(page.size() - 1).getId();
+            memberMapper.update(null, new LambdaUpdateWrapper<SessionMember>()
+                    .eq(SessionMember::getSessionId, sessionId).eq(SessionMember::getUserId, userId)
+                    .lt(SessionMember::getLastReadMessageId, newest)
+                    .set(SessionMember::getLastReadMessageId, newest));
+            clearGroupAlert(sessionId, userId);
         }
         Map<Long, User> senders = users(page.stream().map(Message::getSenderId).toList());
         // 最近一条"确认收到"：它之前、由另一方（老师）发的消息都算已确认（UC-P-10）
@@ -521,6 +537,31 @@ public class MessageService {
         return m;
     }
 
+    private void notifyGroup(ChatSession group, Long senderId) {
+        List<SessionMember> members = memberMapper.selectList(new LambdaQueryWrapper<SessionMember>()
+                .eq(SessionMember::getSessionId, group.getId()).ne(SessionMember::getUserId, senderId));
+        if (members.isEmpty()) return;
+
+        Set<Long> alerted = notificationMapper.selectList(new LambdaQueryWrapper<Notification>()
+                        .select(Notification::getReceiverId)
+                        .eq(Notification::getType, "FEEDBACK").eq(Notification::getSubType, GROUP_MESSAGE)
+                        .eq(Notification::getBizId, group.getId()).eq(Notification::getReadFlag, 0))
+                .stream().map(Notification::getReceiverId).collect(Collectors.toSet());
+        for (SessionMember member : members) {
+            Long recipient = member.getUserId();
+            if (!alerted.contains(recipient) && groupVisible(group, recipient)) {
+                notifications.send(recipient, "FEEDBACK", GROUP_MESSAGE, "群聊有新消息", "打开会话查看群消息。", group.getId());
+            }
+        }
+    }
+
+    void clearGroupAlert(Long sessionId, Long userId) {
+        notificationMapper.update(null, new LambdaUpdateWrapper<Notification>()
+                .eq(Notification::getReceiverId, userId).eq(Notification::getBizId, sessionId)
+                .eq(Notification::getType, "FEEDBACK").eq(Notification::getSubType, GROUP_MESSAGE)
+                .eq(Notification::getReadFlag, 0).set(Notification::getReadFlag, 1));
+    }
+
     /** 教师与家长之间已有的私聊会话；没有就建一个 */
     private Long findOrCreatePrivate(Long teacherId, Long parentId) {
         List<Long> mine = memberMapper.selectList(new LambdaQueryWrapper<SessionMember>().eq(SessionMember::getUserId, teacherId))
@@ -576,7 +617,12 @@ public class MessageService {
     }
 
     private ChatSession requireMember(Long sessionId, Long userId) {
-        ChatSession s = sessionId == null ? null : sessionMapper.selectById(sessionId);
+        return requireMember(sessionId, userId, false);
+    }
+
+    private ChatSession requireMember(Long sessionId, Long userId, boolean lock) {
+        ChatSession s = sessionId == null ? null : sessionMapper.selectOne(new LambdaQueryWrapper<ChatSession>()
+                .eq(ChatSession::getId, sessionId).last(lock, "FOR UPDATE"));
         if (s == null || memberMapper.selectCount(new LambdaQueryWrapper<SessionMember>()
                 .eq(SessionMember::getSessionId, sessionId)
                 .eq(SessionMember::getUserId, userId)) == 0) {
@@ -592,18 +638,26 @@ public class MessageService {
                 .map(SessionMember::getUserId).findFirst().orElse(null);
     }
 
+    private Message latestMessage(Long sessionId) {
+        return messageMapper.selectOne(new LambdaQueryWrapper<Message>()
+                .eq(Message::getSessionId, sessionId).orderByDesc(Message::getId).last("LIMIT 1"));
+    }
+
+    long latestMessageId(Long sessionId) {
+        Message message = latestMessage(sessionId);
+        return message == null ? 0 : message.getId();
+    }
+
     private ConversationView conversation(ChatSession s, Long userId) {
-        Message last = messageMapper.selectOne(new LambdaQueryWrapper<Message>()
-                .eq(Message::getSessionId, s.getId())
-                .orderByDesc(Message::getId)
-                .last("LIMIT 1"));
+        Message last = latestMessage(s.getId());
         String preview = last == null ? null
                 : ACK.equals(last.getContentType()) ? "[已确认收到]"
                 : ("CARD".equals(last.getContentType()) ? "[学情反馈] " : "") + Texts.truncate(last.getContent(), 40);
         if (!"PRIVATE".equals(s.getType())) {
             boolean canSend = userId.equals(s.getOwnerId())
                     || ("STUDENT".equals(userMapper.selectById(userId).getRole()) && teaches(s.getOwnerId(), userId));
-            return new ConversationView(s.getId(), s.getType(), s.getTitle(), null, null, preview, s.getLastMsgAt(), 0,
+            long unread = "GROUP".equals(s.getType()) ? messageMapper.countGroupUnread(userId, List.of(s.getId())) : 0;
+            return new ConversationView(s.getId(), s.getType(), s.getTitle(), null, null, preview, s.getLastMsgAt(), unread,
                     canSend);
         }
         Long peerId = otherMember(s.getId(), userId);

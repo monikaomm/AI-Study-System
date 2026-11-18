@@ -31,10 +31,9 @@ function open(c) {
   router.replace({ query: { c: c.id } })
 }
 
-function onLoaded() {
-  // 打开即已读：刷新列表里的未读数与侧栏角标
-  const c = active.value
-  if (c) c.unread = 0
+function onLoaded(conversation) {
+  const c = conversations.value.find((item) => item.id === conversation.id)
+  if (c) c.unread = conversation.unread
   notes.refresh()
   notes.refreshMessages()
 }
@@ -259,7 +258,7 @@ onMounted(async () => {
           <el-button v-if="isMyGroup" size="small" @click="openMembers">群成员</el-button>
         </div>
         <div class="thread-wrap">
-          <ChatThread ref="thread" :conversation-id="activeId" @loaded="onLoaded" @sent="loadConversations"
+          <ChatThread :key="activeId" ref="thread" :conversation-id="activeId" @loaded="onLoaded" @sent="loadConversations"
             @error="(e) => ElMessage.error(e.message)" />
         </div>
       </section>

@@ -140,14 +140,14 @@ INSERT INTO `plan_checkin` (`task_id`, `student_id`, `checkin_date`, `done_cnt`,
 
 -- ---------------- 9. 学情报告（个人 + 班级，家长周报数据来源） ----------------
 INSERT INTO `report`
-  (`id`, `owner_id`, `type`, `period`, `wrong_total`, `total_cnt`, `correct_rate`, `weak_snapshot`, `suggestion`, `teacher_comment`, `plan_rate`) VALUES
+  (`id`, `owner_id`, `type`, `period`, `wrong_total`, `total_cnt`, `correct_rate`, `weak_snapshot`, `suggestion`, `teacher_comment`, `teacher_comment_author_id`, `plan_rate`) VALUES
   (1, 1, 'PERSONAL', 'WEEK', 3, 3, 33.33,
    '[{"kpId":2,"kpName":"根的判别式","cnt":2,"mastery":0.2},{"kpId":3,"kpName":"韦达定理","cnt":1,"mastery":0.1}]',
    '薄弱点在"根的判别式"：建议先背熟 Δ 与根的关系，再练 5 道同类题。',
-   '本周作业完成情况良好，注意符号运算。', 60.00),
+   '本周作业完成情况良好，注意符号运算。', 2, 60.00),
   (2, 1, 'CLASS', 'WEEK', 3, 3, 33.33,
    '[{"kpId":2,"kpName":"根的判别式","cnt":2,"mastery":0.25}]',
-   '班级在"根的判别式"上错误率偏高，建议下周安排一次专项讲评。', NULL, NULL);
+   '班级在"根的判别式"上错误率偏高，建议下周安排一次专项讲评。', NULL, NULL, NULL);
 
 -- ---------------- 10. AI 答疑记录（家长只读，UC-P-07） ----------------
 INSERT INTO `qa_record`
@@ -166,6 +166,10 @@ INSERT INTO `message` (`session_id`, `sender_id`, `content`, `content_type`, `re
   (1, 2, '您好，本周孩子在"根的判别式"上错得比较多，建议周末再练几道。', 'CARD', 1, 0),
   (1, 3, '好的老师，我盯着他做完。', 'TEXT', NULL, 1),
   (2, 2, '各位家长，下周一交作业，截止时间周日 20:00。', 'TEXT', NULL, 0);
+
+-- 演示群的旧公告作为历史消息，从新消息开始计未读。
+UPDATE `session_member` SET `last_read_message_id` =
+  (SELECT COALESCE(MAX(`id`), 0) FROM `message` WHERE `session_id` = 2) WHERE `session_id` = 2;
 
 -- ---------------- 12. 通知与提醒 ----------------
 INSERT INTO `notification`

@@ -82,6 +82,13 @@ public class ParentChildController {
         return ApiResponse.ok(reportService.list(studentId));
     }
 
+    @Operation(summary = "孩子的单份学情报告")
+    @GetMapping("/reports/{reportId}")
+    public ApiResponse<ReportView> report(@PathVariable Long studentId, @PathVariable Long reportId) {
+        access.requireChild(UserContext.userId(), studentId, Scope.report);
+        return ApiResponse.ok(reportService.get(studentId, reportId));
+    }
+
     @Operation(summary = "孩子的错题本（只读）")
     @GetMapping("/wrong-questions")
     public ApiResponse<PageResult<WrongItem>> wrongQuestions(

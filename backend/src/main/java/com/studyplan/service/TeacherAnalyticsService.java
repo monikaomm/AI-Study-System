@@ -334,6 +334,10 @@ public class TeacherAnalyticsService {
                 m.getJoinedAt(), (int) wrongCount, r);
     }
 
+    public void requireStudentInClass(Long teacherId, Long clazzId, Long studentId) {
+        requireMember(classService.requireOwned(teacherId, clazzId), studentId);
+    }
+
     // ------------------------------------------------------------------ 内部
 
     /** 本班已通过的成员；否则与不存在同样 403（S6） */
