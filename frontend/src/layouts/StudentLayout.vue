@@ -42,7 +42,7 @@ function logout() {
     <!-- 桌面：左侧导航 -->
     <aside class="side">
       <div class="brand serif">错题本<span class="muted">学生</span></div>
-      <nav>
+      <nav v-slide>
         <router-link
           v-for="t in tabs"
           :key="t.name"
@@ -74,6 +74,7 @@ function logout() {
       :model-value="active"
       :border="false"
       class="tabbar"
+      v-slide="{ selector: '.van-tabbar-item--active', inset: 6 }"
       safe-area-inset-bottom
       @change="go"
     >
@@ -97,7 +98,7 @@ function logout() {
 }
 
 .student-shell.has-tabbar {
-  padding-bottom: calc(56px + env(safe-area-inset-bottom));
+  padding-bottom: calc(62px + env(safe-area-inset-bottom));
 }
 
 .side {
@@ -109,6 +110,14 @@ function logout() {
   max-width: var(--shell-w);
   transform: translateX(-50%);
   border-top: 1px solid var(--rule);
+  /*
+   * Vant 自己的样式是后加载的，写在 tokens.css :root 里的覆盖会被它盖掉，
+   * 所以这几个变量要放在带作用域的类上（特异性更高）才会生效：
+   * 高度、以及"选中项不要自己铺底色"（底色交给 v-slide 的滑动块）。
+   */
+  height: 56px;
+  --van-tabbar-height: 56px;
+  --van-tabbar-item-active-background: transparent;
 }
 
 .tabbar :deep(.van-tabbar-item__text) {
@@ -176,7 +185,6 @@ function logout() {
   }
 
   .nav.on {
-    background: var(--accent-wash);
     color: var(--accent);
     font-weight: 600;
   }

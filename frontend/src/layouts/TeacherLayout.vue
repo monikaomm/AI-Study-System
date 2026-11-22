@@ -33,7 +33,7 @@ function logout() {
   <div class="console">
     <aside class="side">
       <div class="brand serif">错题本<span class="muted">教师</span></div>
-      <nav>
+      <nav v-slide>
         <router-link v-for="n in nav" :key="n.key" :to="n.to" class="nav" :class="{ on: route.meta.nav === n.key }">
           <AppIcon :name="n.icon" :size="18" />
           {{ n.label }}
@@ -124,7 +124,6 @@ function logout() {
 }
 
 .nav.on {
-  background: var(--accent-wash);
   color: var(--accent);
   font-weight: 600;
 }

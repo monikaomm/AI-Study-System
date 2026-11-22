@@ -20,6 +20,7 @@
   --accent: #2F6B57;
   --accent-strong: #265646;
   --accent-wash: #E8EFEA;
+  --accent-wash-2: #DCE7E0;  /* 再深一档：底栏这类小面积上用，太淡会看不出来 */
 
   /* 红笔：只用于批改记号 */
   --red: #C0472B;
@@ -55,8 +56,10 @@
   --van-radius-md: var(--radius);
   --van-radius-lg: var(--radius);
   --van-button-radius: var(--radius);
+  --van-tabbar-height: 56px;
   --van-tabbar-background: var(--sheet);
-  --van-tabbar-item-active-background: var(--sheet);
+  /* 选中底色交给 v-slide 的滑动块，Vant 自带的是瞬间出现 */
+  --van-tabbar-item-active-background: transparent;
   --van-tabbar-item-active-color: var(--accent);
   --van-tabbar-item-text-color: var(--ink-3);
   --van-toast-background: rgba(30, 36, 32, 0.88);
