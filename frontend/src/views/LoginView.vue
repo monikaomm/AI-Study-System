@@ -203,28 +203,32 @@ onBeforeUnmount(() => clearInterval(timer))
         <input v-model.trim="form.phone" type="tel" inputmode="numeric" maxlength="11" autocomplete="username" placeholder="11 位手机号" />
       </label>
 
-      <label v-if="usesCode" class="field">
-        <span class="label">验证码</span>
-        <span class="row">
-          <input v-model.trim="form.code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 位数字" />
-          <button type="button" class="link-btn small" :disabled="waiting" @click="sendCode">
-            {{ waiting ? countdown + ' 秒后重发' : '获取验证码' }}
-          </button>
-        </span>
-      </label>
-
-      <label v-if="!(view === 'login' && mode === 'sms')" class="field">
-        <span class="label">{{ view === 'reset' ? '新密码' : '密码' }}</span>
-        <span class="row">
-          <input
-            v-model="form.password"
-            :type="showPassword ? 'text' : 'password'"
-            :autocomplete="view === 'login' ? 'current-password' : 'new-password'"
-            placeholder="8~20 位，含字母和数字"
-          />
-          <button type="button" class="link-btn small" @click="showPassword = !showPassword">{{ showPassword ? '隐藏' : '显示' }}</button>
-        </span>
-      </label>
+      <!-- 登录时在「密码 / 验证码」之间淡出淡入；注册和找回要两个都填，不切换 -->
+      <Transition name="swap" mode="out-in">
+        <div :key="view === 'login' ? mode : 'multi'" class="field-swap">
+          <label v-if="usesCode" class="field">
+            <span class="label">验证码</span>
+            <span class="row">
+              <input v-model.trim="form.code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 位数字" />
+              <button type="button" class="link-btn small" :disabled="waiting" @click="sendCode">
+                {{ waiting ? countdown + ' 秒后重发' : '获取验证码' }}
+              </button>
+            </span>
+          </label>
+          <label v-if="!(view === 'login' && mode === 'sms')" class="field">
+            <span class="label">{{ view === 'reset' ? '新密码' : '密码' }}</span>
+            <span class="row">
+              <input
+                v-model="form.password"
+                :type="showPassword ? 'text' : 'password'"
+                :autocomplete="view === 'login' ? 'current-password' : 'new-password'"
+                placeholder="8~20 位，含字母和数字"
+              />
+              <button type="button" class="link-btn small" @click="showPassword = !showPassword">{{ showPassword ? '隐藏' : '显示' }}</button>
+            </span>
+          </label>
+        </div>
+      </Transition>
 
       <label v-if="view !== 'login'" class="field">
         <span class="label">再输一次</span>

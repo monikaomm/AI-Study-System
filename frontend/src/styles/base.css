@@ -584,3 +584,40 @@ button {
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* ============================================================
+   v-slide（utils/ink.js）：选中项下面那块底色，切换时整块平移过去
+   ============================================================ */
+
+.slide-host {
+  position: relative;
+}
+
+.slide-pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  border-radius: var(--radius);
+  background: var(--accent-wash);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform var(--dur-slow) var(--ease),
+    width var(--dur-slow) var(--ease),
+    height var(--dur-slow) var(--ease),
+    opacity var(--dur) var(--ease);
+  will-change: transform, width, height;
+}
+
+/* 有底块之后，条目本身要压在上面，并且不再自己铺底色 */
+.has-slide > *:not(.slide-pill) {
+  position: relative;
+  z-index: 1;
+}
+
+/* 底栏面积小，用深一档的底色，否则滑动看不出来 */
+.van-tabbar .slide-pill {
+  background: var(--accent-wash-2);
+}

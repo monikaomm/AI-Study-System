@@ -1,0 +1,376 @@
+== src/views/teacher/ClassesView.vue:24
+const createOpen = ref(false)
+const createForm = reactive({ name: '', grade: '', subjectId: null })
+const createError = ref('')
+
+const selected = computed(() => classes.value.find((c) => c.id === selectedId.value))
+
+async function loadClasses() {
+  classes.value = await http.get('/teacher/classes')
+  // 从消息点进来时带 ?clazzId=&tab=requests，直接打开那个班的待确认申请
+  const wanted = Number(route.query.clazzId)
+  if (!selectedId.value && wanted && classes.value.some((c) => c.id === wanted)) selectedId.value = wanted
+  if (!selectedId.value && classes.value.length) selectedId.value = classes.value[0].id
+  if (['members', 'requests', 'weak'].includes(route.query.tab)) tab.value = route.query.tab
+}
+
+async function loadDetail() {
+  if (!selectedId.value) return
+  const id = selectedId.value
+== src/views/teacher/ClassesView.vue:162
+
+    <div v-else class="two-pane">
+      <ul class="class-list">
+        <li v-for="c in classes" :key="c.id">
+          <button type="button" :class="{ on: c.id === selectedId }" @click="selectedId = c.id">
+            <span class="stack">
+              <span class="name">{{ c.name }}</span>
+              <span class="muted small">{{ c.grade || '未填年级' }} · {{ c.memberCount }} 人</span>
+            </span>
+            <span v-if="c.pendingCount" class="tag tag--red">{{ c.pendingCount }} 待确认</span>
+          </button>
+        </li>
+      </ul>
+
+      <section v-if="detail && selected" class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="serif">{{ detail.name }}</h2>
+== src/views/teacher/ClassesView.vue:291
+  gap: 20px;
+  align-items: start;
+}
+
+.class-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--sheet);
+}
+
+.class-list li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.class-list button {
+== src/views/teacher/ClassesView.vue:300
+  border-radius: var(--radius);
+  background: var(--sheet);
+}
+
+.class-list li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.class-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: none;
+== src/views/teacher/ClassesView.vue:304
+.class-list li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.class-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+== src/views/teacher/ClassesView.vue:318
+  text-align: left;
+  cursor: pointer;
+}
+
+.class-list button:hover {
+  background: var(--paper);
+}
+
+.class-list button.on {
+  border-left-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.name {
+  color: var(--ink);
+}
+
+.panel {
+== src/views/teacher/ClassesView.vue:322
+.class-list button:hover {
+  background: var(--paper);
+}
+
+.class-list button.on {
+  border-left-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.name {
+  color: var(--ink);
+}
+
+.panel {
+  padding: 18px 20px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--sheet);
+== src/views/teacher/MessagesView.vue:20
+const activeId = ref(null)
+const thread = ref(null)
+const classes = ref([])
+
+const active = computed(() => conversations.value.find((c) => c.id === activeId.value))
+
+async function loadConversations() {
+  conversations.value = await http.get('/conversations')
+  const wanted = Number(route.query.c)
+  if (wanted && conversations.value.some((c) => c.id === wanted)) activeId.value = wanted
+  else if (!activeId.value && conversations.value.length) activeId.value = conversations.value[0].id
+}
+
+function open(c) {
+  activeId.value = c.id
+  router.replace({ query: { c: c.id } })
+}
+
+== src/views/teacher/MessagesView.vue:243
+    </div>
+    <div v-else class="two-pane">
+      <ul class="conv-list">
+        <li v-for="c in conversations" :key="c.id">
+          <button type="button" :class="{ on: c.id === activeId }" @click="open(c)">
+            <span class="stack">
+              <span class="name" :class="{ unread: c.unread }">{{ c.title }}<span v-if="c.type === 'GROUP'" class="tag tag-sm">群</span></span>
+              <span class="muted small preview">{{ c.lastMessage || '（暂无消息）' }}</span>
+            </span>
+            <span class="side">
+              <span class="muted small">{{ c.lastMsgAt ? monthDayTime(c.lastMsgAt) : '' }}</span>
+              <span v-if="c.unread" class="count num">{{ c.unread }}</span>
+            </span>
+          </button>
+        </li>
+      </ul>
+      <section v-if="activeId" class="panel">
+        <div class="thread-head">
+== src/views/teacher/MessagesView.vue:454
+.conv-list button:hover {
+  background: var(--paper);
+}
+
+.conv-list button.on {
+  border-left-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.name {
+  color: var(--ink);
+}
+
+.name.unread {
+  font-weight: 600;
+}
+
+.tag-sm {
+== src/views/parent/BindingsView.vue:134
+              :key="r"
+              type="button"
+              class="chip"
+              role="radio"
+              :aria-checked="relation === r"
+              :class="{ on: relation === r }"
+              @click="relation = relation === r ? '' : r"
+            >{{ r }}</button>
+          </div>
+        </div>
+        <p v-if="error" class="error small" role="alert">{{ error }}</p>
+        <button class="btn btn--block" type="submit" :disabled="sending">{{ sending ? '提交中…' : '发起绑定' }}</button>
+        <p class="muted small hint">孩子会在自己的账号里收到申请，24 小时内确认后才能看到孩子的学情。每个孩子最多 3 位家长，每位家长最多绑定 5 个孩子。</p>
+      </form>
+
+      <div v-if="result" class="result sheet" role="status">
+== src/views/parent/BindingsView.vue:135
+              type="button"
+              class="chip"
+              role="radio"
+              :aria-checked="relation === r"
+              :class="{ on: relation === r }"
+              @click="relation = relation === r ? '' : r"
+            >{{ r }}</button>
+          </div>
+        </div>
+        <p v-if="error" class="error small" role="alert">{{ error }}</p>
+        <button class="btn btn--block" type="submit" :disabled="sending">{{ sending ? '提交中…' : '发起绑定' }}</button>
+        <p class="muted small hint">孩子会在自己的账号里收到申请，24 小时内确认后才能看到孩子的学情。每个孩子最多 3 位家长，每位家长最多绑定 5 个孩子。</p>
+      </form>
+
+      <div v-if="result" class="result sheet" role="status">
+        <p>
+== src/views/parent/BindingsView.vue:136
+              class="chip"
+              role="radio"
+              :aria-checked="relation === r"
+              :class="{ on: relation === r }"
+              @click="relation = relation === r ? '' : r"
+            >{{ r }}</button>
+          </div>
+        </div>
+        <p v-if="error" class="error small" role="alert">{{ error }}</p>
+        <button class="btn btn--block" type="submit" :disabled="sending">{{ sending ? '提交中…' : '发起绑定' }}</button>
+        <p class="muted small hint">孩子会在自己的账号里收到申请，24 小时内确认后才能看到孩子的学情。每个孩子最多 3 位家长，每位家长最多绑定 5 个孩子。</p>
+      </form>
+
+      <div v-if="result" class="result sheet" role="status">
+        <p>
+          <b>{{ result.binding.realName || result.binding.nickname }}</b>
+== src/views/parent/BindingsView.vue:232
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.chip.on {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.error {
+  margin: -6px 0 12px;
+  color: var(--red);
+}
+
+.hint {
+== src/views/student/WrongDetailView.vue:313
+.reasons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.reason {
+  height: 36px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink-2);
+  font-size: 14px;
+  cursor: pointer;
+== src/views/student/WrongDetailView.vue:319
+.reason {
+  height: 36px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink-2);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.reason.on {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent);
+== src/views/student/WrongDetailView.vue:329
+.reason.on {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+</style>
+
+== src/views/AccountView.vue:176
+      </section>
+
+      <h2 class="section-title">资料</h2>
+      <ul class="list-sheet">
+        <li>
+          <button type="button" class="row" @click="toggle('nickname')">
+            <span>昵称</span><span class="muted small value">{{ me.nickname || '未设置' }}</span>
+          </button>
+          <form v-if="open === 'nickname'" class="panel" novalidate @submit.prevent="saveNickname">
+            <input v-model="nickname" class="input" maxlength="32" placeholder="1~32 个字" />
+            <button class="btn btn--sm" type="submit" :disabled="busy">保存</button>
+          </form>
+        </li>
+        <li v-if="isStudent">
+          <button type="button" class="row" @click="toggle('profile')">
+            <span>学习档案</span>
+            <span class="muted small value">{{ [profile.realName, profile.grade, profile.school].filter(Boolean).join(' · ') || '未填写' }}</span>
+          </button>
+          <form v-if="open === 'profile'" class="panel grid" novalidate @submit.prevent="saveProfile">
+            <label class="form-row"><span class="label">姓名（老师和家长看到的名字）</span><input v-model="profile.realName" class="input" maxlength="32" /></label>
+== src/views/AccountView.vue:195
+            <label class="form-row"><span class="label">姓名（老师和家长看到的名字）</span><input v-model="profile.realName" class="input" maxlength="32" /></label>
+            <label class="form-row"><span class="label">年级（必填）</span><input v-model="profile.grade" class="input" maxlength="16" placeholder="如：八年级" /></label>
+            <label class="form-row"><span class="label">学校</span><input v-model="profile.school" class="input" maxlength="64" /></label>
+            <p v-if="profile.studentNo" class="muted small">学号 {{ profile.studentNo }}（家长可凭学号绑定你）</p>
+            <button class="btn btn--sm" type="submit" :disabled="busy">保存</button>
+          </form>
+        </li>
+      </ul>
+      <p v-if="error && (open === 'nickname' || open === 'profile')" class="error small" role="alert">{{ error }}</p>
+
+      <h2 class="section-title">{{ isStudent ? '家长与隐私' : '我的孩子' }}</h2>
+      <ul class="list-sheet">
+        <template v-if="isStudent">
+          <li><router-link to="/student/privacy" class="row"><span>家长能看哪些学情</span><AppIcon name="chevron" :size="18" class="muted" /></router-link></li>
+          <li><router-link to="/student/parents" class="row"><span>我的家长</span><AppIcon name="chevron" :size="18" class="muted" /></router-link></li>
+          <li><router-link to="/student/classes" class="row"><span>我的班级</span><AppIcon name="chevron" :size="18" class="muted" /></router-link></li>
+          <li><router-link to="/student/messages" class="row"><span>老师消息</span><span class="side-r"><span v-if="notes.messages" class="count num">{{ notes.messages }}</span><AppIcon name="chevron" :size="18" class="muted" /></span></router-link></li>
+          <li><router-link to="/student/qa" class="row"><span>AI 答疑记录</span><AppIcon name="chevron" :size="18" class="muted" /></router-link></li>
+          <li><router-link to="/student/scores" class="row"><span>我的成绩</span><AppIcon name="chevron" :size="18" class="muted" /></router-link></li>
+          <li><router-link to="/student/growth" class="row"><span>成长档案</span><AppIcon name="chevron" :size="18" class="muted" /></router-link></li>
+== src/views/student/ScoresView.vue:54
+    <section v-if="data?.summary.count" class="sheet summary block">
+== src/views/LoginView.vue:29
+const usesCode = computed(() => view.value !== 'login' || mode.value === 'sms')
+const waiting = computed(() => countdown.value > 0 && countdownScene.value === scene.value)
+const submitText = computed(() => {
+  if (submitting.value) return '提交中…'
+  return { login: '登录', register: '注册并登录', reset: '重置密码' }[view.value]
+})
+
+const isDev = import.meta.env.DEV
+== src/views/LoginView.vue:31
+const submitText = computed(() => {
+  if (submitting.value) return '提交中…'
+  return { login: '登录', register: '注册并登录', reset: '重置密码' }[view.value]
+})
+
+const isDev = import.meta.env.DEV
+const demoAccounts = [
+  { label: '学生', phone: '13800000001' },
+== src/views/LoginView.vue:52
+function goView(v, keepNotice = false) {
+  const query = { ...route.query }
+  if (v === 'login') delete query.form
+  else query.form = v
+  if (!keepNotice) notice.value = ''
+  router.push({ query })
+}
+
+== src/views/LoginView.vue:60
+function switchMode(m) {
+  mode.value = m
+  error.value = ''
+  notice.value = ''
+}
+
+function fillDemo(a) {
+  mode.value = 'password'
