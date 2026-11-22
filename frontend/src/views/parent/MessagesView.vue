@@ -28,6 +28,7 @@ const teacherRows = computed(() => {
 })
 
 async function load() {
+  error.value = ''
   try {
     ;[conversations.value, teachers.value] = await Promise.all([http.get('/conversations'), http.get('/parent/teachers')])
   } catch (e) {
@@ -54,7 +55,11 @@ onMounted(load)
 
 <template>
   <MobilePage title="老师消息" back="/parent">
-    <p v-if="error" class="empty-note">{{ error }}</p>
+    <p v-if="!conversations && !error" class="muted">加载中…</p>
+    <p v-else-if="error" class="empty-note">
+      {{ error }}
+      <button class="btn btn--ghost btn--sm" type="button" @click="load">重试</button>
+    </p>
     <template v-else-if="conversations">
       <p v-if="!conversations.length" class="empty-note">还没有和老师的消息。老师发来的学习反馈会出现在这里，你也可以在下面联系孩子的老师。</p>
       <ul v-else class="list-sheet block">

@@ -108,6 +108,15 @@ public class ReportService {
         return toView(requirePersonalReport(studentId, reportId));
     }
 
+    /**
+     * 按报告 id 反查所属学生（家长端消息深链用：通知里只有 reportId，需要知道是哪个孩子的周报）。
+     * 不存在或不是个人报告时返回 null，由调用方再做绑定与可见范围校验，避免泄露报告是否存在。
+     */
+    public Long ownerOf(Long reportId) {
+        Report r = reportId == null ? null : reportMapper.selectById(reportId);
+        return r == null || !"PERSONAL".equals(r.getType()) ? null : r.getOwnerId();
+    }
+
     public List<WeeklyCommentView> weeklyComments(Long teacherId, Long studentId) {
         return reportMapper.selectList(new LambdaQueryWrapper<Report>()
                         .eq(Report::getOwnerId, studentId).eq(Report::getType, "PERSONAL")

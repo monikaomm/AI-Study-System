@@ -12,9 +12,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.studyplan.common.ApiResponse;
+import com.studyplan.common.BizException;
 import com.studyplan.common.PageResult;
 import com.studyplan.dto.AnalysisDtos.ReportView;
 import com.studyplan.dto.AnalysisDtos.WeaknessReport;
+import com.studyplan.dto.ParentHomeDtos.ChildVisibility;
 import com.studyplan.dto.PlanDtos.PlanView;
 import com.studyplan.dto.WrongBookDtos.WrongItem;
 import com.studyplan.security.RequireRole;
@@ -56,6 +58,21 @@ public class ParentChildController {
         this.analysisService = analysisService;
         this.reportService = reportService;
         this.wrongBook = wrongBook;
+    }
+
+    @Operation(summary = "孩子开放给家长查看的模块",
+            description = "家长端据此隐藏无权查看的标签页，避免\"点开才 403\"；未绑定孩子仍然 403")
+    @GetMapping("/visibility")
+    public ApiResponse<ChildVisibility> visibility(@PathVariable Long studentId) {
+        Long parentId = UserContext.userId();
+        if (!access.boundTo(parentId, studentId)) {
+            throw BizException.forbidden();
+        }
+        return ApiResponse.ok(new ChildVisibility(
+                access.canViewChild(parentId, studentId, Scope.plan),
+                access.canViewChild(parentId, studentId, Scope.wrong),
+                access.canViewChild(parentId, studentId, Scope.report),
+                access.canViewChild(parentId, studentId, Scope.qa)));
     }
 
     @Operation(summary = "孩子当前的学习方案与完成情况", description = "只读；没有进行中的方案时 data 为 null")

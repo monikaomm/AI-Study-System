@@ -6,28 +6,41 @@ import { useAuthStore } from '@/stores/auth'
 import AppIcon from '@/components/AppIcon.vue'
 import BellButton from '@/components/BellButton.vue'
 import { useNotificationStore } from '@/stores/notifications'
-import { today } from '@/utils/format'
+import { monthDay, pct, today } from '@/utils/format'
 
 const auth = useAuthStore()
 const router = useRouter()
-const children = ref(null)
+// 孩子的概况（方案完成度 / 薄弱点 / 最近周报）由 /parent/overview 一次取回，避免首页只有两个卡片
+const overview = ref(null)
 const error = ref('')
 const day = today()
 
 const notes = useNotificationStore()
 
-onMounted(async () => {
-  notes.refreshMessages()
+async function loadOverview() {
+  error.value = ''
   try {
-    children.value = await http.get('/parent/children')
+    overview.value = await http.get('/parent/overview')
   } catch (e) {
+    // 失败时清掉旧数据，页面回到「加载中 / 可重试」状态，而不是停在空白
+    overview.value = null
     error.value = e.message
   }
+}
+
+onMounted(() => {
+  notes.refreshMessages()
+  loadOverview()
 })
 
 function logout() {
   auth.clear()
   router.replace('/login')
+}
+
+/** 周报入口：直接落在孩子的"周报"标签上 */
+function reportLink(c) {
+  return `/parent/children/${c.studentId}?tab=reports`
 }
 </script>
 
@@ -59,13 +72,17 @@ function logout() {
       我的孩子
       <router-link class="more" to="/parent/bindings">绑定孩子</router-link>
     </h2>
-    <p v-if="error" class="empty-note">{{ error }}</p>
-    <div v-else-if="children && !children.length" class="empty-note">
+    <p v-if="!overview && !error" class="muted">加载中…</p>
+    <p v-else-if="error" class="empty-note">
+      {{ error }}
+      <button class="btn btn--ghost btn--sm" type="button" @click="loadOverview">重试</button>
+    </p>
+    <div v-else-if="overview && !overview.length" class="empty-note">
       <p>还没有绑定孩子。绑定后可以看孩子的学习方案、弱项和周报。</p>
       <router-link class="btn btn--sm bind-btn" to="/parent/bindings">绑定孩子</router-link>
     </div>
-    <ul v-else-if="children" class="list-sheet">
-      <li v-for="c in children" :key="c.studentId">
+    <ul v-else-if="overview" class="list-sheet children">
+      <li v-for="c in overview" :key="c.studentId" class="child">
         <router-link :to="`/parent/children/${c.studentId}`" class="row">
           <span class="stack">
             <span class="name">{{ c.realName || c.nickname }}</span>
@@ -73,6 +90,27 @@ function logout() {
           </span>
           <AppIcon name="chevron" :size="18" class="muted" />
         </router-link>
+
+        <div class="brief">
+          <template v-if="c.plan">
+            <div class="spread small">
+              <span class="muted">{{ c.plan.statusText }} · 本周方案完成 {{ c.plan.completedTasks }}/{{ c.plan.totalTasks }}</span>
+              <span class="num">{{ Math.round(c.plan.completionRate) }}%</span>
+            </div>
+            <div class="bar"><i :style="{ width: c.plan.completionRate + '%' }" /></div>
+          </template>
+          <p v-else class="muted small brief-line">还没有进行中的学习方案</p>
+
+          <p v-if="c.weak" class="muted small brief-line">
+            薄弱点 {{ c.weak.count }} 个<template v-if="c.weak.topKpName"> · 最弱「{{ c.weak.topKpName }}」掌握度 {{ pct(c.weak.topMastery) }}</template>
+          </p>
+
+          <div v-if="c.latestReport" class="spread small brief-line">
+            <span class="muted">最近周报 {{ monthDay(c.latestReport.generatedAt) }} · 新增错题 {{ c.latestReport.wrongTotal }}</span>
+            <router-link :to="reportLink(c)" class="more small">查看周报</router-link>
+          </div>
+          <p v-else class="muted small brief-line">还没有学情周报</p>
+        </div>
       </li>
     </ul>
     <p class="muted small note">家长端只能查看，不能修改孩子的学习方案和错题；孩子可以在设置里决定哪些内容对家长开放。</p>
@@ -144,11 +182,16 @@ function logout() {
   cursor: pointer;
 }
 
+.children .child {
+  display: block;
+  padding: 0;
+}
+
 .row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 0;
+  padding: 14px 0 8px;
   color: var(--ink);
 }
 
@@ -158,6 +201,28 @@ function logout() {
 
 .name {
   font-size: 16px;
+}
+
+.brief {
+  padding: 0 0 12px;
+}
+
+.brief .bar {
+  height: 4px;
+  margin: 6px 0 8px;
+  border-radius: 2px;
+  background: var(--sunk);
+  overflow: hidden;
+}
+
+.brief .bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.brief-line {
+  margin: 4px 0 0;
 }
 
 .bind-btn {

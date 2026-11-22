@@ -46,6 +46,15 @@ public class ParentAccessService {
         }
     }
 
+    /**
+     * 只判断"是不是已绑定的孩子"，不看可见范围。
+     * 用于家长端先确认绑定关系、再按模块分别判断可见性的场景（如 /visibility），
+     * 这样未绑定仍然是 403，绑定但未授权只是对应模块 false。
+     */
+    public boolean boundTo(Long parentId, Long studentId) {
+        return boundChild(parentId, studentId) != null;
+    }
+
     /** 后台通知沿用详情接口的授权规则；未绑定或未授权时跳过该家长。 */
     public boolean canViewChild(Long parentId, Long studentId, Scope scope) {
         FamilyBinding binding = boundChild(parentId, studentId);
