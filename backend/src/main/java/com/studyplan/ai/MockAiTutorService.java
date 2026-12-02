@@ -67,4 +67,16 @@ public class MockAiTutorService implements AiTutorService {
         String t = s.replaceAll("\\s+", " ").trim();
         return t.length() > n ? t.substring(0, n) + "…" : t;
     }
+
+    /** 演示用的拍题讲解：不真看图，给一段标准的"讲思路"结构 */
+    @Override
+    public String explainPhoto(byte[] image, String askText) {
+        String extra = askText == null || askText.isBlank() ? "" : "（你补充的是：「" + clip(askText, 40) + "」）";
+        return "第 1 步 · 读题：我先把你拍的这道题认一遍，圈出已知条件和要求的量。" + extra + "\n"
+                + "第 2 步 · 定位知识：看它考的是哪个知识点，回忆定义和常用公式。\n"
+                + "第 3 步 · 思路：按照这个知识点的常规套路，先把条件代进去，再一步步化简。\n"
+                + "第 4 步 · 检查：算完回头验证单位、符号和取值范围。\n"
+                + "第 5 步 · 小结：这个题型的关键是先认准考点，再动手算。\n"
+                + "（演示模式：配置 AI_PROVIDER=compatible 后，这里就是视觉模型对你这张图的真实讲解。）";
+    }
 }

@@ -19,6 +19,60 @@ const page = ref(1)
 const loading = ref(false)
 const SIZE = 20
 
+// 拍题问 AI：直接把图发给视觉模型，先认题再讲思路
+const photo = ref(null)
+const photoPreview = ref('')
+const photoText = ref('')
+const asking = ref(false)
+
+async function compress(file) {
+  if (file.size < 500 * 1024) return file
+  const bitmap = await createImageBitmap(file)
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(bitmap.width * scale)
+  canvas.height = Math.round(bitmap.height * scale)
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.85))
+  return blob ? new File([blob], 'question.jpg', { type: 'image/jpeg' }) : file
+}
+
+async function onPickPhoto(event) {
+  const raw = event.target.files?.[0]
+  if (!raw) return
+  let file = raw
+  try {
+    file = await compress(raw)
+  } catch {
+    file = raw
+  }
+  photo.value = file
+  photoPreview.value = URL.createObjectURL(file)
+}
+
+async function askByPhoto() {
+  if (!photo.value) {
+    showToast('请先拍一张题目')
+    return
+  }
+  asking.value = true
+  try {
+    const fd = new FormData()
+    fd.append('file', photo.value)
+    if (photoText.value.trim()) fd.append('askText', photoText.value.trim())
+    const r = await http.upload('/student/qa/photo', fd)
+    records.value = [r, ...records.value]
+    total.value += 1
+    photo.value = null
+    photoPreview.value = ''
+    photoText.value = ''
+  } catch (e) {
+    showToast(e.message)
+  } finally {
+    asking.value = false
+  }
+}
+
 watch(subjectId, async (v) => {
   kpId.value = ''
   kps.value = v ? await catalog.loadKps(v) : []
@@ -57,6 +111,21 @@ onMounted(async () => {
 <template>
   <MobilePage title="AI 答疑">
     <section class="block">
+      <h2 class="section-title">拍一道题问 AI</h2>
+      <label class="photo-drop">
+        <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden @change="onPickPhoto" />
+        <img v-if="photoPreview" :src="photoPreview" class="photo-preview" alt="题目预览" />
+        <span v-else class="photo-hint">拍张照片，或从相册选一张</span>
+        <span v-if="asking" class="photo-mask">AI 正在看题…</span>
+      </label>
+      <input v-model="photoText" class="photo-input" maxlength="500" placeholder="想具体问什么？（选填）" />
+      <button class="btn btn--block ask-btn" type="button" :disabled="asking || !photo" @click="askByPhoto">
+        {{ asking ? '讲解中…' : '问 AI' }}
+      </button>
+      <p class="muted small rule">AI 会先认出题目再讲思路，不直接甩答案；回答仅供参考。</p>
+    </section>
+
+    <section class="block">
       <h2 class="section-title">问一个知识点</h2>
       <div class="pick">
         <select v-model="subjectId" class="select" aria-label="科目">
@@ -89,6 +158,56 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.photo-drop {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 150px;
+  padding: 12px;
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.photo-preview {
+  max-width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+}
+
+.photo-hint {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.photo-mask {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(250, 248, 244, 0.8);
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.photo-input {
+  width: 100%;
+  height: 38px;
+  margin: 8px 0;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  font: inherit;
+  font-size: 13px;
+}
+
+.ask-btn {
+  margin-bottom: 6px;
+}
+
 .pick {
   display: grid;
   grid-template-columns: 1fr 1.4fr;

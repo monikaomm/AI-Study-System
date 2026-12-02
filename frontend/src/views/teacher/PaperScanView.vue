@@ -1,11 +1,11 @@
 <script setup>
 /**
- * 整卷识别：老师拍一张试卷 → 识别成多道题 → 勾选确认 → 写进班级题库。
+ * 整卷识别：老师拍一组试卷照片（顺序可以乱）→ 识别成多道题 → 勾选确认 → 写进班级题库。
  *
- * 识别结果只在这里停留，不入库：模型会认错字、把页眉当题干，
- * 必须让老师看一眼再决定。默认全选，但每道题都能改。
+ * 一次把全部页交给模型，让它按页脚排页序、把跨页文章合并、把小题按题号排好。
+ * 识别结果只在这里停留，不入库：模型会认错字、切错题，必须让老师看一眼再决定。
  */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { http } from '@/api/http'
 import { useCatalogStore, kpOptions } from '@/stores/catalog'
@@ -18,13 +18,73 @@ const clazzId = ref(null)
 const subjectId = ref(null)
 const kps = ref([])
 
-const file = ref(null)
-const preview = ref('')
+const files = ref([])
+const previews = ref([])
 const scanning = ref(false)
 const importing = ref(false)
 const notice = ref('')
 const error = ref('')
 const drafts = ref([])
+const materials = ref([])
+const pages = ref([])
+const openMaterial = ref(0)
+
+/** 老师自带的 AI Key（可选）：填了就用他的额度，没填走全局 */
+const aiOpen = ref(false)
+const aiCfg = ref({ provider: 'deepseek', apiKey: '', model: '', visionModel: '', configured: false, apiKeyMask: '' })
+const aiSaving = ref(false)
+const aiMessage = ref('')
+
+const PROVIDERS = [
+  { value: 'deepseek', label: 'DeepSeek', hint: 'deepseek-flash（可看图，每图最多 1024 tokens）' },
+  { value: 'dashscope', label: '通义千问', hint: 'qwen3.7-plus（默认）' },
+  { value: 'custom', label: '自定义', hint: '任意 OpenAI 兼容接口' },
+]
+
+async function loadAiConfig() {
+  try {
+    const v = await http.get('/teacher/ai-config')
+    aiCfg.value = { provider: v.provider || 'deepseek', apiKey: '', model: v.model || '', visionModel: v.visionModel || '', configured: v.configured, apiKeyMask: v.apiKeyMask || '' }
+  } catch {
+    // 没配过就当空
+  }
+}
+
+async function saveAiConfig() {
+  if (!aiCfg.value.apiKey && !aiCfg.value.configured) {
+    aiMessage.value = '请先填 API Key'
+    return
+  }
+  aiSaving.value = true
+  aiMessage.value = ''
+  try {
+    const v = await http.put('/teacher/ai-config', {
+      provider: aiCfg.value.provider,
+      apiKey: aiCfg.value.apiKey || undefined,
+      model: aiCfg.value.model || undefined,
+      visionModel: aiCfg.value.visionModel || undefined,
+    })
+    aiCfg.value = { ...aiCfg.value, apiKey: '', configured: true, apiKeyMask: v.apiKeyMask }
+    aiMessage.value = '已保存，下次识别用你的 key'
+  } catch (e) {
+    aiMessage.value = e.message
+  } finally {
+    aiSaving.value = false
+  }
+}
+
+async function clearAiConfig() {
+  aiSaving.value = true
+  try {
+    await http.del('/teacher/ai-config')
+    aiCfg.value = { provider: 'deepseek', apiKey: '', model: '', visionModel: '', configured: false, apiKeyMask: '' }
+    aiMessage.value = '已清除，回到默认配置'
+  } catch (e) {
+    aiMessage.value = e.message
+  } finally {
+    aiSaving.value = false
+  }
+}
 
 const TYPES = [
   { value: 'CHOICE', label: '单选' },
@@ -33,12 +93,111 @@ const TYPES = [
   { value: 'SUBJECTIVE', label: '解答' },
 ]
 
+const MAX_PAGES = 8
 const kpChoices = computed(() => kpOptions(kps.value))
 const picked = computed(() => drafts.value.filter((d) => d.selected))
 const clazz = computed(() => classes.value.find((c) => c.id === clazzId.value))
+/**
+ * 页序只在页码可信时展示：模型读页脚常读错（多页都读成同一个数），
+ * 与其显示假的顺序，不如直接告诉老师"按题号排好了"。
+ */
+/** 页码可信吗？多页读成同一个数就不可信，此时不显示页码徽标，免得误导 */
+const pageNumbersReliable = computed(() => {
+  const list = pages.value.filter((p) => p.index > 0)
+  if (!list.length) return false
+  const nums = list.map((p) => p.pageNo)
+  return nums.every((n) => n != null) && new Set(nums).size === nums.length
+})
 
-function resetDrafts() {
+const pageOrder = computed(() => {
+  const list = pages.value.filter((p) => p.index > 0)
+  if (!list.length) return ''
+  const nums = list.map((p) => p.pageNo).filter((n) => n != null)
+  const reliable = nums.length === list.length && new Set(nums).size === nums.length
+  if (reliable) {
+    return [...list].sort((a, b) => a.pageNo - b.pageNo).map((p) => `第${p.pageNo}页`).join(' → ')
+  }
+  const nos = drafts.value.map((d) => Number(d.no)).filter((n) => Number.isFinite(n))
+  if (nos.length) {
+    return `页码不可靠，已按题号排序（第 ${Math.min(...nos)}–${Math.max(...nos)} 题）`
+  }
+  return `${list.length} 页，按上传顺序`
+})
+
+/**
+ * 上传前把长边压到 1600：手机原图 3~8MB，压完通常 300~600KB，
+ * 传得快，模型也够看清。压缩失败由调用方回退原图。
+ */
+async function compressImage(file) {
+  if (!file.type.startsWith('image/') || file.size < 400 * 1024) return file
+  const bitmap = await createImageBitmap(file)
+  const maxSide = 1600
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
+  if (scale === 1 && file.size < 1024 * 1024) return file
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(bitmap.width * scale)
+  canvas.height = Math.round(bitmap.height * scale)
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85))
+  if (!blob) return file
+  return new File([blob], 'paper.jpg', { type: 'image/jpeg' })
+}
+
+/** 两题挤在一条里了：把当前题并进上一题 */
+function mergeUp(i) {
+  if (i === 0) return
+  const prev = drafts.value[i - 1]
+  const cur = drafts.value[i]
+  prev.stem = `${prev.stem}\n${cur.stem}`.trim()
+  prev.options = [...prev.options, ...cur.options]
+  if (!prev.answer) prev.answer = cur.answer
+  if (!prev.analysis) prev.analysis = cur.analysis
+  if (!prev.kpId && cur.kpId) prev.kpId = cur.kpId
+  prev.warnings = []
+  drafts.value.splice(i, 1)
+  error.value = ''
+}
+
+/** 一题被切断了：按题干里的题号再切一次（中英文题号都认） */
+function splitDraft(i) {
+  const d = drafts.value[i]
+  const parts = d.stem
+    .split(/\n?(?=\s*(?:[（(]?\d{1,2}[)）.、]|[一二三四五六七八九十]+[、.])\s*\S)/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+  if (parts.length < 2) {
+    error.value = '这一题里没找到第二个题号，拆不开；可以手动复制成两道'
+    return
+  }
+  const extra = parts.slice(1).map((stem, k) => ({
+    selected: true,
+    stem,
+    options: [],
+    answer: '',
+    analysis: '',
+    type: d.type,
+    difficulty: d.difficulty,
+    kpId: d.kpId,
+    kpName: d.kpName,
+    pageNo: d.pageNo,
+    no: d.no ? `${d.no}-${k + 2}` : '',
+    warnings: ['从上一题拆出来的，请核对'],
+  }))
+  d.stem = parts[0]
+  d.warnings = []
+  drafts.value.splice(i + 1, 0, ...extra)
+  error.value = ''
+}
+
+function removeDraft(i) {
+  drafts.value.splice(i, 1)
+  error.value = ''
+}
+
+function resetResults() {
   drafts.value = []
+  materials.value = []
+  pages.value = []
   notice.value = ''
   error.value = ''
 }
@@ -56,20 +215,34 @@ function onSubjectChange() {
 }
 
 async function onPick(event) {
-  const f = event.target.files?.[0]
-  if (!f) return
-  if (!/^image\/(jpeg|png|webp)$/.test(f.type)) {
+  const list = [...(event.target.files || [])]
+  if (!list.length) return
+  resetResults()
+  const bad = list.find((f) => !/^image\/(jpeg|png|webp)$/.test(f.type))
+  if (bad) {
     error.value = '只支持 jpg / png / webp 图片'
     return
   }
-  file.value = f
-  preview.value = URL.createObjectURL(f)
-  resetDrafts()
+  if (list.length > MAX_PAGES) {
+    error.value = `一次最多 ${MAX_PAGES} 页，多了请分两次`
+    return
+  }
+  // 压缩失败就用原图，别让省流量把上传搞挂
+  const prepared = []
+  for (const f of list) {
+    try {
+      prepared.push(await compressImage(f))
+    } catch {
+      prepared.push(f)
+    }
+  }
+  files.value = prepared
+  previews.value = prepared.map((f) => URL.createObjectURL(f))
   await scan()
 }
 
 async function scan() {
-  if (!file.value || !clazzId.value) {
+  if (!files.value.length || !clazzId.value) {
     error.value = '请先选择班级和图片'
     return
   }
@@ -77,11 +250,15 @@ async function scan() {
   error.value = ''
   notice.value = ''
   drafts.value = []
+  materials.value = []
+  pages.value = []
   try {
     const fd = new FormData()
-    fd.append('file', file.value)
+    for (const f of files.value) fd.append('files', f)
     const res = await http.upload(`/teacher/classes/${clazzId.value}/questions/paper-scan`, fd)
     notice.value = res.notice || ''
+    pages.value = res.pages || []
+    materials.value = res.materials || []
     drafts.value = (res.questions || []).map((q) => ({
       selected: true,
       stem: q.stem || '',
@@ -92,8 +269,13 @@ async function scan() {
       difficulty: 3,
       kpId: guessKp(q.kpName),
       kpName: q.kpName || '',
+      pageNo: q.pageNo || null,
+      no: q.no || '',
+      warnings: q.warnings || [],
     }))
-    if (!drafts.value.length && !notice.value) notice.value = '没识别出题目，换一张更清晰的图片试试'
+    if (!drafts.value.length && !notice.value) {
+      notice.value = '没识别出题目，换一张更清晰的图片试试'
+    }
   } catch (e) {
     error.value = e.message
   } finally {
@@ -104,8 +286,11 @@ async function scan() {
 /** 模型给的是知识点名称：能在当前科目里对上就自动选中，对不上留给老师手选 */
 function guessKp(name) {
   if (!name) return null
+  const norm = (s) => s.replace(/[的\s]/g, '')
+  const target = norm(name)
   const hit = kpChoices.value.find((k) => k.label.trim() === name.trim())
-    || kpChoices.value.find((k) => k.label.includes(name) || name.includes(k.label.trim()))
+    || kpChoices.value.find((k) => norm(k.label) === target)
+    || kpChoices.value.find((k) => norm(k.label).includes(target) || target.includes(norm(k.label)))
   return hit ? hit.id : null
 }
 
@@ -155,6 +340,7 @@ function removeOption(d, i) {
 }
 
 onMounted(async () => {
+  loadAiConfig()
   classes.value = await http.get('/teacher/classes')
   if (classes.value.length) {
     clazzId.value = classes.value[0].id
@@ -187,21 +373,76 @@ onMounted(async () => {
           <option v-for="s in catalog.subjects" :key="s.id" :value="s.id">{{ s.name }}</option>
         </select>
       </label>
-      <span v-if="clazz && clazz.subjectId" class="hint">本班默认科目：{{ catalog.subjects.find((s) => s.id === clazz.subjectId)?.name || '—' }}</span>
+      <span class="hint">可以一次选多页，顺序乱了也没关系</span>
+    </section>
+
+    <section class="ai-box">
+      <button class="ai-head" type="button" @click="aiOpen = !aiOpen">
+        <span>
+          AI 接口
+          <b v-if="aiCfg.configured" class="on">已用自己的 Key（{{ aiCfg.apiKeyMask }}）</b>
+          <span v-else class="muted">默认配置</span>
+        </span>
+        <span class="muted small">{{ aiOpen ? '收起' : '设置' }}</span>
+      </button>
+      <div v-if="aiOpen" class="ai-body">
+        <label class="inline">
+          <span>提供方</span>
+          <select v-model="aiCfg.provider" class="input">
+            <option v-for="p in PROVIDERS" :key="p.value" :value="p.value">{{ p.label }}</option>
+          </select>
+        </label>
+        <input v-model="aiCfg.apiKey" class="input key" type="password" autocomplete="off"
+               :placeholder="aiCfg.configured ? '留空表示沿用已保存的 Key' : '粘贴你的 API Key'" />
+        <label class="inline">
+          <span>视觉模型</span>
+          <input v-model="aiCfg.visionModel" class="input mini-model" placeholder="默认" />
+        </label>
+        <label class="inline">
+          <span>文本模型</span>
+          <input v-model="aiCfg.model" class="input mini-model" placeholder="默认" />
+        </label>
+        <span class="ai-actions">
+          <button class="btn btn--sm" type="button" :disabled="aiSaving" @click="saveAiConfig">保存</button>
+          <button v-if="aiCfg.configured" class="link-btn small" type="button" :disabled="aiSaving" @click="clearAiConfig">清除</button>
+        </span>
+        <p class="hint">{{ PROVIDERS.find((p) => p.value === aiCfg.provider)?.hint }}</p>
+        <p v-if="aiMessage" class="notice small">{{ aiMessage }}</p>
+      </div>
     </section>
 
     <label class="drop" :class="{ busy: scanning }">
-      <input type="file" accept="image/jpeg,image/png,image/webp" hidden @change="onPick" />
-      <img v-if="preview" :src="preview" alt="试卷预览" class="preview" />
+      <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden @change="onPick" />
+      <span v-if="previews.length" class="thumbs">
+        <img v-for="(src, i) in previews" :key="i" :src="src" :alt="`第 ${i + 1} 张`" class="thumb" />
+      </span>
       <span v-else class="drop-text">
         点这里拍照或选择试卷图片
-        <small>整页拍，光线足一点，题目会一次性识别出来</small>
+        <small>一次最多 8 页，题目跨页、上传顺序乱都能对上</small>
       </span>
-      <span v-if="scanning" class="mask">识别中…</span>
+      <span v-if="scanning" class="mask">识别中…（多页大约需要 1 分钟）</span>
     </label>
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-else-if="notice" class="notice">{{ notice }}</p>
+
+    <section v-if="pages.length" class="order">
+      <span class="muted small">卷面页序</span>
+      <b>{{ pageOrder || '未能读出页码，已按题号排序' }}</b>
+    </section>
+
+    <section v-if="materials.length" class="materials">
+      <h2 class="section-title">阅读材料（{{ materials.length }} 篇，仅作对照，不入库）</h2>
+      <article v-for="(m, mi) in materials" :key="mi" class="material">
+        <button class="material-head" type="button" @click="openMaterial = openMaterial === mi ? -1 : mi">
+          <span>{{ m.title || `材料 ${mi + 1}` }}</span>
+          <span class="muted small">
+            p{{ m.pageFrom || '?' }}–{{ m.pageTo || '?' }} · {{ m.text.length }} 字
+          </span>
+        </button>
+        <pre v-if="openMaterial === mi" class="material-body">{{ m.text }}</pre>
+      </article>
+    </section>
 
     <template v-if="drafts.length">
       <section class="bar">
@@ -216,9 +457,14 @@ onMounted(async () => {
         <header class="draft-head">
           <label class="tick">
             <input v-model="d.selected" type="checkbox" />
+            <span v-if="d.no" class="no">No.{{ d.no }}</span>
             第 {{ i + 1 }} 题
+            <span v-if="d.pageNo && pageNumbersReliable" class="page">p{{ d.pageNo }}</span>
           </label>
           <span class="badges">
+            <button v-if="i > 0" class="link-btn small" type="button" title="这一题其实是上一题的一部分" @click="mergeUp(i)">并入上题</button>
+            <button class="link-btn small" type="button" title="按题号再切一次" @click="splitDraft(i)">拆分</button>
+            <button class="link-btn small danger" type="button" @click="removeDraft(i)">删除</button>
             <select v-model="d.type" class="mini">
               <option v-for="t in TYPES" :key="t.value" :value="t.value">{{ t.label }}</option>
             </select>
@@ -231,6 +477,10 @@ onMounted(async () => {
             </select>
           </span>
         </header>
+
+        <p v-if="d.warnings.length" class="warns">
+          <span v-for="(w, wi) in d.warnings" :key="wi" class="warn">{{ w }}</span>
+        </p>
 
         <textarea v-model="d.stem" class="input area" rows="3" placeholder="题干" />
 
@@ -308,6 +558,60 @@ onMounted(async () => {
   resize: vertical;
 }
 
+.ai-box {
+  margin-bottom: 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--sheet);
+}
+
+.ai-head {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ai-head .on {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.ai-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px 12px;
+}
+
+.ai-body .key {
+  flex: 1 1 240px;
+}
+
+.mini-model {
+  width: 150px;
+}
+
+.ai-actions {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.ai-body .hint,
+.ai-body .notice {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .drop {
   position: relative;
   display: grid;
@@ -325,10 +629,19 @@ onMounted(async () => {
   cursor: progress;
 }
 
-.preview {
-  max-width: 100%;
-  max-height: 220px;
+.thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.thumb {
+  max-height: 150px;
+  max-width: 110px;
   object-fit: contain;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
 }
 
 .drop-text {
@@ -349,9 +662,66 @@ onMounted(async () => {
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgba(250, 248, 244, 0.72);
+  background: rgba(250, 248, 244, 0.78);
   color: var(--ink);
   font-size: 14px;
+}
+
+.order {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 12px 0 4px;
+  font-size: 13px;
+}
+
+.materials {
+  margin: 18px 0 8px;
+}
+
+.material {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  margin-bottom: 8px;
+}
+
+.material-head {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.material-body {
+  margin: 0;
+  padding: 0 12px 12px;
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.8;
+  color: var(--ink-2);
+}
+
+.no {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.page {
+  color: var(--ink-3);
+  font-size: 11.5px;
 }
 
 .bar {
@@ -438,6 +808,27 @@ onMounted(async () => {
 .letter {
   color: var(--ink-3);
   font-size: 12px;
+}
+
+.warns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+/* 可疑提示：用的是批改的红，不打断操作 */
+.warn {
+  padding: 2px 8px;
+  border: 1px solid #E2CFCA;
+  border-radius: var(--radius);
+  background: var(--red-wash);
+  color: var(--red);
+  font-size: 11.5px;
+}
+
+.link-btn.danger {
+  color: var(--red);
 }
 
 .sub {

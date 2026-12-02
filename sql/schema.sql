@@ -35,6 +35,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 
 -- 重建前先删除旧表（仅限本系统的 30 张表），使脚本可重复执行
 DROP TABLE IF EXISTS
+  `ai_config`,
   `email_code`,
   `sms_code`,
   `notification`,
@@ -94,6 +95,21 @@ CREATE TABLE `user` (
   UNIQUE KEY `uk_user_email` (`email`),
   KEY `idx_user_role` (`role`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户表（学生 / 教师 / 家长 / 管理员共用）';
+
+-- 老师自带的 AI 接口配置（密钥加密存储）
+CREATE TABLE `ai_config` (
+    `id`           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `user_id`      BIGINT UNSIGNED NOT NULL                COMMENT '归属老师',
+    `provider`     VARCHAR(32)     NOT NULL                COMMENT 'deepseek / dashscope / custom',
+    `endpoint`     VARCHAR(255)        NULL                COMMENT '接口地址；空则按 provider 取默认值',
+    `api_key_enc`  VARCHAR(512)        NULL                COMMENT 'AES-GCM 加密后的密钥，禁止明文',
+    `model`        VARCHAR(64)         NULL                COMMENT '文本模型',
+    `vision_model` VARCHAR(64)         NULL                COMMENT '视觉模型',
+    `create_time`  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time`  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_ai_config_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='老师自带的 AI 接口配置';
 
 -- 邮箱验证码：规则与 sms_code 一致，只是通道换成邮件
 CREATE TABLE `email_code` (

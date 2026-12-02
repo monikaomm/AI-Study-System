@@ -140,6 +140,16 @@ public class AppProperties {
         private Duration timeout = Duration.ofSeconds(8);
         /** 整卷识别要读一整页图，比文字问答慢：单独给一个更长的超时 */
         private Duration scanTimeout = Duration.ofSeconds(60);
+        /** 单次最多生成多少 token：整卷识别一次要返回多道题，太小会被截断 */
+        private int maxTokens = 4096;
+        /** 是否让模型联网搜索（百炼 enable_search）；解题时能补外部资料 */
+        private boolean enableSearch = false;
+        /** 搜索策略：turbo/max 单轮快搜，agent/agent_max 多轮边搜边想（更像豆包） */
+        private String searchStrategy = "turbo";
+        /** 讲解类调用是否开思考模式：默认开（deepseek-flash 等支持） */
+        private String thinking = "enabled";
+        /** 识别类调用关思考：转写与切题不需要推理，开了白烧 token */
+        private String scanThinking = "disabled";
         /** 每个学生 1 分钟内最多提问次数，超过限流（E4） */
         private int questionsPerMinute = 10;
     }

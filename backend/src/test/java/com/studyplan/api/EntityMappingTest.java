@@ -21,7 +21,7 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.studyplan.support.ApiTestBase;
 
 /**
- * 31 张表都有实体类与 Mapper，且实体字段与表的列一一对应（多一列、少一列都会失败）；
+ * 32 张表都有实体类与 Mapper，且实体字段与表的列一一对应（多一列、少一列都会失败）；
  * 每个 Mapper 都对真实库执行一次查询，确认生成的 SQL 可用。
  */
 class EntityMappingTest extends ApiTestBase {
@@ -37,7 +37,7 @@ class EntityMappingTest extends ApiTestBase {
                  WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME, ORDINAL_POSITION
                 """).forEach(r -> dbColumns.computeIfAbsent((String) r.get("TABLE_NAME"), k -> new TreeSet<>())
                 .add((String) r.get("COLUMN_NAME")));
-        assertThat(dbColumns).hasSize(31);
+        assertThat(dbColumns).hasSize(32);
 
         Map<String, TableInfo> entities = TableInfoHelper.getTableInfos().stream()
                 .collect(Collectors.toMap(t -> t.getTableName().replace("`", ""), t -> t));
@@ -57,7 +57,7 @@ class EntityMappingTest extends ApiTestBase {
     @SuppressWarnings({"rawtypes", "unchecked"})
     void everyMapperCanQueryItsTable() {
         Map<String, BaseMapper> mappers = context.getBeansOfType(BaseMapper.class);
-        assertThat(mappers).hasSize(31);
+        assertThat(mappers).hasSize(32);
         for (BaseMapper mapper : mappers.values()) {
             List rows = mapper.selectList(null);
             assertThat(rows).isNotNull();

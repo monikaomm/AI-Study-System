@@ -21,4 +21,14 @@ public interface AiTutorService {
      * @throws AiUnavailableException 服务不可用或出错（E2，调用方提示稍后再试）
      */
     String explain(Prompt prompt);
+
+    /**
+     * 拍题讲解：把图片直接交给视觉模型，先认题再讲思路（不直接甩答案）。
+     *
+     * @param image   题目图片（jpg/png/webp）
+     * @param askText 学生附带的说明，可为空
+     * @return 分步讲解
+     * @throws AiUnavailableException 服务不可用或出错（例如没有视觉模型）
+     */
+    String explainPhoto(byte[] image, String askText);
 }

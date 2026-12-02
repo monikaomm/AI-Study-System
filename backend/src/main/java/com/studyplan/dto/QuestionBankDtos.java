@@ -23,13 +23,22 @@ public final class QuestionBankDtos {
      * answer：单选一个字母、多选两个及以上字母（如 "AC"）、填空为标准答案、主观题为参考答案。
      * confirmDuplicate：题干与已有题目相同时先返回 409 DUPLICATE_STEM，确认后带 true 重试（E3）。
      */
-    /** 整卷识别返回的一道题（未入库，等老师确认） */
+    /** 整卷识别返回的一道题（未入库，等老师确认）；pageNo/no 是卷面上的页码与题号 */
     public record ScanDraft(String stem, List<String> options, String answer, String analysis,
-                            String type, String kpName) {
+                            String type, String kpName, Integer pageNo, String no, List<String> warnings) {
+    }
+
+    /** 阅读材料：阅读理解的题离开文章没法做，单独给出来供老师对照 */
+    public record ScanMaterial(String title, Integer pageFrom, Integer pageTo, String text) {
+    }
+
+    /** 上传的第 index 张图对应卷面第 pageNo 页，kind 是 passage / questions / mixed */
+    public record ScanPage(int index, Integer pageNo, String kind) {
     }
 
     /** notice 非空时给老师一句提示（例如"没识别出题目"） */
-    public record ScanResponse(List<ScanDraft> questions, String notice) {
+    public record ScanResponse(List<ScanPage> pages, List<ScanMaterial> materials,
+                               List<ScanDraft> questions, String notice) {
     }
 
     public record QuestionInput(
