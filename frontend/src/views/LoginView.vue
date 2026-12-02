@@ -1,419 +1,740 @@
 <script setup>
-import { computed, reactive, ref, onBeforeUnmount, watch } from 'vue'
+
+import { computed, reactive, ref, onBeforeUnmount, onMounted, watch } from 'vue'
+import InkField from '@/components/InkField.vue'
+
 import { useRoute, useRouter } from 'vue-router'
+
 import { useAuthStore } from '@/stores/auth'
 
+
+
 const auth = useAuthStore()
+
 const route = useRoute()
+
 const router = useRouter()
 
+
+
 // 登录 / 注册 / 忘记密码共用一页，用 ?form= 区分：手机上点返回能回到登录
+
 const view = computed(() => (['register', 'reset'].includes(route.query.form) ? route.query.form : 'login'))
+
 const mode = ref('password') // 登录方式：password | sms
+
+// 整页墨色波纹只在真正的电脑屏上画；1023px 以下不挂载组件，省掉一块常驻 canvas
+const showArt = ref(false)
+let artQuery = null
+function syncArt() {
+  showArt.value = window.matchMedia('(min-width: 1024px)').matches
+}
+onMounted(() => {
+  syncArt()
+  window.addEventListener('resize', syncArt)
+})
+onBeforeUnmount(() => window.removeEventListener('resize', syncArt))
+
 const form = reactive({ phone: '', password: '', code: '', confirmPassword: '', role: 'STUDENT', nickname: '', grade: '' })
+
 const showPassword = ref(false)
+
 const error = ref('')
+
 const notice = ref('')
+
 const submitting = ref(false)
+
 const countdown = ref(0)
+
 const countdownScene = ref('')
+
 let timer = null
 
+
+
 const PASSWORD_RE = /^(?=.*[A-Za-z])(?=.*\d)\S{8,20}$/
+
 const ROLES = [
+
   { value: 'STUDENT', label: '学生' },
+
   { value: 'TEACHER', label: '教师' },
+
   { value: 'PARENT', label: '家长' },
+
 ]
+
 const scene = computed(() => ({ login: 'LOGIN', register: 'REGISTER', reset: 'RESET' })[view.value])
+
 const usesCode = computed(() => view.value !== 'login' || mode.value === 'sms')
+
 const waiting = computed(() => countdown.value > 0 && countdownScene.value === scene.value)
+
 const submitText = computed(() => {
+
   if (submitting.value) return '提交中…'
+
   return { login: '登录', register: '注册并登录', reset: '重置密码' }[view.value]
+
 })
+
+
 
 const isDev = import.meta.env.DEV
+
 const demoAccounts = [
+
   { label: '学生', phone: '13800000001' },
+
   { label: '教师', phone: '13900000002' },
+
   { label: '家长', phone: '13700000003' },
+
   { label: '管理员', phone: '13600000004' },
+
 ]
 
+
+
 // 切换表单时清掉密码和验证码，手机号保留
+
 watch(view, () => {
+
   error.value = ''
+
   form.password = ''
+
   form.confirmPassword = ''
+
   form.code = ''
+
 })
 
+
+
 function goView(v, keepNotice = false) {
+
   const query = { ...route.query }
+
   if (v === 'login') delete query.form
+
   else query.form = v
+
   if (!keepNotice) notice.value = ''
+
   router.push({ query })
+
 }
+
+
 
 function switchMode(m) {
+
   mode.value = m
+
   error.value = ''
+
   notice.value = ''
+
 }
+
+
 
 function fillDemo(a) {
+
   mode.value = 'password'
+
   form.phone = a.phone
+
   form.password = 'Test1234'
+
   error.value = ''
+
 }
+
+
 
 function validPhone() {
+
   if (!/^1\d{10}$/.test(form.phone)) {
+
     error.value = '请输入正确的手机号'
+
     return false
+
   }
+
   return true
+
 }
+
+
 
 async function sendCode() {
+
   error.value = ''
+
   if (!validPhone() || waiting.value) return
+
   try {
+
     const r = await auth.sendCode(form.phone, scene.value)
+
     clearInterval(timer)
+
     countdownScene.value = scene.value
+
     countdown.value = r.resendSeconds || 60
+
     timer = setInterval(() => {
+
       countdown.value -= 1
+
       if (countdown.value <= 0) clearInterval(timer)
+
     }, 1000)
+
     if (r.devCode) {
+
       form.code = r.devCode
+
       notice.value = '演示环境不发短信，验证码已自动填入'
+
     } else {
+
       notice.value = '验证码已发送'
+
     }
+
   } catch (e) {
+
     error.value = e.message
+
   }
+
 }
+
+
 
 /** 按后端同样的规则先校验一遍，省一次往返；最终以后端为准 */
+
 function validate() {
+
   if (!validPhone()) return false
+
   if (view.value === 'login' && mode.value === 'password') {
+
     if (!form.password) error.value = '请输入密码'
+
   } else if (!/^\d{6}$/.test(form.code)) {
+
     error.value = '验证码为 6 位数字'
+
   } else if (view.value !== 'login' && !PASSWORD_RE.test(form.password)) {
+
     error.value = '密码需 8~20 位且包含字母和数字'
+
   } else if (view.value !== 'login' && form.password !== form.confirmPassword) {
+
     error.value = '两次输入的密码不一致'
+
   }
+
   return !error.value
+
 }
+
+
 
 function goHome() {
+
   // 只接受站内路径：以 / 开头，但不能是 //host 或 /\host 这种会被浏览器当成外站的写法
+
   const r = route.query.redirect
+
   const safe = typeof r === 'string' && r.startsWith('/') && !r.startsWith('//') && !r.startsWith('/\\')
+
   const target = safe ? r : auth.homePath
+
   router.replace(target)
+
 }
+
+
 
 async function submit() {
+
   error.value = ''
+
   if (!validate()) return
+
   submitting.value = true
+
   try {
+
     if (view.value === 'register') {
+
       await auth.register({
+
         phone: form.phone,
+
         code: form.code,
+
         password: form.password,
+
         confirmPassword: form.confirmPassword,
+
         role: form.role,
+
         nickname: form.nickname.trim() || undefined,
+
         grade: form.role === 'STUDENT' ? form.grade.trim() || undefined : undefined,
+
       })
+
       goHome()
+
     } else if (view.value === 'reset') {
+
       await auth.resetPassword({ phone: form.phone, code: form.code, newPassword: form.password, confirmPassword: form.confirmPassword })
+
       mode.value = 'password'
+
       notice.value = '密码已重置，请用新密码登录'
+
       goView('login', true)
+
     } else {
+
       if (mode.value === 'password') await auth.login(form.phone, form.password)
+
       else await auth.loginBySms(form.phone, form.code)
+
       goHome()
+
     }
+
   } catch (e) {
+
     error.value = e.message
+
   } finally {
+
     submitting.value = false
+
   }
+
 }
 
+
+
 onBeforeUnmount(() => clearInterval(timer))
+
 </script>
 
 <template>
-  <main class="login">
+  <div class="login">
+    <!-- 整页铺开的墨色数据波纹：只在电脑端渲染，手机端不上这块 -->
+    <InkField v-if="showArt" class="login-art" />
+
+    <header class="brand">
+      <div class="brand-mark">错题本</div>
+      <p class="brand-sub">错题整理与个性化学习方案</p>
+      <span class="brand-rule"></span>
+    </header>
+
+    <!-- 右：登录表单 -->
     <section class="login-panel">
-      <aside class="brand-side">
-        <div class="brand-mark" aria-hidden="true">错</div>
-        <h1 class="serif">错题本</h1>
-        <p class="lede">整理错题，找出薄弱点，按周练习</p>
-        <ul class="features">
-          <li>拍照录入错题，自动识别知识点</li>
-          <li>按薄弱点生成每周学习方案</li>
-          <li>教师看班级学情，家长看学情周报</li>
-        </ul>
-      </aside>
+      <form class="login-card" novalidate @submit.prevent="submit">
+        <header class="login-head">
+          <h1>{{ view === 'register' ? '注册新账号' : view === 'reset' ? '重置密码' : '登录' }}</h1>
+          <p>学生、教师、家长都用手机号登录；管理员用后台账号。</p>
+        </header>
 
-      <div class="form-side">
-        <form class="sheet" novalidate @submit.prevent="submit">
-          <div v-if="view === 'login'" v-ink class="modes" role="tablist">
-            <button type="button" role="tab" :aria-selected="mode === 'password'" :class="{ on: mode === 'password' }" @click="switchMode('password')">
-              密码登录
-            </button>
-            <button type="button" role="tab" :aria-selected="mode === 'sms'" :class="{ on: mode === 'sms' }" @click="switchMode('sms')">
-              验证码登录
-            </button>
-          </div>
-          <div v-else class="form-head">
-            <h2 class="serif">{{ view === 'register' ? '注册新账号' : '忘记密码' }}</h2>
-            <button type="button" class="link-btn small" @click="goView('login')">返回登录</button>
-          </div>
 
-          <div v-if="view === 'register'" class="field">
-            <span class="label">我是</span>
-            <div class="roles" role="radiogroup" aria-label="身份">
-              <button
-                v-for="r in ROLES"
-                :key="r.value"
-                type="button"
-                role="radio"
-                :aria-checked="form.role === r.value"
-                :class="{ on: form.role === r.value }"
-                @click="form.role = r.value"
-              >
-                {{ r.label }}
-              </button>
-            </div>
-          </div>
 
-          <label class="field">
-            <span class="label">手机号</span>
-            <input v-model.trim="form.phone" type="tel" inputmode="numeric" maxlength="11" autocomplete="username" placeholder="11 位手机号" />
-          </label>
+      <div v-if="view === 'login'" v-ink class="modes" role="tablist">
 
-          <!-- 登录时在「密码 / 验证码」之间淡出淡入；注册和找回要两个都填，不切换 -->
-          <Transition name="swap" mode="out-in">
-            <div :key="view === 'login' ? mode : 'multi'" class="field-swap">
-              <label v-if="usesCode" class="field">
-                <span class="label">验证码</span>
-                <span class="row">
-                  <input v-model.trim="form.code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 位数字" />
-                  <button type="button" class="link-btn small" :disabled="waiting" @click="sendCode">
-                    {{ waiting ? countdown + ' 秒后重发' : '获取验证码' }}
-                  </button>
-                </span>
-              </label>
-              <label v-if="!(view === 'login' && mode === 'sms')" class="field">
-                <span class="label">{{ view === 'reset' ? '新密码' : '密码' }}</span>
-                <span class="row">
-                  <input
-                    v-model="form.password"
-                    :type="showPassword ? 'text' : 'password'"
-                    :autocomplete="view === 'login' ? 'current-password' : 'new-password'"
-                    placeholder="8~20 位，含字母和数字"
-                  />
-                  <button type="button" class="link-btn small" @click="showPassword = !showPassword">{{ showPassword ? '隐藏' : '显示' }}</button>
-                </span>
-              </label>
-            </div>
-          </Transition>
+      <button type="button" role="tab" :aria-selected="mode === 'password'" :class="{ on: mode === 'password' }" @click="switchMode('password')">
 
-          <label v-if="view !== 'login'" class="field">
-            <span class="label">再输一次</span>
-            <input v-model="form.confirmPassword" :type="showPassword ? 'text' : 'password'" autocomplete="new-password" placeholder="和上面一致" />
-          </label>
+      密码登录
 
-          <template v-if="view === 'register'">
-            <label class="field">
-              <span class="label">昵称（选填）</span>
-              <input v-model="form.nickname" type="text" maxlength="32" autocomplete="nickname" placeholder="怎么称呼你" />
-            </label>
-            <label v-if="form.role === 'STUDENT'" class="field">
-              <span class="label">年级（选填，第一次做练习前要补上）</span>
-              <input v-model="form.grade" type="text" maxlength="16" placeholder="如：八年级" />
-            </label>
-          </template>
+      </button>
 
-          <p v-if="error" class="error" role="alert">{{ error }}</p>
-          <p v-else-if="notice" class="notice">{{ notice }}</p>
+      <button type="button" role="tab" :aria-selected="mode === 'sms'" :class="{ on: mode === 'sms' }" @click="switchMode('sms')">
 
-          <button class="btn submit" type="submit" :disabled="submitting">{{ submitText }}</button>
+      验证码登录
 
-          <p v-if="view === 'login'" class="links">
-            <button type="button" class="link-btn" @click="goView('reset')">忘记密码</button>
-            <button type="button" class="link-btn" @click="goView('register')">注册新账号</button>
-          </p>
-        </form>
+      </button>
 
-        <p v-if="isDev && view === 'login'" class="demo muted">
-          演示账号（开发环境）：
-          <template v-for="(a, i) in demoAccounts" :key="a.phone">
-            <span v-if="i > 0"> · </span>
-            <button type="button" class="link-btn" @click="fillDemo(a)">{{ a.label }}</button>
-          </template>
-        </p>
       </div>
+
+      <div v-else class="form-head">
+
+      <h2 class="serif">{{ view === 'register' ? '注册新账号' : '忘记密码' }}</h2>
+
+      <button type="button" class="link-btn small" @click="goView('login')">返回登录</button>
+
+      </div>
+
+
+
+      <div v-if="view === 'register'" class="field">
+
+      <span class="label">我是</span>
+
+      <div class="roles" role="radiogroup" aria-label="身份">
+
+      <button
+
+      v-for="r in ROLES"
+
+      :key="r.value"
+
+      type="button"
+
+      role="radio"
+
+      :aria-checked="form.role === r.value"
+
+      :class="{ on: form.role === r.value }"
+
+      @click="form.role = r.value"
+
+      >
+
+      {{ r.label }}
+
+      </button>
+
+      </div>
+
+      </div>
+
+
+
+      <label class="field">
+
+      <span class="label">手机号</span>
+
+      <input v-model.trim="form.phone" type="tel" inputmode="numeric" maxlength="11" autocomplete="username" placeholder="11 位手机号" />
+
+      </label>
+
+
+
+      <!-- 登录时在「密码 / 验证码」之间淡出淡入；注册和找回要两个都填，不切换 -->
+
+      <Transition name="swap" mode="out-in">
+
+      <div :key="view === 'login' ? mode : 'multi'" class="field-swap">
+
+      <label v-if="usesCode" class="field">
+
+      <span class="label">验证码</span>
+
+      <span class="row">
+
+      <input v-model.trim="form.code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 位数字" />
+
+      <button type="button" class="link-btn small" :disabled="waiting" @click="sendCode">
+
+      {{ waiting ? countdown + ' 秒后重发' : '获取验证码' }}
+
+      </button>
+
+      </span>
+
+      </label>
+
+      <label v-if="!(view === 'login' && mode === 'sms')" class="field">
+
+      <span class="label">{{ view === 'reset' ? '新密码' : '密码' }}</span>
+
+      <span class="row">
+
+      <input
+
+      v-model="form.password"
+
+      :type="showPassword ? 'text' : 'password'"
+
+      :autocomplete="view === 'login' ? 'current-password' : 'new-password'"
+
+      placeholder="8~20 位，含字母和数字"
+
+      />
+
+      <button type="button" class="link-btn small" @click="showPassword = !showPassword">{{ showPassword ? '隐藏' : '显示' }}</button>
+
+      </span>
+
+      </label>
+
+      </div>
+
+      </Transition>
+
+
+
+      <label v-if="view !== 'login'" class="field">
+
+      <span class="label">再输一次</span>
+
+      <input v-model="form.confirmPassword" :type="showPassword ? 'text' : 'password'" autocomplete="new-password" placeholder="和上面一致" />
+
+      </label>
+
+
+
+      <template v-if="view === 'register'">
+
+      <label class="field">
+
+      <span class="label">昵称（选填）</span>
+
+      <input v-model="form.nickname" type="text" maxlength="32" autocomplete="nickname" placeholder="怎么称呼你" />
+
+      </label>
+
+      <label v-if="form.role === 'STUDENT'" class="field">
+
+      <span class="label">年级（选填，第一次做练习前要补上）</span>
+
+      <input v-model="form.grade" type="text" maxlength="16" placeholder="如：八年级" />
+
+      </label>
+
+      </template>
+
+
+
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+
+      <p v-else-if="notice" class="notice">{{ notice }}</p>
+
+
+
+      <button class="login-submit" type="submit" :disabled="submitting">{{ submitText }}</button>
+
+
+
+      <p v-if="view === 'login'" class="links">
+
+      <button type="button" class="link-btn" @click="goView('reset')">忘记密码</button>
+
+      <button type="button" class="link-btn" @click="goView('register')">注册新账号</button>
+
+      </p>
+
+      <p v-if="isDev && view === 'login'" class="login-foot">
+
+      演示账号（开发环境）：
+
+      <template v-for="(a, i) in demoAccounts" :key="a.phone">
+
+      <span v-if="i > 0"> · </span>
+
+      <button type="button" class="link-btn" @click="fillDemo(a)">{{ a.label }}</button>
+
+      </template>
+
+      </p>
+      </form>
     </section>
-  </main>
+  </div>
 </template>
 
 <style scoped>
-/* 登录页：居中的一张"对折的纸"，左边品牌、右边表单 */
 .login {
+  position: relative;
+  overflow: hidden;
+
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
+
   min-height: 100vh;
-  padding: 24px var(--gutter);
-  background: var(--paper);
-}
+  padding: 0 clamp(40px, 7vw, 110px);
 
-.login-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  width: 100%;
-  max-width: 940px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
   background: var(--sheet);
-  overflow: hidden;
-  animation: panel-in 0.42s var(--ease) both;
+
+  /* 跟参考页同一套尺寸变量，取值按本项目的纸墨基调收紧 */
+  --r: 4px;
+  --r-lg: 6px;
+  --ink-45: var(--ink-3);
+  --ink-25: #A8A399;
+  --rule-soft: #EDE8DE;
+  --risk: var(--red);
+  --risk-wash: var(--red-wash);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .login-panel {
-    animation: none;
+/* ---------------- 图案：铺满整页 ---------------- */
+
+.login-art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+/* ---------------- 左上角：品牌 ---------------- */
+
+.brand {
+  position: absolute;
+  top: clamp(34px, 7vh, 72px);
+  left: clamp(40px, 7vw, 110px);
+  z-index: 2;
+
+  animation: brand-in .7s cubic-bezier(.22, .61, .36, 1) both;
+}
+
+.brand-mark {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: .3em;
+  text-indent: .3em;
+}
+
+.brand-sub {
+  margin: 8px 0 0;
+  color: var(--ink-45);
+  font-size: 12px;
+  letter-spacing: .14em;
+}
+
+/* 一条会「画」出来的短横线 */
+.brand-rule {
+  display: block;
+  width: 64px;
+  height: 1px;
+  margin-top: 22px;
+
+  background: var(--ink);
+  transform-origin: left;
+
+  animation: rule-in .9s cubic-bezier(.22, .61, .36, 1) .3s both;
+}
+
+@keyframes brand-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
   }
 }
 
-@keyframes panel-in {
+@keyframes rule-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* ---------------- 右侧：表单 ---------------- */
+
+.login-panel {
+  position: relative;
+  z-index: 2;
+
+  width: min(420px, 100%);
+
+  animation: card-in .6s cubic-bezier(.22, .61, .36, 1) .12s both;
+}
+
+.login-card {
+  padding: 34px 32px 26px;
+
+  /* 半透明的纸页：背后的波纹被虚化一点，既压得住字，又不把整页图案切成两半 */
+  background: rgba(253, 253, 252, .74);
+  border: 1px solid rgba(215, 218, 210, .95);
+  border-radius: var(--r-lg);
+
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+@keyframes card-in {
   from {
     opacity: 0;
     transform: translateY(10px);
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
-/* 左：品牌与三条特性 */
-.brand-side {
-  padding: 24px;
-  border-bottom: 1px solid var(--rule);
-  background: var(--accent-wash);
+.login-head h1 {
+  margin: 0;
+  font-size: 25px;
+  font-weight: 500;
+  letter-spacing: -.01em;
 }
 
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  margin-bottom: 12px;
-  border-radius: var(--radius);
-  background: var(--accent);
-  color: #fff;
-  font-family: var(--font-serif);
-  font-size: 19px;
+.login-head p {
+  margin: 6px 0 24px;
+  color: var(--ink-45);
+  font-size: 12.5px;
+  line-height: 1.6;
 }
 
-.brand-side h1 {
-  font-size: 24px;
-  letter-spacing: 2px;
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
 }
 
-.brand-side .lede {
-  margin: 6px 0 0;
-  color: var(--ink-2);
-  font-size: 14px;
+.field label,
+.field .label {
+  font-size: 12px;
+  color: var(--ink-45);
 }
 
-.features {
-  margin: 16px 0 0;
-  padding: 0;
-  list-style: none;
+.field input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  background: var(--sheet);
+
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+
+  outline: none;
+  transition: border-color .14s;
 }
 
-.features li {
-  position: relative;
-  margin-top: 8px;
-  padding-left: 20px;
-  color: var(--ink-2);
-  font-size: 13px;
-  line-height: 1.65;
+.field input:focus {
+  border-color: var(--ink);
 }
 
-/* 勾：两条细线拼的，不用图标字体 */
-.features li::before {
-  content: "";
-  position: absolute;
-  left: 3px;
-  top: 7px;
-  width: 9px;
-  height: 5px;
-  border-left: 1.5px solid var(--accent);
-  border-bottom: 1.5px solid var(--accent);
-  transform: rotate(-45deg);
+.field .row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
-/* 手机上不显示特性列表，只留品牌头 */
-@media (max-width: 899px) {
-  .features {
-    display: none;
-  }
-}
-
-/* 右：表单。外框由 .login-panel 承担，这里不再画卡片 */
-.form-side {
-  min-width: 0;
-  padding: 24px 24px 28px;
-}
-
-.sheet {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
-/* 两个登录方式：文字标签 + 下划线，不做成按钮组 */
+/* 密码 / 验证码两种登录方式 */
 .modes {
   display: flex;
-  gap: 24px;
-  margin-bottom: 20px;
+  gap: 22px;
+  margin-bottom: 22px;
   border-bottom: 1px solid var(--rule);
 }
 
 .modes button {
-  padding: 14px 0 10px;
+  padding: 12px 0 9px;
+  margin-bottom: -1px;
+
   border: 0;
   border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
   background: none;
+
   color: var(--ink-3);
-  font-size: 15px;
+  font-size: 14px;
   cursor: pointer;
-  transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+
+  transition: color .14s, border-color .14s;
 }
 
 .modes button:hover {
@@ -421,51 +742,35 @@ onBeforeUnmount(() => clearInterval(timer))
 }
 
 .modes button.on {
-  border-bottom-color: var(--accent);
+  border-bottom-color: var(--ink);
   color: var(--ink);
   font-weight: 600;
 }
 
-.form-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 14px 0 10px;
-  margin-bottom: 20px;
-  border-bottom: 1px solid var(--rule);
-}
-
-.form-head h2 {
-  font-size: 17px;
-}
-
-/* 身份三选一：方角细框，选中用墨绿 */
+/* 注册时选身份 */
 .roles {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
-  margin-top: 6px;
 }
 
 .roles button {
-  height: 38px;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius);
-  background: var(--sheet);
-  color: var(--ink-2);
-  font-size: 15px;
-  cursor: pointer;
-  transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease), background-color var(--dur) var(--ease);
-}
+  height: 34px;
 
-.roles button:not(.on):hover {
-  border-color: var(--ink-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  background: var(--sheet);
+
+  color: var(--ink-2);
+  font-size: 13px;
+  cursor: pointer;
+
+  transition: color .14s, border-color .14s;
 }
 
 .roles button.on {
-  border-color: var(--accent);
-  background: var(--accent-wash);
-  color: var(--accent);
+  border-color: var(--ink);
+  color: var(--ink);
   font-weight: 500;
 }
 
@@ -473,56 +778,12 @@ onBeforeUnmount(() => clearInterval(timer))
   display: flex;
   justify-content: space-between;
   margin: 14px 0 0;
-  font-size: 14px;
-}
-
-.field {
-  display: block;
-  margin-bottom: 18px;
-}
-
-.label {
-  display: block;
-  margin-bottom: 2px;
-  color: var(--ink-3);
-  font-size: 13px;
-}
-
-.row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-/* 输入框做成本子上的书写横线 */
-input {
-  width: 100%;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-bottom: 1px solid var(--rule-strong);
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 17px;
-  letter-spacing: 0.5px;
-}
-
-input::placeholder {
-  color: #B4B0A6;
-  font-size: 15px;
-  letter-spacing: 0;
-}
-
-input:focus {
-  outline: none;
-  border-bottom: 1.5px solid var(--accent);
+  font-size: 12.5px;
 }
 
 .small {
   flex-shrink: 0;
-  font-size: 14px;
+  font-size: 12.5px;
 }
 
 .link-btn:disabled {
@@ -531,70 +792,122 @@ input:focus {
   text-decoration: none;
 }
 
-.error,
-.notice {
-  margin: -6px 0 14px;
-  font-size: 14px;
-}
-
-/* 错误提示：红笔批注 */
+/* 错误提示：红笔批注的框 */
 .error {
-  color: var(--red);
+  margin: 0 0 14px;
+  padding: 9px 12px;
+
+  border: 1px solid #E2CFCA;
+  border-radius: var(--r);
+  background: var(--risk-wash);
+
+  color: var(--risk);
+  font-size: 12.5px;
+  line-height: 1.5;
 }
 
 .notice {
+  margin: 0 0 14px;
   color: var(--ink-2);
+  font-size: 12.5px;
 }
 
-.submit {
+.login-submit {
   width: 100%;
-  margin-top: 6px;
+  height: 38px;
+
+  border: 1px solid var(--ink);
+  border-radius: var(--r);
+  background: var(--ink);
+
+  color: var(--sheet);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+
+  transition: background-color .14s, border-color .14s;
 }
 
-.demo {
-  margin-top: 18px;
-  font-size: 13px;
-  text-align: center;
+.login-submit:hover {
+  background: #2E342F;
+  border-color: #2E342F;
+  color: var(--sheet);
 }
 
-.demo .link-btn {
-  font-size: 13px;
+.login-submit:disabled {
+  opacity: .6;
+  cursor: progress;
 }
 
-/* 宽屏：左栏固定 380，右栏自适应 */
-@media (min-width: 900px) {
+.login-foot {
+  margin: 20px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule-soft);
+
+  color: var(--ink-25);
+  font-size: 12px;
+  line-height: 1.9;
+}
+
+.login-foot .sep {
+  margin: 0 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand,
+  .brand-rule,
   .login-panel {
-    grid-template-columns: 380px minmax(0, 1fr);
-    min-height: 520px;
+    animation: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  /* 小屏：一张白纸，上品牌下表单，没有图案、没有卡片框 */
+  .login {
+    display: block;
+    min-height: 100vh;
+    padding: 22px 20px 40px;
+    background: var(--sheet);
   }
 
-  .brand-side {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 44px 36px;
-    border-bottom: 0;
-    border-right: 1px solid var(--rule);
+  /* 双保险：即使脚本没跟上，图案也不显示 */
+  .login-art {
+    display: none;
   }
 
-  .brand-side h1 {
-    font-size: 30px;
+  .brand {
+    position: static;
   }
 
-  .brand-side .lede {
-    font-size: 15px;
-    line-height: 1.8;
+  .brand-mark {
+    font-size: 19px;
   }
 
-  .form-side {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 44px 44px 32px;
+  .brand-rule {
+    margin-top: 16px;
   }
 
-  .demo {
-    text-align: left;
+  .login-panel {
+    width: 100%;
+    max-width: 400px;
+    margin: 26px 0 0;
+  }
+
+  .login-card {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .login-head h1 {
+    font-size: 22px;
+  }
+
+  .login-head p {
+    margin-bottom: 22px;
   }
 }
 </style>
