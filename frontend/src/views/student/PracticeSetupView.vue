@@ -22,12 +22,21 @@ watch(subjectId, async (v) => {
 })
 
 function step(d) {
-  count.value = Math.min(50, Math.max(1, count.value + d))
+  const current = Number.isFinite(count.value) ? Math.trunc(count.value) : 0
+  count.value = Math.min(50, Math.max(1, current + d))
+}
+
+function normalizeCount() {
+  if (Number.isInteger(count.value)) step(0)
 }
 
 async function start(allowFewer = false) {
   error.value = ''
   if (!subjectId.value) return (error.value = '请选择科目')
+  if (!Number.isInteger(count.value) || count.value < 1 || count.value > 50) {
+    error.value = '请输入 1~50 之间的整数题量'
+    return
+  }
   starting.value = true
   try {
     const paper = await http.post('/student/practice', {
@@ -94,7 +103,7 @@ onMounted(() => catalog.loadSubjects())
         <span class="label">题量（1~50）</span>
         <div class="stepper">
           <button type="button" aria-label="减少" @click="step(-1)">−</button>
-          <input v-model.number="count" class="input num" type="number" min="1" max="50" @change="step(0)" />
+          <input v-model.number="count" class="input num" type="number" min="1" max="50" step="1" @change="normalizeCount" />
           <button type="button" aria-label="增加" @click="step(1)">+</button>
         </div>
       </div>
