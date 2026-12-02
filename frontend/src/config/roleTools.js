@@ -41,6 +41,7 @@ export const ROLE_TOOLS = {
       title: '教学',
       items: [
         { icon: 'books', label: '题库', to: '/teacher/questions' },
+        { icon: 'camera', label: '拍照导入试卷', to: '/teacher/paper-scan' },
         { icon: 'chat', label: '师生沟通', to: '/teacher/messages' },
         { icon: 'bell', label: '消息通知', to: '/teacher/notifications' },
       ],

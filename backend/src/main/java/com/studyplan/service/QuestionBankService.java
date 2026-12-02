@@ -154,6 +154,21 @@ public class QuestionBankService {
         return views(scope, List.of(question)).get(0);
     }
 
+    /** 只校验班级归属，供整卷识别等"不入库"的操作复用 */
+    public void assertOwnedClass(Long teacherId, Long clazzId) {
+        classService.requireOwned(teacherId, clazzId);
+    }
+
+    /** 整卷识别勾选后的批量入库：一道失败整批回滚，避免只进去一半 */
+    @Transactional
+    public List<BankQuestion> createBatch(Long teacherId, Long clazzId, List<QuestionInput> items) {
+        List<BankQuestion> created = new ArrayList<>(items.size());
+        for (QuestionInput in : items) {
+            created.add(create(teacherId, clazzId, in));
+        }
+        return created;
+    }
+
     @Transactional
     public BankQuestion create(Long teacherId, Long clazzId, QuestionInput in) {
         Clazz c = classService.requireOwned(teacherId, clazzId);

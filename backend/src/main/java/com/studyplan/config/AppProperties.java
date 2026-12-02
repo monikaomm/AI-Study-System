@@ -138,6 +138,8 @@ public class AppProperties {
         private int dailyCallLimit = 500;
         /** 大模型超过该时长未返回视为超时，提示稍后再试（UC-S-13 E2） */
         private Duration timeout = Duration.ofSeconds(8);
+        /** 整卷识别要读一整页图，比文字问答慢：单独给一个更长的超时 */
+        private Duration scanTimeout = Duration.ofSeconds(60);
         /** 每个学生 1 分钟内最多提问次数，超过限流（E4） */
         private int questionsPerMinute = 10;
     }
