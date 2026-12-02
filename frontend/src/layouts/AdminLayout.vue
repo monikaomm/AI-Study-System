@@ -8,14 +8,12 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
+// 主干留在导航里，班级与学校 / 知识点 / 内容审核 / 公告收进「功能」页
 const nav = [
   { key: 'overview', to: '/admin', label: '概览', icon: 'chart' },
   { key: 'users', to: '/admin/users', label: '用户', icon: 'users' },
-  { key: 'classes', to: '/admin/classes', label: '班级与学校', icon: 'users' },
   { key: 'audit', to: '/admin/audit', label: '题源审核', icon: 'clipboard' },
-  { key: 'knowledge', to: '/admin/knowledge', label: '知识点', icon: 'books' },
-  { key: 'announcements', to: '/admin/announcements', label: '公告', icon: 'bell' },
-  { key: 'content', to: '/admin/content', label: '内容审核', icon: 'chat' },
+  { key: 'tools', to: '/admin/tools', label: '功能', icon: 'grid' },
 ]
 
 function logout() {
