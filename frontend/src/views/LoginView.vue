@@ -22,7 +22,9 @@ const ROLES = [
 ]
 
 const form = reactive({
+  account: '', // 登录用：手机号或邮箱
   phone: '',
+  email: '',
   password: '',
   code: '',
   confirmPassword: '',
@@ -30,6 +32,11 @@ const form = reactive({
   nickname: '',
   grade: '',
 })
+
+// 注册与找回密码可以选手机号或邮箱；登录时一个输入框两种都认
+const channel = ref('phone')
+const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/
+const PHONE_RE = /^1\d{10}$/
 
 const currentRole = computed(() => ROLES.find((r) => r.value === form.role) || ROLES[0])
 const canRegister = computed(() => form.role !== 'ADMIN')
@@ -76,6 +83,12 @@ watch([form, canRegister], () => {
   if (!canRegister.value && view.value === 'register') goView('login')
 }, { deep: true })
 
+function pickChannel(value) {
+  channel.value = value
+  error.value = ''
+  notice.value = ''
+}
+
 function pickRole(value) {
   form.role = value
   error.value = ''
@@ -105,19 +118,50 @@ async function demoLogin() {
   await submit()
 }
 
-function validPhone() {
-  if (!/^1\d{10}$/.test(form.phone)) {
+/** 登录时账号可能是手机号也可能是邮箱 */
+function validAccountForLogin() {
+  const a = form.account.trim()
+  if (!a) {
+    error.value = '请输入手机号或邮箱'
+    return false
+  }
+  if (a.includes('@') ? !EMAIL_RE.test(a) : !PHONE_RE.test(a)) {
+    error.value = a.includes('@') ? '请输入正确的邮箱' : '请输入正确的手机号'
+    return false
+  }
+  return true
+}
+
+/** 注册 / 找回密码按所选渠道校验 */
+function validTarget() {
+  if (channel.value === 'email') {
+    if (!EMAIL_RE.test(form.email.trim())) {
+      error.value = '请输入正确的邮箱'
+      return false
+    }
+    return true
+  }
+  if (!PHONE_RE.test(form.phone)) {
     error.value = '请输入正确的手机号'
     return false
   }
   return true
 }
 
+/** 当前要发验证码 / 重置密码的目标账号 */
+function currentAccount() {
+  if (view.value === 'login') return form.account.trim()
+  return channel.value === 'email' ? form.email.trim().toLowerCase() : form.phone
+}
+
 async function sendCode() {
   error.value = ''
-  if (!validPhone() || waiting.value) return
+  if (!validTarget() || waiting.value) return
+  const byEmail = channel.value === 'email'
   try {
-    const r = await auth.sendCode(form.phone, scene.value)
+    const r = byEmail
+      ? await auth.sendEmailCode(form.email.trim().toLowerCase(), scene.value)
+      : await auth.sendCode(form.phone, scene.value)
     clearInterval(timer)
     countdownScene.value = scene.value
     countdown.value = r.resendSeconds || 60
@@ -138,7 +182,7 @@ async function sendCode() {
 
 /** 按后端同样的规则先校验一遍，省一次往返；最终以后端为准 */
 function validate() {
-  if (!validPhone()) return false
+  if (view.value === 'login' ? !validAccountForLogin() : !validTarget()) return false
   if (view.value === 'login' && mode.value === 'password') {
     if (!form.password) error.value = '请输入密码'
   } else if (!/^\d{6}$/.test(form.code)) {
@@ -165,7 +209,9 @@ async function submit() {
   try {
     if (view.value === 'register') {
       await auth.register({
-        phone: form.phone,
+        ...(channel.value === 'email'
+          ? { email: form.email.trim().toLowerCase() }
+          : { phone: form.phone }),
         code: form.code,
         password: form.password,
         confirmPassword: form.confirmPassword,
@@ -176,7 +222,7 @@ async function submit() {
       goHome()
     } else if (view.value === 'reset') {
       await auth.resetPassword({
-        phone: form.phone,
+        account: currentAccount(),
         code: form.code,
         newPassword: form.password,
         confirmPassword: form.confirmPassword,
@@ -185,7 +231,7 @@ async function submit() {
       notice.value = '密码已重置，请用新密码登录'
       goView('login', true)
     } else {
-      if (mode.value === 'password') await auth.login(form.phone, form.password)
+      if (mode.value === 'password') await auth.login(form.account.trim(), form.password)
       else await auth.loginBySms(form.phone, form.code)
       goHome()
     }
@@ -240,10 +286,27 @@ onBeforeUnmount(() => clearInterval(timer))
           <button type="button" class="link-btn small" @click="goView('login')">返回登录</button>
         </div>
 
-        <label class="field">
-          <span class="label">手机号</span>
-          <input v-model.trim="form.phone" type="tel" inputmode="numeric" maxlength="11" autocomplete="username" placeholder="11 位手机号" />
+        <!-- 登录：一个输入框，手机号和邮箱都认 -->
+        <label v-if="view === 'login'" class="field">
+          <span class="label">手机号 / 邮箱</span>
+          <input v-model.trim="form.account" type="text" autocomplete="username" placeholder="手机号或邮箱" />
         </label>
+
+        <!-- 注册 / 找回密码：先选用哪种方式接收验证码 -->
+        <template v-else>
+          <div class="channels">
+            <button type="button" :class="{ on: channel === 'phone' }" @click="pickChannel('phone')">手机号</button>
+            <button type="button" :class="{ on: channel === 'email' }" @click="pickChannel('email')">邮箱</button>
+          </div>
+          <label v-if="channel === 'phone'" class="field">
+            <span class="label">手机号</span>
+            <input v-model.trim="form.phone" type="tel" inputmode="numeric" maxlength="11" autocomplete="tel" placeholder="11 位手机号" />
+          </label>
+          <label v-else class="field">
+            <span class="label">邮箱</span>
+            <input v-model.trim="form.email" type="email" maxlength="128" autocomplete="email" placeholder="you@example.com" />
+          </label>
+        </template>
 
         <Transition name="swap" mode="out-in">
           <div :key="view === 'login' ? mode : 'multi'" class="field-swap">
@@ -510,6 +573,30 @@ onBeforeUnmount(() => clearInterval(timer))
 }
 
 /* 注册时选身份 */
+.channels {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.channels button {
+  padding: 2px 0 4px;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: none;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: color .14s, border-color .14s;
+}
+
+.channels button.on {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+  font-weight: 500;
+}
+
 .roles {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

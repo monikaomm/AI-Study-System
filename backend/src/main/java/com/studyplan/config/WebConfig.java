@@ -24,6 +24,7 @@ public class WebConfig implements WebMvcConfigurer {
                 .addPathPatterns("/api/**")
                 .excludePathPatterns(
                         "/api/auth/sms-code",
+                "/api/auth/email-code",
                         "/api/auth/register",
                         "/api/auth/login",
                         "/api/auth/login-sms",

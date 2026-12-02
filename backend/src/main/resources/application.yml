@@ -52,6 +52,18 @@ app:
     ttl: 5m
     resend-interval: 60s
     max-fails: 5
+  mail:
+    # mock 只打印日志；配好 SMTP 后设 MAIL_PROVIDER=smtp 走真实发信
+    provider: ${MAIL_PROVIDER:mock}
+    expose-code: ${MAIL_EXPOSE_CODE:false}
+    ttl: 5m
+    resend-interval: 60s
+    max-fails: 5
+    from: ${MAIL_FROM:}
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
   upload:
     dir: ${UPLOAD_DIR:./uploads}
     max-files: 9

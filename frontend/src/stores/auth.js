@@ -34,8 +34,9 @@ export const useAuthStore = defineStore('auth', {
         // 忽略
       }
     },
-    async login(phone, password) {
-      this.applyLogin(await http.post('/auth/login', { phone, password }))
+    /** account 可填手机号或邮箱 */
+    async login(account, password) {
+      this.applyLogin(await http.post('/auth/login', { account, password }))
     },
     async loginBySms(phone, code) {
       this.applyLogin(await http.post('/auth/login-sms', { phone, code }))
@@ -43,6 +44,10 @@ export const useAuthStore = defineStore('auth', {
     /** scene：LOGIN 验证码登录 / REGISTER 注册 / RESET 忘记密码 */
     sendCode(phone, scene) {
       return http.post('/auth/sms-code', { phone, scene })
+    },
+    /** 邮箱验证码，scene 同上 */
+    sendEmailCode(email, scene) {
+      return http.post('/auth/email-code', { email, scene })
     },
     /** 注册成功直接返回登录态 */
     async register(form) {
