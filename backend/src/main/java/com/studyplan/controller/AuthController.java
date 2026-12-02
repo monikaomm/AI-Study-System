@@ -7,6 +7,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.studyplan.common.ApiResponse;
+import com.studyplan.dto.AuthDtos.EmailCodeRequest;
+import com.studyplan.dto.AuthDtos.EmailCodeResponse;
 import com.studyplan.dto.AuthDtos.LoginRequest;
 import com.studyplan.dto.AuthDtos.LoginResponse;
 import com.studyplan.dto.AuthDtos.RegisterRequest;
@@ -31,6 +33,12 @@ public class AuthController {
 
     public AuthController(AuthService authService) {
         this.authService = authService;
+    }
+
+    @Operation(summary = "获取邮箱验证码", description = "scene：REGISTER 注册 / LOGIN 验证码登录 / RESET 忘记密码；60 秒内不可重发")
+    @PostMapping("/email-code")
+    public ApiResponse<EmailCodeResponse> sendEmailCode(@Valid @RequestBody EmailCodeRequest req) {
+        return ApiResponse.ok(authService.sendEmailCode(req));
     }
 
     @Operation(summary = "获取验证码", description = "scene：REGISTER 注册 / LOGIN 验证码登录 / RESET 忘记密码；60 秒内不可重发")

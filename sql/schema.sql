@@ -35,6 +35,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 
 -- 重建前先删除旧表（仅限本系统的 30 张表），使脚本可重复执行
 DROP TABLE IF EXISTS
+  `email_code`,
   `sms_code`,
   `notification`,
   `message`,
@@ -73,7 +74,8 @@ DROP TABLE IF EXISTS
 -- 用户表：学生 / 教师 / 家长 / 管理员共用
 CREATE TABLE `user` (
   `id`            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '用户ID',
-  `phone`         VARCHAR(20)     NOT NULL                COMMENT '手机号（登录账号，全局唯一；注销时改写为墓碑值 D+用户ID 以释放原号码）',
+  `phone`         VARCHAR(20)         NULL                COMMENT '手机号（登录账号之一，全局唯一；注销时改写为墓碑值 D+用户ID 以释放原号码）',
+  `email`         VARCHAR(128)        NULL                COMMENT '邮箱（登录账号之一，全局唯一；注销时改写成墓碑值）',
   `password_hash` VARCHAR(100)    NOT NULL                COMMENT '密码哈希（BCrypt 加盐，禁止明文）',
   `role`          VARCHAR(16)     NOT NULL                COMMENT '角色：STUDENT 学生 / TEACHER 教师 / PARENT 家长 / ADMIN 管理员',
   `nickname`      VARCHAR(32)         NULL                COMMENT '昵称',
@@ -89,8 +91,23 @@ CREATE TABLE `user` (
   `deleted_at`    DATETIME            NULL                COMMENT '逻辑删除时间，NULL 表示未删除',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_phone` (`phone`),
+  UNIQUE KEY `uk_user_email` (`email`),
   KEY `idx_user_role` (`role`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户表（学生 / 教师 / 家长 / 管理员共用）';
+
+-- 邮箱验证码：规则与 sms_code 一致，只是通道换成邮件
+CREATE TABLE `email_code` (
+    `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `email`       VARCHAR(128)    NOT NULL                COMMENT '接收邮箱',
+    `code`        CHAR(6)         NOT NULL                COMMENT '6 位数字验证码',
+    `scene`       VARCHAR(16)     NOT NULL                COMMENT '用途：REGISTER / LOGIN / RESET',
+    `fail_count`  INT             NOT NULL DEFAULT 0      COMMENT '已试错次数，达上限作废',
+    `expire_at`   DATETIME        NOT NULL                COMMENT '过期时间',
+    `used`        TINYINT         NOT NULL DEFAULT 0      COMMENT '是否已使用：1 已用 / 0 未用',
+    `create_time` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (`id`),
+    KEY `idx_email_code_target` (`email`, `scene`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='邮箱验证码';
 
 -- 学生档案：仅学生角色有记录
 CREATE TABLE `student_profile` (

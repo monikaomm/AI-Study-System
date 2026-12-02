@@ -15,6 +15,8 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.studyplan.common.BizException;
 import com.studyplan.config.AppProperties;
 import com.studyplan.dto.AuthDtos;
+import com.studyplan.dto.AuthDtos.EmailCodeRequest;
+import com.studyplan.dto.AuthDtos.EmailCodeResponse;
 import com.studyplan.dto.AuthDtos.LoginRequest;
 import com.studyplan.dto.AuthDtos.LoginResponse;
 import com.studyplan.dto.AuthDtos.RegisterRequest;
@@ -35,21 +37,24 @@ import com.studyplan.security.Role;
 public class AuthService {
 
     /** 不区分"账号不存在"与"密码错误"，防止账号枚举（UC-C-02 E2） */
-    private static final String BAD_CREDENTIALS = "手机号或密码错误";
+    private static final String BAD_CREDENTIALS = "账号或密码错误";
 
     private final UserMapper userMapper;
     private final StudentProfileMapper profileMapper;
     private final SmsCodeService smsCodeService;
+    private final EmailCodeService emailCodeService;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AppProperties.Login loginCfg;
     private final Clock clock;
 
     public AuthService(UserMapper userMapper, StudentProfileMapper profileMapper, SmsCodeService smsCodeService,
+                       EmailCodeService emailCodeService,
                        PasswordEncoder passwordEncoder, JwtService jwtService, AppProperties props, Clock clock) {
         this.userMapper = userMapper;
         this.profileMapper = profileMapper;
         this.smsCodeService = smsCodeService;
+        this.emailCodeService = emailCodeService;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.loginCfg = props.getLogin();
@@ -68,19 +73,49 @@ public class AuthService {
         return new SmsCodeResponse(smsCodeService.ttlSeconds(), smsCodeService.resendSeconds(), devCode);
     }
 
+    /** 邮箱验证码：用途规则与短信一致（注册要未注册、登录/找回要已注册） */
+    public EmailCodeResponse sendEmailCode(EmailCodeRequest req) {
+        String email = normalizeEmail(req.email());
+        boolean registered = findActiveByEmail(email) != null;
+        if ("REGISTER".equals(req.scene()) && registered) {
+            throw BizException.conflict("EMAIL_REGISTERED", "该邮箱已注册，请直接登录", null);
+        }
+        if (!"REGISTER".equals(req.scene()) && !registered) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "EMAIL_NOT_REGISTERED", "该邮箱未注册");
+        }
+        String devCode = emailCodeService.send(email, req.scene());
+        return new EmailCodeResponse(emailCodeService.ttlSeconds(), emailCodeService.resendSeconds(), devCode);
+    }
+
     @Transactional
     public LoginResponse register(RegisterRequest req) {
         if (!req.password().equals(req.confirmPassword())) {
             throw BizException.badRequest("两次输入的密码不一致");
         }
-        if (findActiveByPhone(req.phone()) != null) {
-            throw BizException.conflict("PHONE_REGISTERED", "该手机号已注册，请直接登录", null);
+        boolean byEmail = req.email() != null && !req.email().isBlank();
+        String account = byEmail ? normalizeEmail(req.email()) : req.phone();
+        if (account == null || account.isBlank()) {
+            throw BizException.badRequest("请输入手机号或邮箱");
         }
-        smsCodeService.verifyAndConsume(req.phone(), "REGISTER", req.code());
+        if (byEmail) {
+            if (findActiveByEmail(account) != null) {
+                throw BizException.conflict("EMAIL_REGISTERED", "该邮箱已注册，请直接登录", null);
+            }
+            emailCodeService.verifyAndConsume(account, "REGISTER", req.code());
+        } else {
+            if (!account.matches(AuthDtos.PHONE_REGEX)) {
+                throw BizException.badRequest(AuthDtos.PHONE_MSG);
+            }
+            if (findActiveByPhone(account) != null) {
+                throw BizException.conflict("PHONE_REGISTERED", "该手机号已注册，请直接登录", null);
+            }
+            smsCodeService.verifyAndConsume(account, "REGISTER", req.code());
+        }
 
         Role role = Role.valueOf(req.role());
         User user = new User();
-        user.setPhone(req.phone());
+        user.setPhone(byEmail ? null : account);
+        user.setEmail(byEmail ? account : null);
         user.setPasswordHash(passwordEncoder.encode(req.password()));
         user.setRole(role.name());
         user.setNickname(blankToNull(req.nickname()));
@@ -91,8 +126,8 @@ public class AuthService {
         try {
             userMapper.insert(user);
         } catch (DuplicateKeyException e) {
-            // 两个请求同时注册同一手机号，唯一键兜底
-            throw BizException.conflict("PHONE_REGISTERED", "该手机号已注册，请直接登录", null);
+            // 两个请求同时注册同一账号，唯一键兜底
+            throw BizException.conflict("ACCOUNT_REGISTERED", "该账号已注册，请直接登录", null);
         }
         if (role == Role.STUDENT) {
             // 年级、学校可跳过，首次做题前必须补全（UC-S-01）
@@ -140,7 +175,7 @@ public class AuthService {
     /** 不加事务：失败计数必须立即落库，不能随异常回滚 */
     public LoginResponse login(LoginRequest req) {
         LocalDateTime now = LocalDateTime.now(clock);
-        User user = findActiveByPhone(req.phone());
+        User user = findActiveByAccount(req.account());
         if (user == null) {
             throw new BizException(HttpStatus.BAD_REQUEST, "BAD_CREDENTIALS", BAD_CREDENTIALS);
         }
@@ -170,12 +205,18 @@ public class AuthService {
         if (!req.newPassword().equals(req.confirmPassword())) {
             throw BizException.badRequest("两次输入的密码不一致");
         }
-        User user = findActiveByPhone(req.phone());
+        boolean byEmail = req.account() != null && req.account().contains("@");
+        String account = byEmail ? normalizeEmail(req.account()) : req.account();
+        User user = byEmail ? findActiveByEmail(account) : findActiveByPhone(account);
         if (user == null) {
-            throw new BizException(HttpStatus.BAD_REQUEST, "PHONE_NOT_REGISTERED", "该手机号未注册");
+            throw new BizException(HttpStatus.BAD_REQUEST, "ACCOUNT_NOT_REGISTERED", "该账号未注册");
         }
         // 先验验证码再比较新旧密码：否则无需验证码就能拿"新旧相同"的提示去试探原密码
-        smsCodeService.verifyAndConsume(req.phone(), "RESET", req.code());
+        if (byEmail) {
+            emailCodeService.verifyAndConsume(account, "RESET", req.code());
+        } else {
+            smsCodeService.verifyAndConsume(account, "RESET", req.code());
+        }
         if (passwordEncoder.matches(req.newPassword(), user.getPasswordHash())) {
             throw BizException.badRequest("新密码不能与原密码相同");
         }
@@ -246,6 +287,25 @@ public class AuthService {
         return new LoginResponse(token, jwtService.ttlSeconds(), role.homePath(), toView(user));
     }
 
+    private static String normalizeEmail(String email) {
+        return email == null ? null : email.trim().toLowerCase();
+    }
+
+    /** 账号既可能是手机号也可能是邮箱：带 @ 的按邮箱查 */
+    private User findActiveByAccount(String account) {
+        if (account == null || account.isBlank()) {
+            return null;
+        }
+        String a = account.trim();
+        return a.contains("@") ? findActiveByEmail(normalizeEmail(a)) : findActiveByPhone(a);
+    }
+
+    private User findActiveByEmail(String email) {
+        return userMapper.selectOne(new LambdaQueryWrapper<User>()
+                .eq(User::getEmail, email)
+                .isNull(User::getDeletedAt));
+    }
+
     private User findActiveByPhone(String phone) {
         return userMapper.selectOne(new LambdaQueryWrapper<User>()
                 .eq(User::getPhone, phone)
@@ -253,7 +313,8 @@ public class AuthService {
     }
 
     private static UserView toView(User user) {
-        return new UserView(user.getId(), maskPhone(user.getPhone()), user.getRole(), user.getNickname());
+        return new UserView(user.getId(), maskPhone(user.getPhone()), maskEmail(user.getEmail()),
+                user.getRole(), user.getNickname());
     }
 
     public static String maskPhone(String phone) {
@@ -261,6 +322,16 @@ public class AuthService {
             return phone;
         }
         return phone.substring(0, 3) + "****" + phone.substring(7);
+    }
+
+    /** 邮箱也打码：只露首字母与域名 */
+    public static String maskEmail(String email) {
+        if (email == null || !email.contains("@")) {
+            return email;
+        }
+        int at = email.indexOf('@');
+        String head = email.substring(0, Math.min(1, at));
+        return head + "***" + email.substring(at);
     }
 
     private static String blankToNull(String s) {

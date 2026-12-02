@@ -15,6 +15,7 @@ public class AppProperties {
     private Jwt jwt = new Jwt();
     private Login login = new Login();
     private Sms sms = new Sms();
+    private Mail mail = new Mail();
     private Upload upload = new Upload();
     private Ocr ocr = new Ocr();
     private Ai ai = new Ai();
@@ -92,6 +93,22 @@ public class AppProperties {
         private Duration ttl = Duration.ofMinutes(5);
         private Duration resendInterval = Duration.ofSeconds(60);
         private int maxFails = 5;
+    }
+
+    @Data
+    public static class Mail {
+        /** mock：只打日志；smtp：走下面的服务器真实发信 */
+        private String provider = "mock";
+        /** 开发环境把验证码放进接口响应；生产必须为 false */
+        private boolean exposeCode = false;
+        private Duration ttl = Duration.ofMinutes(5);
+        private Duration resendInterval = Duration.ofSeconds(60);
+        private int maxFails = 5;
+        private String from = "";
+        private String host = "";
+        private int port = 465;
+        private String username = "";
+        private String password = "";
     }
 
     @Data

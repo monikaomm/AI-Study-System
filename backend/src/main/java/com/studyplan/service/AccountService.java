@@ -210,6 +210,7 @@ public class AccountService {
         userMapper.update(null, new LambdaUpdateWrapper<User>()
                 .eq(User::getId, userId)
                 .set(User::getPhone, "D" + userId)
+                .set(User::getEmail, "D" + userId)
                 .set(User::getAvatar, null)
                 .set(User::getDeletedAt, LocalDateTime.now(clock))
                 .setSql("token_version = token_version + 1"));

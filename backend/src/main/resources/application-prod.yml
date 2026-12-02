@@ -12,6 +12,10 @@ app:
     # 默认不随接口返回验证码（Mock 短信只打印到容器日志：docker compose logs app）。
     # 演示服务器没有真实短信时可在 .env 设 SMS_EXPOSE_CODE=true，让注册 / 找回密码页自动填入验证码——仅限演示
     expose-code: ${SMS_EXPOSE_CODE:false}
+  mail:
+    # 与短信同理：没有 SMTP 时用 mock（验证码进容器日志）。
+    # 想真的收邮件就在 .env 设 MAIL_PROVIDER=smtp 与 MAIL_HOST/PORT/USERNAME/PASSWORD/FROM
+    expose-code: ${MAIL_EXPOSE_CODE:false}
   cors:
     # 前端与接口经 nginx 同源访问，不需要跨域；默认不放行任何其他来源。
     # 确有独立域名的前端时再设置 CORS_ORIGINS（逗号分隔）
