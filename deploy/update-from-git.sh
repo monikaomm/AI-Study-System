@@ -88,7 +88,9 @@ cd "$SRC"
 # 关键 2：只用基础 compose 文件。prod 覆盖文件里写着 build: !reset null，
 #         它的设计前提是"镜像在本机构建好再上传"，叠加后 compose 会认为没有可构建的服务。
 IMAGE_TAG="$TAG" docker compose --env-file "$BASE/.env" -f docker-compose.yml build app web
-docker image ls 'study-plan-*' | head -5
+# 不要直接接 head：set -o pipefail 下 head 提前关闭管道会让 docker 收到 SIGPIPE，
+# 整条管道返回非零，脚本就在这里悄悄退出了（踩过一次）。
+docker image ls 'study-plan-*' --format '{{.Repository}}:{{.Tag}}' | sort | tail -6 || true
 
 # ---------------------------------------------------------------- 5. 切换
 say "5/6 切换镜像标签并重启"
