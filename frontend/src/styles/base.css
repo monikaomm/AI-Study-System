@@ -101,9 +101,9 @@ button {
   gap: 6px;
   height: 44px;
   padding: 0 18px;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--ink);
   border-radius: var(--radius);
-  background: var(--accent);
+  background: var(--ink);
   color: #fff;
   font-size: 16px;
   font-weight: 500;
@@ -112,7 +112,7 @@ button {
 }
 
 .btn:hover {
-  background: var(--accent-strong);
+  background: #2E342F;
 }
 
 .btn:disabled {
@@ -121,12 +121,13 @@ button {
 }
 
 .btn--ghost {
+  border-color: var(--ink);
   background: transparent;
-  color: var(--accent);
+  color: var(--ink);
 }
 
 .btn--ghost:hover {
-  background: var(--accent-wash);
+  background: var(--paper-sunk);
 }
 
 .link-btn {

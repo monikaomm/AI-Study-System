@@ -42,7 +42,8 @@
   --shell-w: 480px;
 
   /* Vant（学生 / 家长端）主题 */
-  --van-primary-color: var(--accent);
+  /* 主色按钮统一跟着墨色走，绿色只留作指示与强调 */
+  --van-primary-color: var(--ink);
   --van-danger-color: var(--red);
   --van-success-color: var(--accent);
   --van-text-color: var(--ink);
@@ -69,13 +70,13 @@
   --van-font-family: var(--font-sans);
 
   /* Element Plus（教师端）主题：主色与红色的深浅档按与白 / 黑混合计算 */
-  --el-color-primary: #2F6B57;
-  --el-color-primary-light-3: #6D9789;
-  --el-color-primary-light-5: #97B5AB;
-  --el-color-primary-light-7: #C1D3CD;
-  --el-color-primary-light-8: #D5E1DD;
-  --el-color-primary-light-9: #EAF0EE;
-  --el-color-primary-dark-2: #265646;
+  --el-color-primary: var(--ink);
+  --el-color-primary-light-3: #4A4F4B;
+  --el-color-primary-light-5: #6E736F;
+  --el-color-primary-light-7: #939893;
+  --el-color-primary-light-8: #C2C5C1;
+  --el-color-primary-light-9: #EBECE9;
+  --el-color-primary-dark-2: #000000;
   --el-color-danger: #C0472B;
   --el-color-danger-light-3: #D37E6A;
   --el-color-danger-light-5: #E0A395;
