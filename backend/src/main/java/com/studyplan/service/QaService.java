@@ -138,6 +138,63 @@ public class QaService {
         return answer(r, ctx);
     }
 
+    /**
+     * 拍题提问：不建题目，直接把图片交给视觉模型讲思路。
+     * 频率限制与文字提问共用一套（1 分钟 N 次）。
+     */
+    public QaView askPhoto(Long studentId, byte[] image, String askText) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        long recent = qaMapper.selectCount(new LambdaQueryWrapper<QaRecord>()
+                .eq(QaRecord::getStudentId, studentId)
+                .ge(QaRecord::getCreateTime, now.minusMinutes(1)));
+        if (recent >= cfg.getQuestionsPerMinute()) {
+            throw new BizException(HttpStatus.TOO_MANY_REQUESTS, "TOO_FREQUENT", "提问太频繁了，休息一下，1 分钟后再问");
+        }
+        String text = askText == null ? "" : askText.trim();
+        if (text.length() > 500) {
+            throw BizException.badRequest("补充说明不能超过 500 字");
+        }
+        QaRecord r = new QaRecord();
+        r.setStudentId(studentId);
+        r.setAskText(text.isEmpty() ? "（拍题提问）" : "（拍题）" + text);
+        r.setCreateTime(now);
+        r.setAuditStatus(1);
+        qaMapper.insert(r);
+
+        Future<String> call;
+        try {
+            call = aiExecutor.submit(() -> tutor.explainPhoto(image, text));
+        } catch (RejectedExecutionException e) {
+            throw new BizException(HttpStatus.SERVICE_UNAVAILABLE, "AI_BUSY", "答疑请求较多，请稍后重试",
+                    java.util.Map.of("qaId", r.getId()));
+        }
+        String answer;
+        try {
+            answer = call.get(cfg.getScanTimeout().toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            call.cancel(true);
+            log.warn("拍题讲解超时（答疑 {}）", r.getId());
+            throw timeout(r);
+        } catch (ExecutionException e) {
+            log.warn("拍题讲解出错（答疑 {}）：{}", r.getId(),
+                    e.getCause() == null ? e.getMessage() : e.getCause().getMessage());
+            throw timeout(r);
+        } catch (InterruptedException e) {
+            call.cancel(true);
+            Thread.currentThread().interrupt();
+            throw timeout(r);
+        }
+        LocalDateTime doneAt = LocalDateTime.now(clock);
+        String full = PREFIX + (answer == null ? "" : answer.trim());
+        qaMapper.update(null, new LambdaUpdateWrapper<QaRecord>()
+                .eq(QaRecord::getId, r.getId())
+                .set(QaRecord::getAiAnswer, full)
+                .set(QaRecord::getAnsweredAt, doneAt));
+        r.setAiAnswer(full);
+        r.setAnsweredAt(doneAt);
+        return view(r, null);
+    }
+
     /** 重发：只针对自己的、还没回答的记录（E2） */
     public QaView retry(Long studentId, Long qaId) {
         QaRecord r = qaId == null ? null : qaMapper.selectById(qaId);

@@ -77,6 +77,11 @@ app:
     daily-call-limit: ${AI_DAILY_CALL_LIMIT:500}
     timeout: 8s
     scan-timeout: 60s
+    max-tokens: ${AI_MAX_TOKENS:4096}
+    enable-search: ${AI_ENABLE_SEARCH:false}
+    search-strategy: ${AI_SEARCH_STRATEGY:turbo}
+    thinking: ${AI_THINKING:enabled}
+    scan-thinking: ${AI_SCAN_THINKING:disabled}
     questions-per-minute: 10
   ocr:
     timeout: 10s

@@ -45,13 +45,56 @@ public class CompatibleAiClient {
     }
 
     public String complete(String model, Object content, Duration timeout) {
+        return completeWith(null, null, model, content, timeout, null);
+    }
+
+    public String completeWith(String overrideEndpoint, String overrideKey, String model, Object content,
+                               Duration timeout) {
+        return completeWith(overrideEndpoint, overrideKey, model, content, timeout, null);
+    }
+
+    /**
+     * 指定端点与密钥调用：老师自带 key 时走他自己的额度，null 表示用全局配置。
+     * 联网搜索（enable_search）只在走全局配置时附加，避免把百炼专有参数发给别家。
+     */
+    /**
+     * @param thinking enabled / disabled / null（null 表示不传，跟服务商默认走）
+     */
+    public String completeWith(String overrideEndpoint, String overrideKey, String model, Object content,
+                               Duration timeout, String thinking) {
         reserveCall();
         inFlight.incrementAndGet();
         try {
-            String payload = json.writeValueAsString(Map.of("model", model, "stream", false,
-                    "max_tokens", 2048, "messages", List.of(Map.of("role", "user", "content", content))));
-            HttpRequest request = HttpRequest.newBuilder(endpoint).timeout(timeout)
-                    .header("Authorization", "Bearer " + config.getApiKey())
+            URI target = endpoint;
+            boolean useLocal = overrideKey == null || overrideKey.isBlank();
+            if (!useLocal) {
+                if (overrideEndpoint == null || overrideEndpoint.isBlank()) {
+                    throw new AiUnavailableException("自带的 AI 配置缺少接口地址");
+                }
+                target = URI.create(overrideEndpoint);
+                if (!"https".equals(target.getScheme())) {
+                    throw new AiUnavailableException("自带的 AI 接口地址必须是 https");
+                }
+            }
+            Map<String, Object> payloadMap = new java.util.LinkedHashMap<>();
+            payloadMap.put("model", model);
+            payloadMap.put("stream", false);
+            payloadMap.put("max_tokens", config.getMaxTokens());
+            payloadMap.put("messages", List.of(Map.of("role", "user", "content", content)));
+            if (thinking != null && !thinking.isBlank()) {
+                // DeepSeek / 通义都认这一套；识别时关掉能省掉一半 token
+                payloadMap.put("thinking", Map.of("type", thinking));
+            }
+            // enable_search 是百炼专有参数：只有全局配置且端点确实是百炼时才带
+            if (useLocal && config.isEnableSearch() && target.getHost() != null
+                    && target.getHost().contains("dashscope")) {
+                // 百炼联网搜索：兼容模式下这两个字段放在请求体顶层
+                payloadMap.put("enable_search", true);
+                payloadMap.put("search_options", Map.of("search_strategy", config.getSearchStrategy()));
+            }
+            String payload = json.writeValueAsString(payloadMap);
+            HttpRequest request = HttpRequest.newBuilder(target).timeout(timeout)
+                    .header("Authorization", "Bearer " + (useLocal ? config.getApiKey() : overrideKey.trim()))
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(payload)).build();
             HttpResponse<java.io.InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());

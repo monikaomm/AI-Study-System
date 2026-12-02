@@ -7,7 +7,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.multipart.MultipartFile;
+
 import com.studyplan.common.ApiResponse;
+import com.studyplan.common.BizException;
 import com.studyplan.common.PageResult;
 import com.studyplan.dto.QaDtos.AskRequest;
 import com.studyplan.dto.QaDtos.QaView;
@@ -27,6 +32,9 @@ import jakarta.validation.constraints.Min;
 @RestController
 public class QaController {
 
+    /** 拍题图片上限：手机原图压缩后一般不到 1MB，留 8MB 余量 */
+    private static final long MAX_PHOTO_BYTES = 8L * 1024 * 1024;
+
     private final QaService qa;
 
     public QaController(QaService qa) {
@@ -41,6 +49,31 @@ public class QaController {
     @RequireRole(Role.STUDENT)
     public ApiResponse<QaView> ask(@Valid @RequestBody AskRequest req) {
         return ApiResponse.ok(qa.ask(UserContext.userId(), req));
+    }
+
+    @Operation(summary = "拍题提问", description = "上传题目图片，AI 先认题再分步讲思路；频率限制与文字提问相同")
+    @PostMapping(value = "/api/student/qa/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @RequireRole(Role.STUDENT)
+    public ApiResponse<QaView> askPhoto(
+            @RequestPart(value = "file", required = false) MultipartFile file,
+            @RequestParam(value = "askText", required = false) String askText) {
+        if (file == null || file.isEmpty()) {
+            throw BizException.badRequest("请先选择要问的题目图片");
+        }
+        if (file.getSize() > MAX_PHOTO_BYTES) {
+            throw BizException.badRequest("图片不能超过 " + (MAX_PHOTO_BYTES / 1024 / 1024) + " MB");
+        }
+        String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(java.util.Locale.ROOT);
+        if (!(name.endsWith(".jpg") || name.endsWith(".jpeg") || name.endsWith(".png") || name.endsWith(".webp"))) {
+            throw BizException.badRequest("只支持 jpg / png / webp 图片");
+        }
+        byte[] bytes;
+        try {
+            bytes = file.getBytes();
+        } catch (java.io.IOException e) {
+            throw BizException.badRequest("图片读取失败，请重试");
+        }
+        return ApiResponse.ok(qa.askPhoto(UserContext.userId(), bytes, askText));
     }
 
     @Operation(summary = "重发", description = "对自己还没回答的提问重新请求 AI；已回答的直接返回")
