@@ -96,6 +96,10 @@ docker image ls 'study-plan-*' --format '{{.Repository}}:{{.Tag}}' | sort | tail
 say "5/6 切换镜像标签并重启"
 cd "$BASE"
 sed -i "s|^IMAGE_TAG=.*|IMAGE_TAG=$TAG|" .env
+# 必须再 export 一次：第 3 步为读密码 source 了 .env，把旧的 IMAGE_TAG 也导进了环境变量，
+# 而 shell 变量优先级高于 .env —— 不覆盖的话 compose 仍按旧标签认为"无需变更"，
+# 结果是脚本打印"更新完成"，但容器根本没换镜像（踩过一次）。
+export IMAGE_TAG="$TAG"
 docker compose up -d
 sleep 8
 docker compose ps
