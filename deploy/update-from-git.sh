@@ -28,6 +28,14 @@ free -m | awk '/Swap:/ { if ($2 < 1024) print "!! 交换空间不足 1G，2C4G �
 df -h / | awk '/\// { if ($4 ~ /G$/ && $4+0 < 5) print "!! 根分区剩余不足 5G，构建可能失败" }'
 command -v git >/dev/null || die "没装 git：sudo apt-get install -y git"
 
+# .env 可能是从 Windows 传上来的（CRLF）。直接 source 会把 \r 当成命令执行，
+# 在 set -e 下会让脚本中途退出；这里先原地转成 LF 并留备份。
+if grep -q $'\r' "$BASE/.env" 2>/dev/null; then
+  cp -a "$BASE/.env" "$BASE/.env.crlf.$(date +%Y%m%d-%H%M%S)"
+  sed -i 's/\r$//' "$BASE/.env"
+  echo "    .env 含 Windows 换行，已转成 LF（原文件已备份）"
+fi
+
 # 记下当前标签，回滚时用
 OLD_TAG=$(grep -E '^IMAGE_TAG=' "$BASE/.env" | cut -d= -f2- || true)
 [ -n "$OLD_TAG" ] || OLD_TAG=latest
@@ -53,7 +61,11 @@ fi
 
 # ---------------------------------------------------------------- 3. 迁移
 say "3/6 执行数据库增量迁移（可重复执行）"
-set -a; . "$BASE/.env"; set +a
+# 再从 LF 化的副本里读变量，避免任何残留的 \r 混进密码
+ENV_LF=$(mktemp)
+sed 's/\r$//' "$BASE/.env" > "$ENV_LF"
+set -a; . "$ENV_LF"; set +a
+rm -f "$ENV_LF"
 for f in "$SRC"/sql/migrations/V*.sql; do
   [ -e "$f" ] || continue
   name=$(basename "$f")
