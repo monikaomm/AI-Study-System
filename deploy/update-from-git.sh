@@ -13,8 +13,9 @@ SRC=$BASE/src
 REPO=https://gitee.com/refeifei/ai-error-collection-and-personalized-study-plan-system.git
 TAG=$(date +%Y%m%d-%H%M)
 
-say() { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
-die() { printf '\n\033[1;31m!! %s\033[0m\n' "$*" >&2; exit 1; }
+if [ -t 1 ]; then G='\033[1;32m'; R='\033[1;31m'; N='\033[0m'; else G=''; R=''; N=''; fi
+say() { printf '\n%s==> %s%s\n' "$G" "$*" "$N"; }
+die() { printf '\n%s!! %s%s\n' "$R" "$*" "$N" >&2; exit 1; }
 
 cd "$BASE" || die "找不到 $BASE"
 
@@ -82,10 +83,11 @@ done
 # ---------------------------------------------------------------- 4. 构建
 say "4/6 构建镜像（首次较慢，之后有缓存会快）"
 cd "$SRC"
-# 关键：把新标签作为环境变量传进去（shell 变量优先于 .env），
-# 这样构建出来的就是 study-plan-app:$TAG，旧的 study-plan-app:$OLD_TAG 保持不动，才回滚得回去。
-IMAGE_TAG="$TAG" docker compose --env-file "$BASE/.env" \
-  -f docker-compose.yml -f "$BASE/docker-compose.prod.yml" build app web
+# 关键 1：把新标签作为环境变量传进去（shell 变量优先于 .env），
+#         这样构建出来的就是 study-plan-app:$TAG，旧的 $OLD_TAG 保持不动，才回滚得回去。
+# 关键 2：只用基础 compose 文件。prod 覆盖文件里写着 build: !reset null，
+#         它的设计前提是"镜像在本机构建好再上传"，叠加后 compose 会认为没有可构建的服务。
+IMAGE_TAG="$TAG" docker compose --env-file "$BASE/.env" -f docker-compose.yml build app web
 docker image ls 'study-plan-*' | head -5
 
 # ---------------------------------------------------------------- 5. 切换
