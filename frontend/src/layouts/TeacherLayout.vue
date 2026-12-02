@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useNotificationStore } from '@/stores/notifications'
 import { useAuthStore } from '@/stores/auth'
@@ -8,16 +8,19 @@ import AppIcon from '@/components/AppIcon.vue'
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
+// 主干留在导航里，题库 / 沟通 / 消息 / 账号收进「功能」页
 const nav = [
   { key: 'classes', to: '/teacher/classes', label: '班级', icon: 'users' },
-  { key: 'analytics', to: '/teacher/analytics', label: '学情', icon: 'chart' },
   { key: 'papers', to: '/teacher/papers', label: '试卷与作业', icon: 'file' },
-  { key: 'questions', to: '/teacher/questions', label: '题库', icon: 'books' },
-  { key: 'messages', to: '/teacher/messages', label: '沟通', icon: 'chat' },
-  { key: 'notifications', to: '/teacher/notifications', label: '消息', icon: 'bell' },
+  { key: 'analytics', to: '/teacher/analytics', label: '学情', icon: 'chart' },
+  { key: 'tools', to: '/teacher/tools', label: '功能', icon: 'grid' },
+  { key: 'account', to: '/teacher/account', label: '我的', icon: 'user' },
 ]
 
 const notes = useNotificationStore()
+
+// 「功能」页里装着消息与通知，导航上只显示一个合计未读
+const unreadTotal = computed(() => (notes.unread || 0) + (notes.messages || 0))
 onMounted(() => {
   notes.refresh()
   notes.refreshMessages()
@@ -37,8 +40,8 @@ function logout() {
         <router-link v-for="n in nav" :key="n.key" :to="n.to" class="nav" :class="{ on: route.meta.nav === n.key }">
           <AppIcon :name="n.icon" :size="18" />
           {{ n.label }}
-          <span v-if="n.key === 'notifications' && notes.unread" class="count num">{{ notes.unread > 99 ? '99+' : notes.unread }}</span>
-          <span v-if="n.key === 'messages' && notes.messages" class="count num">{{ notes.messages > 99 ? '99+' : notes.messages }}</span>
+          <!-- 消息与通知收进了「功能」页，未读总数挂在这一项上 -->
+          <span v-if="n.key === 'tools' && unreadTotal" class="count num">{{ unreadTotal > 99 ? '99+' : unreadTotal }}</span>
         </router-link>
       </nav>
       <div class="me">

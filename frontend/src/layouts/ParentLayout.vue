@@ -11,6 +11,7 @@ const auth = useAuthStore()
 const tabs = [
   { name: 'children', to: '/parent', label: '孩子', icon: 'users' },
   { name: 'messages', to: '/parent/messages', label: '消息', icon: 'chat' },
+  { name: 'tools', to: '/parent/tools', label: '功能', icon: 'grid' },
   { name: 'me', to: '/parent/account', label: '我的', icon: 'user' },
 ]
 
