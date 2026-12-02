@@ -81,7 +81,6 @@ const submitText = computed(() => {
 
 
 
-const isDev = import.meta.env.DEV
 
 const demoAccounts = [
 
@@ -141,16 +140,14 @@ function switchMode(m) {
 
 
 
-function fillDemo(a) {
-
+async function demoLogin(a) {
+  if (submitting.value) return
   mode.value = 'password'
-
   form.phone = a.phone
-
   form.password = 'Test1234'
-
   error.value = ''
-
+  notice.value = ''
+  await submit()
 }
 
 
@@ -349,7 +346,6 @@ onBeforeUnmount(() => clearInterval(timer))
       <form class="login-card" novalidate @submit.prevent="submit">
         <header class="login-head">
           <h1>{{ view === 'register' ? '注册新账号' : view === 'reset' ? '重置密码' : '登录' }}</h1>
-          <p>学生、教师、家长都用手机号登录；管理员用后台账号。</p>
         </header>
 
 
@@ -527,20 +523,18 @@ onBeforeUnmount(() => clearInterval(timer))
       <button type="button" class="link-btn" @click="goView('register')">注册新账号</button>
 
       </p>
-
-      <p v-if="isDev && view === 'login'" class="login-foot">
-
-      演示账号（开发环境）：
-
-      <template v-for="(a, i) in demoAccounts" :key="a.phone">
-
-      <span v-if="i > 0"> · </span>
-
-      <button type="button" class="link-btn" @click="fillDemo(a)">{{ a.label }}</button>
-
-      </template>
-
-      </p>
+        <div v-if="view === 'login'" class="quick">
+          <button
+            v-for="a in demoAccounts"
+            :key="a.phone"
+            type="button"
+            class="quick-btn"
+            :disabled="submitting"
+            @click="demoLogin(a)"
+          >
+            {{ a.label }}
+          </button>
+        </div>
       </form>
     </section>
   </div>
@@ -839,19 +833,38 @@ onBeforeUnmount(() => clearInterval(timer))
   cursor: progress;
 }
 
-.login-foot {
-  margin: 20px 0 0;
+.quick {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 18px;
   padding-top: 16px;
   border-top: 1px solid var(--rule-soft);
-
-  color: var(--ink-25);
-  font-size: 12px;
-  line-height: 1.9;
 }
 
-.login-foot .sep {
-  margin: 0 6px;
+.quick-btn {
+  height: 32px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  background: var(--sheet);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: border-color .14s, color .14s;
 }
+
+.quick-btn:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.quick-btn:disabled {
+  opacity: .6;
+  cursor: progress;
+}
+
+
 
 @media (prefers-reduced-motion: reduce) {
   .brand,
