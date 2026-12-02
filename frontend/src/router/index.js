@@ -55,6 +55,7 @@ const routes = [
       { path: 'analytics', component: T('AnalyticsView'), meta: { nav: 'analytics' } },
       { path: 'classes/:clazzId/students/:studentId', component: T('StudentAnalyticsView'), meta: { nav: 'analytics' } },
       { path: 'questions', component: T('QuestionBankView'), meta: { nav: 'questions' } },
+      { path: 'paper-scan', component: T('PaperScanView'), meta: { nav: 'questions' } },
       { path: 'tools', component: T('ToolsView'), meta: { nav: 'tools' } },
       { path: 'notifications', component: T('NotificationsView'), meta: { nav: 'notifications' } },
       { path: 'account', component: T('AccountView'), meta: { nav: 'account' } },

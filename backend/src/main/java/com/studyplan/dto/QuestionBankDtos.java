@@ -23,6 +23,15 @@ public final class QuestionBankDtos {
      * answer：单选一个字母、多选两个及以上字母（如 "AC"）、填空为标准答案、主观题为参考答案。
      * confirmDuplicate：题干与已有题目相同时先返回 409 DUPLICATE_STEM，确认后带 true 重试（E3）。
      */
+    /** 整卷识别返回的一道题（未入库，等老师确认） */
+    public record ScanDraft(String stem, List<String> options, String answer, String analysis,
+                            String type, String kpName) {
+    }
+
+    /** notice 非空时给老师一句提示（例如"没识别出题目"） */
+    public record ScanResponse(List<ScanDraft> questions, String notice) {
+    }
+
     public record QuestionInput(
             @NotNull(message = "请选择知识点") Long kpId,
             @NotBlank(message = "请选择题型") @Pattern(regexp = TYPE_REGEX, message = "题型不正确") String type,

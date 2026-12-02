@@ -76,6 +76,7 @@ app:
     vision-model: ${AI_VISION_MODEL:}
     daily-call-limit: ${AI_DAILY_CALL_LIMIT:500}
     timeout: 8s
+    scan-timeout: 60s
     questions-per-minute: 10
   ocr:
     timeout: 10s
