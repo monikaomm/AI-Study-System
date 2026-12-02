@@ -1,31 +1,51 @@
 <script setup>
-
-import { computed, reactive, ref, onBeforeUnmount, onMounted, watch } from 'vue'
-import InkField from '@/components/InkField.vue'
-
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-
+import InkField from '@/components/InkField.vue'
 import { useAuthStore } from '@/stores/auth'
 
-
-
 const auth = useAuthStore()
-
 const route = useRoute()
-
 const router = useRouter()
 
-
-
-// 登录 / 注册 / 忘记密码共用一页，用 ?form= 区分：手机上点返回能回到登录
-
+// 登录 / 注册 / 找回密码共用一页，用 ?form= 区分（手机上点返回能回到登录）
 const view = computed(() => (['register', 'reset'].includes(route.query.form) ? route.query.form : 'login'))
+const mode = ref('password') // password | sms
 
-const mode = ref('password') // 登录方式：password | sms
+// 身份：既是注册时的角色，也是登录页上"我在登录哪个端"的显式选择；
+// 管理员账号由学校分配，不开放注册。
+const ROLES = [
+  { value: 'STUDENT', label: '学生', demo: '13800000001' },
+  { value: 'TEACHER', label: '教师', demo: '13900000002' },
+  { value: 'PARENT', label: '家长', demo: '13700000003' },
+  { value: 'ADMIN', label: '管理员', demo: '13600000004' },
+]
 
-// 整页墨色波纹只在真正的电脑屏上画；1023px 以下不挂载组件，省掉一块常驻 canvas
+const form = reactive({
+  phone: '',
+  password: '',
+  code: '',
+  confirmPassword: '',
+  role: 'STUDENT',
+  nickname: '',
+  grade: '',
+})
+
+const currentRole = computed(() => ROLES.find((r) => r.value === form.role) || ROLES[0])
+const canRegister = computed(() => form.role !== 'ADMIN')
+
+const showPassword = ref(false)
+const error = ref('')
+const notice = ref('')
+const submitting = ref(false)
+const countdown = ref(0)
+const countdownScene = ref('')
+let timer = null
+
+const PASSWORD_RE = /^(?=.*[A-Za-z])(?=.*\d)\S{8,20}$/
+
+// 整页墨色波纹只在电脑屏上画，1023px 以下不挂载组件
 const showArt = ref(false)
-let artQuery = null
 function syncArt() {
   showArt.value = window.matchMedia('(min-width: 1024px)').matches
 }
@@ -35,304 +55,153 @@ onMounted(() => {
 })
 onBeforeUnmount(() => window.removeEventListener('resize', syncArt))
 
-const form = reactive({ phone: '', password: '', code: '', confirmPassword: '', role: 'STUDENT', nickname: '', grade: '' })
-
-const showPassword = ref(false)
-
-const error = ref('')
-
-const notice = ref('')
-
-const submitting = ref(false)
-
-const countdown = ref(0)
-
-const countdownScene = ref('')
-
-let timer = null
-
-
-
-const PASSWORD_RE = /^(?=.*[A-Za-z])(?=.*\d)\S{8,20}$/
-
-const ROLES = [
-
-  { value: 'STUDENT', label: '学生' },
-
-  { value: 'TEACHER', label: '教师' },
-
-  { value: 'PARENT', label: '家长' },
-
-]
-
 const scene = computed(() => ({ login: 'LOGIN', register: 'REGISTER', reset: 'RESET' })[view.value])
-
 const usesCode = computed(() => view.value !== 'login' || mode.value === 'sms')
-
 const waiting = computed(() => countdown.value > 0 && countdownScene.value === scene.value)
-
 const submitText = computed(() => {
-
   if (submitting.value) return '提交中…'
-
   return { login: '登录', register: '注册并登录', reset: '重置密码' }[view.value]
-
 })
 
-
-
-
-const demoAccounts = [
-
-  { label: '学生', phone: '13800000001' },
-
-  { label: '教师', phone: '13900000002' },
-
-  { label: '家长', phone: '13700000003' },
-
-  { label: '管理员', phone: '13600000004' },
-
-]
-
-
-
-// 切换表单时清掉密码和验证码，手机号保留
-
+// 切换表单时清掉密码与验证码，手机号保留
 watch(view, () => {
-
   error.value = ''
-
   form.password = ''
-
   form.confirmPassword = ''
-
   form.code = ''
-
 })
 
+// 管理员不能注册：选了管理员又停在注册页时退回登录
+watch([form, canRegister], () => {
+  if (!canRegister.value && view.value === 'register') goView('login')
+}, { deep: true })
 
+function pickRole(value) {
+  form.role = value
+  error.value = ''
+}
 
 function goView(v, keepNotice = false) {
-
   const query = { ...route.query }
-
   if (v === 'login') delete query.form
-
   else query.form = v
-
   if (!keepNotice) notice.value = ''
-
   router.push({ query })
-
 }
-
-
 
 function switchMode(m) {
-
   mode.value = m
-
   error.value = ''
-
   notice.value = ''
-
 }
 
-
-
-async function demoLogin(a) {
+async function demoLogin() {
   if (submitting.value) return
   mode.value = 'password'
-  form.phone = a.phone
+  form.phone = currentRole.value.demo
   form.password = 'Test1234'
   error.value = ''
   notice.value = ''
   await submit()
 }
 
-
-
 function validPhone() {
-
   if (!/^1\d{10}$/.test(form.phone)) {
-
     error.value = '请输入正确的手机号'
-
     return false
-
   }
-
   return true
-
 }
-
-
 
 async function sendCode() {
-
   error.value = ''
-
   if (!validPhone() || waiting.value) return
-
   try {
-
     const r = await auth.sendCode(form.phone, scene.value)
-
     clearInterval(timer)
-
     countdownScene.value = scene.value
-
     countdown.value = r.resendSeconds || 60
-
     timer = setInterval(() => {
-
       countdown.value -= 1
-
       if (countdown.value <= 0) clearInterval(timer)
-
     }, 1000)
-
     if (r.devCode) {
-
       form.code = r.devCode
-
-      notice.value = '演示环境不发短信，验证码已自动填入'
-
+      notice.value = '验证码已自动填入'
     } else {
-
       notice.value = '验证码已发送'
-
     }
-
   } catch (e) {
-
     error.value = e.message
-
   }
-
 }
-
-
 
 /** 按后端同样的规则先校验一遍，省一次往返；最终以后端为准 */
-
 function validate() {
-
   if (!validPhone()) return false
-
   if (view.value === 'login' && mode.value === 'password') {
-
     if (!form.password) error.value = '请输入密码'
-
   } else if (!/^\d{6}$/.test(form.code)) {
-
     error.value = '验证码为 6 位数字'
-
   } else if (view.value !== 'login' && !PASSWORD_RE.test(form.password)) {
-
     error.value = '密码需 8~20 位且包含字母和数字'
-
   } else if (view.value !== 'login' && form.password !== form.confirmPassword) {
-
     error.value = '两次输入的密码不一致'
-
   }
-
   return !error.value
-
 }
-
-
 
 function goHome() {
-
   // 只接受站内路径：以 / 开头，但不能是 //host 或 /\host 这种会被浏览器当成外站的写法
-
   const r = route.query.redirect
-
   const safe = typeof r === 'string' && r.startsWith('/') && !r.startsWith('//') && !r.startsWith('/\\')
-
-  const target = safe ? r : auth.homePath
-
-  router.replace(target)
-
+  router.replace(safe ? r : auth.homePath)
 }
-
-
 
 async function submit() {
-
   error.value = ''
-
   if (!validate()) return
-
   submitting.value = true
-
   try {
-
     if (view.value === 'register') {
-
       await auth.register({
-
         phone: form.phone,
-
         code: form.code,
-
         password: form.password,
-
         confirmPassword: form.confirmPassword,
-
         role: form.role,
-
         nickname: form.nickname.trim() || undefined,
-
         grade: form.role === 'STUDENT' ? form.grade.trim() || undefined : undefined,
-
       })
-
       goHome()
-
     } else if (view.value === 'reset') {
-
-      await auth.resetPassword({ phone: form.phone, code: form.code, newPassword: form.password, confirmPassword: form.confirmPassword })
-
+      await auth.resetPassword({
+        phone: form.phone,
+        code: form.code,
+        newPassword: form.password,
+        confirmPassword: form.confirmPassword,
+      })
       mode.value = 'password'
-
       notice.value = '密码已重置，请用新密码登录'
-
       goView('login', true)
-
     } else {
-
       if (mode.value === 'password') await auth.login(form.phone, form.password)
-
       else await auth.loginBySms(form.phone, form.code)
-
       goHome()
-
     }
-
   } catch (e) {
-
     error.value = e.message
-
   } finally {
-
     submitting.value = false
-
   }
-
 }
 
-
-
 onBeforeUnmount(() => clearInterval(timer))
-
 </script>
 
 <template>
   <div class="login">
-    <!-- 整页铺开的墨色数据波纹：只在电脑端渲染，手机端不上这块 -->
+    <!-- 整页铺开的墨色数据波纹：只在电脑端渲染 -->
     <InkField v-if="showArt" class="login-art" />
 
     <header class="brand">
@@ -341,205 +210,104 @@ onBeforeUnmount(() => clearInterval(timer))
       <span class="brand-rule"></span>
     </header>
 
-    <!-- 右：登录表单 -->
     <section class="login-panel">
       <form class="login-card" novalidate @submit.prevent="submit">
         <header class="login-head">
           <h1>{{ view === 'register' ? '注册新账号' : view === 'reset' ? '重置密码' : '登录' }}</h1>
         </header>
 
-
-
-      <div v-if="view === 'login'" v-ink class="modes" role="tablist">
-
-      <button type="button" role="tab" :aria-selected="mode === 'password'" :class="{ on: mode === 'password' }" @click="switchMode('password')">
-
-      密码登录
-
-      </button>
-
-      <button type="button" role="tab" :aria-selected="mode === 'sms'" :class="{ on: mode === 'sms' }" @click="switchMode('sms')">
-
-      验证码登录
-
-      </button>
-
-      </div>
-
-      <div v-else class="form-head">
-
-      <h2 class="serif">{{ view === 'register' ? '注册新账号' : '忘记密码' }}</h2>
-
-      <button type="button" class="link-btn small" @click="goView('login')">返回登录</button>
-
-      </div>
-
-
-
-      <div v-if="view === 'register'" class="field">
-
-      <span class="label">我是</span>
-
-      <div class="roles" role="radiogroup" aria-label="身份">
-
-      <button
-
-      v-for="r in ROLES"
-
-      :key="r.value"
-
-      type="button"
-
-      role="radio"
-
-      :aria-checked="form.role === r.value"
-
-      :class="{ on: form.role === r.value }"
-
-      @click="form.role = r.value"
-
-      >
-
-      {{ r.label }}
-
-      </button>
-
-      </div>
-
-      </div>
-
-
-
-      <label class="field">
-
-      <span class="label">手机号</span>
-
-      <input v-model.trim="form.phone" type="tel" inputmode="numeric" maxlength="11" autocomplete="username" placeholder="11 位手机号" />
-
-      </label>
-
-
-
-      <!-- 登录时在「密码 / 验证码」之间淡出淡入；注册和找回要两个都填，不切换 -->
-
-      <Transition name="swap" mode="out-in">
-
-      <div :key="view === 'login' ? mode : 'multi'" class="field-swap">
-
-      <label v-if="usesCode" class="field">
-
-      <span class="label">验证码</span>
-
-      <span class="row">
-
-      <input v-model.trim="form.code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 位数字" />
-
-      <button type="button" class="link-btn small" :disabled="waiting" @click="sendCode">
-
-      {{ waiting ? countdown + ' 秒后重发' : '获取验证码' }}
-
-      </button>
-
-      </span>
-
-      </label>
-
-      <label v-if="!(view === 'login' && mode === 'sms')" class="field">
-
-      <span class="label">{{ view === 'reset' ? '新密码' : '密码' }}</span>
-
-      <span class="row">
-
-      <input
-
-      v-model="form.password"
-
-      :type="showPassword ? 'text' : 'password'"
-
-      :autocomplete="view === 'login' ? 'current-password' : 'new-password'"
-
-      placeholder="8~20 位，含字母和数字"
-
-      />
-
-      <button type="button" class="link-btn small" @click="showPassword = !showPassword">{{ showPassword ? '隐藏' : '显示' }}</button>
-
-      </span>
-
-      </label>
-
-      </div>
-
-      </Transition>
-
-
-
-      <label v-if="view !== 'login'" class="field">
-
-      <span class="label">再输一次</span>
-
-      <input v-model="form.confirmPassword" :type="showPassword ? 'text' : 'password'" autocomplete="new-password" placeholder="和上面一致" />
-
-      </label>
-
-
-
-      <template v-if="view === 'register'">
-
-      <label class="field">
-
-      <span class="label">昵称（选填）</span>
-
-      <input v-model="form.nickname" type="text" maxlength="32" autocomplete="nickname" placeholder="怎么称呼你" />
-
-      </label>
-
-      <label v-if="form.role === 'STUDENT'" class="field">
-
-      <span class="label">年级（选填，第一次做练习前要补上）</span>
-
-      <input v-model="form.grade" type="text" maxlength="16" placeholder="如：八年级" />
-
-      </label>
-
-      </template>
-
-
-
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
-
-      <p v-else-if="notice" class="notice">{{ notice }}</p>
-
-
-
-      <button class="login-submit" type="submit" :disabled="submitting">{{ submitText }}</button>
-
-
-
-      <p v-if="view === 'login'" class="links">
-
-      <button type="button" class="link-btn" @click="goView('reset')">忘记密码</button>
-
-      <button type="button" class="link-btn" @click="goView('register')">注册新账号</button>
-
-      </p>
-        <div v-if="view === 'login'" class="quick">
+        <!-- 身份：先选端，再登录或注册 -->
+        <div class="roles" role="radiogroup" aria-label="身份">
           <button
-            v-for="a in demoAccounts"
-            :key="a.phone"
+            v-for="r in ROLES"
+            :key="r.value"
             type="button"
-            class="quick-btn"
-            :disabled="submitting"
-            @click="demoLogin(a)"
+            role="radio"
+            :aria-checked="form.role === r.value"
+            :class="{ on: form.role === r.value }"
+            @click="pickRole(r.value)"
           >
-            {{ a.label }}
+            {{ r.label }}
+          </button>
+        </div>
+
+        <div v-if="view === 'login'" v-ink class="modes" role="tablist">
+          <button type="button" role="tab" :aria-selected="mode === 'password'" :class="{ on: mode === 'password' }" @click="switchMode('password')">密码登录</button>
+          <button type="button" role="tab" :aria-selected="mode === 'sms'" :class="{ on: mode === 'sms' }" @click="switchMode('sms')">验证码登录</button>
+        </div>
+        <div v-else class="form-head">
+          <h2 class="serif">{{ view === 'register' ? currentRole.label + '注册' : '找回密码' }}</h2>
+          <button type="button" class="link-btn small" @click="goView('login')">返回登录</button>
+        </div>
+
+        <label class="field">
+          <span class="label">手机号</span>
+          <input v-model.trim="form.phone" type="tel" inputmode="numeric" maxlength="11" autocomplete="username" placeholder="11 位手机号" />
+        </label>
+
+        <Transition name="swap" mode="out-in">
+          <div :key="view === 'login' ? mode : 'multi'" class="field-swap">
+            <label v-if="usesCode" class="field">
+              <span class="label">验证码</span>
+              <span class="row">
+                <input v-model.trim="form.code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 位数字" />
+                <button type="button" class="link-btn small" :disabled="waiting" @click="sendCode">
+                  {{ waiting ? countdown + ' 秒后重发' : '获取验证码' }}
+                </button>
+              </span>
+            </label>
+
+            <label v-if="!(view === 'login' && mode === 'sms')" class="field">
+              <span class="label">{{ view === 'reset' ? '新密码' : '密码' }}</span>
+              <span class="row">
+                <input
+                  v-model="form.password"
+                  :type="showPassword ? 'text' : 'password'"
+                  :autocomplete="view === 'login' ? 'current-password' : 'new-password'"
+                  placeholder="8~20 位，含字母和数字"
+                />
+                <button type="button" class="link-btn small" @click="showPassword = !showPassword">{{ showPassword ? '隐藏' : '显示' }}</button>
+              </span>
+            </label>
+          </div>
+        </Transition>
+
+        <label v-if="view !== 'login'" class="field">
+          <span class="label">再输一次</span>
+          <input v-model="form.confirmPassword" :type="showPassword ? 'text' : 'password'" autocomplete="new-password" placeholder="和上面一致" />
+        </label>
+
+        <template v-if="view === 'register'">
+          <label class="field">
+            <span class="label">昵称（选填）</span>
+            <input v-model="form.nickname" type="text" maxlength="32" autocomplete="nickname" placeholder="怎么称呼你" />
+          </label>
+          <label v-if="form.role === 'STUDENT'" class="field">
+            <span class="label">年级（选填）</span>
+            <input v-model="form.grade" type="text" maxlength="16" placeholder="如：八年级" />
+          </label>
+        </template>
+
+        <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <p v-else-if="notice" class="notice">{{ notice }}</p>
+
+        <button class="login-submit" type="submit" :disabled="submitting">{{ submitText }}</button>
+
+        <p v-if="view === 'login'" class="links">
+          <button type="button" class="link-btn" @click="goView('reset')">忘记密码</button>
+          <button v-if="canRegister" type="button" class="link-btn" @click="goView('register')">注册新账号</button>
+          <span v-else class="muted small">管理员账号由学校分配</span>
+        </p>
+
+        <div v-if="view === 'login'" class="quick">
+          <button type="button" class="quick-btn" :disabled="submitting" @click="demoLogin">
+            进入{{ currentRole.label }}端演示
           </button>
         </div>
       </form>
     </section>
   </div>
 </template>
-
 <style scoped>
 .login {
   position: relative;
@@ -744,19 +512,21 @@ onBeforeUnmount(() => clearInterval(timer))
 /* 注册时选身份 */
 .roles {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 18px;
 }
 
 .roles button {
-  height: 34px;
+  height: 32px;
 
   border: 1px solid var(--rule);
   border-radius: var(--r);
   background: var(--sheet);
 
   color: var(--ink-2);
-  font-size: 13px;
+  font: inherit;
+  font-size: 12.5px;
   cursor: pointer;
 
   transition: color .14s, border-color .14s;
@@ -764,7 +534,8 @@ onBeforeUnmount(() => clearInterval(timer))
 
 .roles button.on {
   border-color: var(--ink);
-  color: var(--ink);
+  background: var(--ink);
+  color: var(--sheet);
   font-weight: 500;
 }
 
@@ -835,7 +606,7 @@ onBeforeUnmount(() => clearInterval(timer))
 
 .quick {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: 1fr;
   gap: 8px;
   margin-top: 18px;
   padding-top: 16px;
