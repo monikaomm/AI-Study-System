@@ -65,6 +65,7 @@ const UC = [
   ['UC-T-13', '教学数据导出', ['report', 'wrong_question'], '导出为前端行为'],
   ['UC-T-14', '拍照导入试卷（整卷识别）', ['question', 'question_kp', 'knowledge_point'], '识别结果不落库，确认后才写 question'],
   ['UC-T-15', '老师自带 AI Key', ['ai_config', 'user'], '密钥 AES-GCM 加密存储，一师一行'],
+  ['UC-T-16', '考试成绩录入与预警', ['exam', 'exam_score', 'class_member'], '分数落 exam_score，预警在服务层算'],
 
   // ---------- 家长端 ----------
   ['UC-P-01', '注册/登录/忘记密码', ['user', 'sms_code'], 'token_version 支撑重置后旧 JWT 失效'],
