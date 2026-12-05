@@ -28,6 +28,7 @@ const UC = [
   ['UC-C-04', '账号管理（资料/头像/改密/注销）', ['user'], '注销用 status + deleted_at'],
   ['UC-C-05', '消息中心与通知', ['notification'], 'remind_at / sub_type 支撑学习提醒'],
   ['UC-C-06', '通讯（私聊/群聊/社区）', ['session', 'session_member', 'message'], ''],
+  ['UC-C-09', '邮箱注册与登录', ['user', 'email_code'], 'email 与 phone 并列，二选一作账号'],
   ['UC-C-07', '设置与隐私（学情可见范围）', ['user_visibility', 'family_binding'], 'visibility_scope / scope_json 控制家长可见范围'],
   ['UC-C-08', '后台管理（用户/题源/审核/风控）', ['user', 'question', 'question_audit'], '审核流水见 question_audit'],
 
@@ -46,6 +47,7 @@ const UC = [
   ['UC-S-12', '我的作业', ['paper', 'paper_question', 'paper_student', 'answer_record'], 'paper_student 记录个人分层与提交状态'],
   ['UC-S-13', 'AI 讲解答疑', ['qa_record'], ''],
   ['UC-S-14', '学习数据与成长档案', ['answer_record', 'wrong_question', 'report', 'plan_checkin'], '打卡记录支撑"连续学习天数"'],
+  ['UC-S-15', '拍题问 AI', ['qa_record', 'user'], '复用答疑记录表，与文字提问共用限流'],
 
   // ---------- 教师端 ----------
   ['UC-T-01', '注册/登录', ['user', 'teacher_subject'], '教师需选任教学科与学校'],
@@ -61,6 +63,8 @@ const UC = [
   ['UC-T-11', '通讯', ['session', 'session_member', 'message'], ''],
   ['UC-T-12', '家校沟通', ['session', 'message', 'notification'], '消息可带学情卡片（content_type=CARD）'],
   ['UC-T-13', '教学数据导出', ['report', 'wrong_question'], '导出为前端行为'],
+  ['UC-T-14', '拍照导入试卷（整卷识别）', ['question', 'question_kp', 'knowledge_point'], '识别结果不落库，确认后才写 question'],
+  ['UC-T-15', '老师自带 AI Key', ['ai_config', 'user'], '密钥 AES-GCM 加密存储，一师一行'],
 
   // ---------- 家长端 ----------
   ['UC-P-01', '注册/登录/忘记密码', ['user', 'sms_code'], 'token_version 支撑重置后旧 JWT 失效'],

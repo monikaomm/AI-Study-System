@@ -30,17 +30,21 @@ Java 17 + Spring Boot 3.5 + MyBatis-Plus 3.5 + MySQL，鉴权用 JWT，接口文
 | **UC-T-09 / 10 班级题库与上传题目** | `/api/teacher/classes/{id}/questions` | 本班自建题的录入 / 修改 / 删除（逻辑删除），必填校验，选择题答案规范为字母；题干重复先 409 `DUPLICATE_STEM` 再确认；已组卷的题不能改题干与答案；CSV 批量导入（≤1000 行、UTF-8 / GBK，任一行不合格整批不导入并返回行号，重复行 409 确认）；新题记一条待审核（管理员审核为 P2，题目照常可用） |
 | **UC-C-05 消息中心** | `/api/notifications` | 三端共用：列表（按类型 / 只看未读）、未读数、标为已读、全部已读；计划提醒到点后才显示；学生申请加入班级时通知教师，通过 / 拒绝时通知学生 |
 | **UC-C-04 账号管理**（三端） | `/api/account` | 资料（昵称、头像）、修改密码（其他设备登录失效）、更换手机号（新号码验证码 + 登录密码）、注销（二次确认；解除家长绑定、退出班级、释放手机号）；核对密码与登录共用失败计数 |
+| **UC-C-09 邮箱注册与登录** | `/api/auth/email-code`、`/api/auth/register`、`/api/auth/login` | 邮箱与手机号并列作账号：注册/找回可选用邮箱收验证码（`email_code`：6 位、5 分钟、60 秒冷却、错 5 次作废）；登录接口字段 `account` 认手机号或邮箱（兼容旧 `phone`），邮箱统一转小写；未配置 SMTP 时可开演示模式把验证码随响应返回 |
 | **UC-C-07 设置与隐私** | `/api/student/privacy` | 学生设置家长能看哪几部分学情（错题 / 学情报告 / 学习方案 / 答疑记录）：默认设置 + 每位家长单独设置，收紧时通知家长；手机号更换见 UC-C-04 |
 | **UC-P-09 家长账户管理** | `/api/account`、`/api/parent/bindings/{id}/relation` | 个人信息同 UC-C-04；管理多个孩子：改关系称呼、切换孩子（前端）、绑定 / 解绑见 UC-P-02 |
 | **UC-P-02 绑定 / 解绑学生账号** | `/api/parent/bindings`、`/api/student/bindings` | 家长凭孩子手机号或学号发起 → 孩子 24 小时内确认 / 拒绝 → 任一方解绑（二次确认）；1 名学生最多 3 位家长、1 位家长最多 5 个孩子；重复申请幂等；双方都收到 `BIND` 通知 |
 | **UC-T-03 / 04 / 05 班级学情** | `/api/teacher/classes/{id}/analysis`、`/wrong-questions`、`/students/{sid}/analysis` | 班级学情：按本周 / 本月 / 全部统计薄弱知识点（弱项学生数、累计答错、平均掌握度）、高频错题 TOP N、指名到知识点的提升建议，E1 无学生 / E2 人数 < 3 / E3 周期内无作业给出提示，结果缓存不超过 5 分钟；班级错题集合按学生 / 题目 / 知识点 / 录入日期筛选；学生个人学情与学生自己看到的弱项分析一致（限本班学科） |
 | **UC-T-12 / UC-P-08 / UC-P-03 家校沟通** | `/api/conversations`、`/api/teacher/feedback`、`/api/teacher/classes/{id}/parents`、`/notices`、`/api/parent/teachers`、`/api/parent/messages` | 教师选本班学生的家长发学习反馈（可附学情卡片）、家长联系孩子的任课老师、双方在会话里往来（未读、已读）；E1 无绑定家长 / E2 0~500 字 / E3 每分钟 10 条 / E4 解绑后不投递；班级通知发到本班学生与家长的消息中心 |
 | **UC-S-13 AI 讲解答疑 / UC-P-07 家长查看答疑记录** | `/api/student/qa`、`/api/parent/children/{id}/qa` | 针对错题 / 题目 / 知识点提问，拼上下文调用大模型（`ai/AiTutorService`，本地 Mock）返回分步讲解，标注"AI 生成，仅供参考"；E1 0~500 字、E2 超时可重发、E3 敏感词拦截、E4 每分钟 10 次；家长只读、按知识点筛选、受孩子可见范围约束，没有写接口 |
+| **UC-S-15 拍题问 AI** | `/api/student/qa/photo` | 上传题目图片（jpg/png/webp，≤8MB），视觉模型先认题（题干/条件/选项）再按"第 N 步"分步讲思路、最后给答案；回答写入 `qa_record` 并带"AI 生成，仅供参考"；与文字提问共用 1 分钟频率限制，超时 503 可重发 |
 | **UC-S-14 学习数据与成长档案** | `/api/student/growth` | 连续学习天数（当前 / 最长 / 累计）、最近 30 天学习日历、近 8 周与近 6 个月的做题数、正确率、新增错题、掌握、打卡，以及累计数据；完整的周 / 月报告沿用 UC-S-08 学情报告 |
 | **UC-P-06 学习方案监督（不可调整）** | `/api/parent/children/{id}/plan`、`/reminders`、`/plan-suggestions` | 只读查看方案与完成情况（E1 无方案）；设置学习提醒（提醒孩子 / 自己 / 都提醒，到点出现在消息中心；E2 时间须晚于现在、30 天内；未送达可撤回）；向任课老师提建议（私聊消息，自动附方案完成情况与学情卡片）；没有任何修改计划的接口（E3） |
 | **UC-T-11 通讯（师生私聊、师生群）** | `/api/teacher/student-messages`、`/api/teacher/groups`、`/api/student/teachers`、`/api/student/messages`、`/api/conversations` | 老师给本班学生发私信、学生只能联系本班老师（UC-C-06）；老师从自己的班里拉人建群、管理成员，学生成员可以在群里发言，离开班级后自动看不到群；学生消息过敏感词；社区（`/api/student/community`、`/api/teacher/classes/{id}/community`）见假设 122 |
 | **UC-P-10 消息反馈** | `/api/conversations/{id}/messages`、`/api/conversations/{id}/ack` | 家长（学生同样）对老师的私聊消息回复或"确认收到"：确认覆盖此前老师发来的全部消息，老师端对应消息显示"已确认"并收到通知；幂等 |
 | **UC-T-13 教学数据导出** | `/api/teacher/classes/{id}/export/analysis`、`/export/wrong-questions` | 班级学情（概况、薄弱知识点、高频错题、每个学生、建议）与班级错题导出为 CSV（UTF-8 带 BOM，Excel 直接打开，防公式注入）；错题导出与班级错题集合同样的筛选，超过 1 万条 400 `EXPORT_TOO_LARGE`（UC-T-04 E4）；PDF 用学情页"打印 / 导出 PDF" |
+| **UC-T-14 拍照导入试卷（整卷识别）** | `/api/teacher/classes/{id}/questions/paper-scan`、`/questions/batch` | 一次 1~8 页（顺序可乱）：每页并发转写 → 每页单独切题 → 服务端按题号排序去重、校验题号确在该页文字里 → 纯文章页转写作为"阅读材料"仅对照；识别结果不落库，教师勾选确认后走 `batch` 批量入库（≤30 条/次） |
+| **UC-T-15 老师自带 AI Key** | `/api/teacher/ai-config` | GET/PUT/DELETE 自己的 AI 配置（DeepSeek / 通义 / 自定义兼容接口）；密钥 AES-256-GCM 加密入库，接口只回显掩码；不配则走全局 `AI_*`；本接口只影响本人调用 |
 | **UC-C-08 后台管理 / UC-A-01~06** | `/api/admin` | `/overview` 概览；**A-01** 用户列表（角色 / 关键字 / 状态）、详情、启用 / 禁用（不能改自己、不能禁用最后一名管理员，禁用时 `token_version+1` 立即踢下线）；**A-02** 题源审核队列 `question_audit`，通过把 `question.audit_status` 置 2、拒绝置 0，只能审 `PENDING`、拒绝必须写意见；**A-03** 知识点增删改（层级自动推断、防成环、有下级或被引用拒绝删除）；**A-05** 公告按批次广播到指定角色的消息中心（复用 `notification`，`sub_type=ANNOUNCE[-角色]`、`biz_id` 为批次号）并可整批撤回；**A-06** 答疑记录与站内消息的内容审核（`audit_status` 1 正常 / 0 拦截）；**A-04** AI 配置只读展示 `app.ai.*` |
 | 家长首页 | `/api/parent/children` | 已绑定的孩子 |
 | 字典 | `/api/catalog` | 科目、知识点 |
