@@ -61,7 +61,7 @@ public final class PracticeDtos {
      * PENDING 主观题待批阅 / GRADED 主观题已由教师批阅（只有分数，不判对错）/ REMOVED 题目已下架，不计分（E6）。
      * wrongQuestionId：答错或漏选的题在错题本中的 id。
      */
-    public record ResultItem(Long questionId, int seq, String type, String stem, List<String> options,
+    public record ResultItem(Long questionId, int seq, String type, String stem, List<String> options, String imageUrl,
                              String yourAnswer, boolean uncertain, String correctAnswer, String analysis,
                              String verdict, Integer score, int fullScore, Long wrongQuestionId) {
     }

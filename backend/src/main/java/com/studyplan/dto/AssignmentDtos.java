@@ -62,8 +62,8 @@ public final class AssignmentDtos {
 
     /** 主观题批阅队列中的一条作答；gradeStatus：1 待批阅 / 2 已批阅 */
     public record GradingItem(Long answerId, Long studentId, String studentName, Long questionId, int seq, String stem,
-                              String referenceAnswer, String studentAnswer, int fullScore, int gradeStatus, Integer score,
-                              LocalDateTime gradedAt) {
+                              String imageUrl, String referenceAnswer, String studentAnswer, int fullScore, int gradeStatus,
+                              Integer score, LocalDateTime gradedAt) {
     }
 
     public record GradeRequest(@NotNull(message = "请填写得分") @Min(value = 0, message = "得分不能为负") Integer score) {
@@ -76,8 +76,8 @@ public final class AssignmentDtos {
      * 讲评清单中的一题：客观题给出正确率与高频错误答案；主观题给出已批阅人数与平均分。
      * 按正确率从低到高排序（主观题排在后面），便于先讲错得多的题。
      */
-    public record ReviewItem(Long questionId, int seq, String type, String stem, String referenceAnswer, int attempts,
-                             int correctCount, BigDecimal correctRate, int gradedCount, BigDecimal avgScore,
+    public record ReviewItem(Long questionId, int seq, String type, String stem, String imageUrl, String referenceAnswer,
+                             int attempts, int correctCount, BigDecimal correctRate, int gradedCount, BigDecimal avgScore,
                              int pendingCount, List<AnswerCount> commonWrongAnswers) {
     }
 

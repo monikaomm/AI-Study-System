@@ -83,12 +83,14 @@ public class QuestionBankService {
     private final ClassService classService;
     private final CatalogService catalog;
     private final WrongBookService wrongBook;
+    private final QuestionImageService questionImages;
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
     public QuestionBankService(QuestionMapper questionMapper, QuestionKpMapper qkpMapper, QuestionAuditMapper auditMapper,
                                PaperQuestionMapper pqMapper, ClassService classService, CatalogService catalog,
-                               WrongBookService wrongBook, ObjectMapper objectMapper, Clock clock) {
+                               WrongBookService wrongBook, QuestionImageService questionImages, ObjectMapper objectMapper,
+                               Clock clock) {
         this.questionMapper = questionMapper;
         this.qkpMapper = qkpMapper;
         this.auditMapper = auditMapper;
@@ -96,6 +98,7 @@ public class QuestionBankService {
         this.classService = classService;
         this.catalog = catalog;
         this.wrongBook = wrongBook;
+        this.questionImages = questionImages;
         this.objectMapper = objectMapper;
         this.clock = clock;
     }
@@ -150,7 +153,7 @@ public class QuestionBankService {
                     .anyMatch(q -> Texts.normalizeStem(q.getStem()).equals(Texts.normalizeStem(prepared.stem())));
             if (duplicate) throw BizException.conflict("DUPLICATE_STEM", "公共题库中已有相同题干", null);
         }
-        Question question = insert(adminId, scope, prepared, LocalDateTime.now(clock), true);
+        Question question = insert(adminId, scope, prepared, LocalDateTime.now(clock), true, null);
         return views(scope, List.of(question)).get(0);
     }
 
@@ -162,16 +165,39 @@ public class QuestionBankService {
     /** 整卷识别勾选后的批量入库：一道失败整批回滚，避免只进去一半 */
     @Transactional
     public List<BankQuestion> createBatch(Long teacherId, Long clazzId, List<QuestionInput> items) {
-        List<BankQuestion> created = new ArrayList<>(items.size());
+        return createBatch(teacherId, clazzId, items, Map.of());
+    }
+
+    @Transactional
+    public List<BankQuestion> createBatch(Long teacherId, Long clazzId, List<QuestionInput> items,
+                                          Map<String, List<MultipartFile>> files) {
+        Clazz c = classService.requireOwned(teacherId, clazzId);
+        Set<String> matched = new HashSet<>();
         for (QuestionInput in : items) {
-            created.add(create(teacherId, clazzId, in));
+            String part = in.imagePart();
+            if (part != null && (!matched.add(part) || files.getOrDefault(part, List.of()).size() != 1)) {
+                throw BizException.badRequest("每道题只能关联一张单独上传的配图");
+            }
         }
-        return created;
+        if (!files.keySet().equals(matched)) {
+            throw BizException.badRequest("存在未关联题目的配图");
+        }
+
+        List<Question> created = new ArrayList<>(items.size());
+        for (QuestionInput in : items) {
+            MultipartFile image = in.imagePart() == null ? null : files.get(in.imagePart()).get(0);
+            created.add(createClassQuestion(teacherId, c, in, image));
+        }
+        return views(c, created);
     }
 
     @Transactional
     public BankQuestion create(Long teacherId, Long clazzId, QuestionInput in) {
         Clazz c = classService.requireOwned(teacherId, clazzId);
+        return views(c, List.of(createClassQuestion(teacherId, c, in, null))).get(0);
+    }
+
+    private Question createClassQuestion(Long teacherId, Clazz c, QuestionInput in, MultipartFile image) {
         Prepared p = prepare(c, in);
         if (!in.confirmDuplicate()) {
             Question dup = existingStems(c, p.kp().getSubjectId(), null).get(Texts.normalizeStem(p.stem()));
@@ -180,8 +206,8 @@ public class QuestionBankService {
                         new DuplicateHint(dup.getId(), dup.getStem()));
             }
         }
-        Question q = insert(teacherId, c, p, LocalDateTime.now(clock));
-        return views(c, List.of(q)).get(0);
+        String imageKey = image == null ? null : questionImages.save(c.getId(), image);
+        return insert(teacherId, c, p, LocalDateTime.now(clock), false, imageKey);
     }
 
     @Transactional
@@ -408,10 +434,11 @@ public class QuestionBankService {
     }
 
     private Question insert(Long teacherId, Clazz c, Prepared p, LocalDateTime now) {
-        return insert(teacherId, c, p, now, false);
+        return insert(teacherId, c, p, now, false, null);
     }
 
-    private Question insert(Long teacherId, Clazz c, Prepared p, LocalDateTime now, boolean publicQuestion) {
+    private Question insert(Long teacherId, Clazz c, Prepared p, LocalDateTime now, boolean publicQuestion,
+                            String imageKey) {
         Question q = new Question();
         q.setSubjectId(p.kp().getSubjectId());
         q.setKpId(p.kp().getId());
@@ -419,6 +446,7 @@ public class QuestionBankService {
         q.setType(p.type());
         q.setDifficulty(p.difficulty());
         q.setStem(p.stem());
+        q.setImageUrl(imageKey);
         q.setOptions(p.optionsJson());
         q.setAnswer(p.answer());
         q.setAnalysis(p.analysis());
@@ -462,7 +490,8 @@ public class QuestionBankService {
             boolean mine = "CLASS".equals(q.getSource()) && c.getId().equals(q.getClazzId());
             return new BankQuestion(q.getId(), q.getSubjectId(), s == null ? null : s.getName(), q.getKpId(),
                     kp == null ? null : kp.getName(), q.getChapter(), q.getType(),
-                    q.getDifficulty() == null ? 3 : q.getDifficulty(), q.getStem(), wrongBook.parseOptions(q.getOptions()),
+                    q.getDifficulty() == null ? 3 : q.getDifficulty(), q.getStem(), QuestionImageService.imageUrl(q),
+                    wrongBook.parseOptions(q.getOptions()),
                     q.getAnswer(), q.getAnalysis(), q.getSource(), mine,
                     q.getAuditStatus() == null ? 1 : q.getAuditStatus(), used.contains(q.getId()), q.getCreateTime());
         }).toList();

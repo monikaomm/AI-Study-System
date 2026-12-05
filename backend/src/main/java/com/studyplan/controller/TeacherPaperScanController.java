@@ -6,10 +6,13 @@ import java.util.List;
 import java.util.Locale;
 
 import org.springframework.http.MediaType;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -31,6 +34,9 @@ import com.studyplan.service.QuestionBankService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 /**
  * 整卷识别：老师拍一张试卷 → 模型切题 → 老师勾选 → 批量入库。
@@ -44,6 +50,7 @@ public class TeacherPaperScanController {
 
     /** 一次最多几页：再多就该分两次识别了 */
     private static final int MAX_IMAGES = 8;
+    private static final int MAX_BATCH = 30;
 
     private final PaperScanService scan;
     private final QuestionBankService bank;
@@ -132,15 +139,24 @@ public class TeacherPaperScanController {
     }
 
     @Operation(summary = "勾选后批量入库", description = "把老师确认过的题目一次写入班级题库，返回新建的题目")
-    @PostMapping("/batch")
-    public ApiResponse<List<BankQuestion>> batch(@PathVariable Long clazzId,
-                                                 @Valid @RequestBody List<@Valid QuestionInput> items) {
-        if (items == null || items.isEmpty()) {
-            throw BizException.badRequest("请至少选择一道题");
-        }
-        if (items.size() > 30) {
-            throw BizException.badRequest("一次最多导入 30 道题");
-        }
+    @PostMapping(value = "/batch", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ApiResponse<List<BankQuestion>> batch(
+            @PathVariable Long clazzId,
+            @RequestBody @NotEmpty(message = "请至少选择一道题") @Size(max = MAX_BATCH, message = "一次最多导入 30 道题")
+            List<@NotNull @Valid QuestionInput> items) {
         return ApiResponse.ok(bank.createBatch(UserContext.userId(), clazzId, items));
+    }
+
+    @Operation(summary = "勾选后批量入库（含题目配图）",
+            description = "items 为 JSON 题目数组。每道题可通过 imagePart 指定一个配图字段名，文件按该字段名上传。")
+    @PostMapping(value = "/batch", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<List<BankQuestion>> batchWithImages(
+            @PathVariable Long clazzId,
+            @RequestPart("items") @NotEmpty(message = "请至少选择一道题") @Size(max = MAX_BATCH, message = "一次最多导入 30 道题")
+            List<@NotNull @Valid QuestionInput> items,
+            @RequestParam MultiValueMap<String, MultipartFile> files) {
+        MultiValueMap<String, MultipartFile> images = new LinkedMultiValueMap<>(files);
+        images.remove("items");
+        return ApiResponse.ok(bank.createBatch(UserContext.userId(), clazzId, items, images));
     }
 }

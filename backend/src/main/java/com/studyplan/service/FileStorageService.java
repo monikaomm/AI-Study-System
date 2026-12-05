@@ -1,6 +1,7 @@
 package com.studyplan.service;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -32,13 +33,28 @@ public class FileStorageService {
     }
 
     public String save(Long ownerId, byte[] bytes, String ext) {
-        String key = "wrong/" + ownerId + "/" + LocalDate.now(clock).format(MONTH) + "/"
+        return save("wrong", ownerId, bytes, ext);
+    }
+
+    String saveQuestionImage(Long clazzId, byte[] bytes, ImageType type) {
+        return save("question", clazzId, bytes, type.ext);
+    }
+
+    private String save(String directory, Long ownerId, byte[] bytes, String ext) {
+        String key = directory + "/" + ownerId + "/" + LocalDate.now(clock).format(MONTH) + "/"
                 + UUID.randomUUID().toString().replace("-", "") + "." + ext;
         Path target = resolve(key);
+        boolean created = false;
         try {
             Files.createDirectories(target.getParent());
-            Files.write(target, bytes, StandardOpenOption.CREATE_NEW);
+            try (OutputStream stream = Files.newOutputStream(target, StandardOpenOption.CREATE_NEW)) {
+                created = true;
+                stream.write(bytes);
+            }
         } catch (IOException e) {
+            if (created) {
+                deleteQuietly(key);
+            }
             throw new IllegalStateException("保存图片失败", e);
         }
         return key;

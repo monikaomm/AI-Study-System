@@ -1,13 +1,16 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { http } from '@/api/http'
+import AuthImage from '@/components/AuthImage.vue'
 import { useCatalogStore, kpOptions } from '@/stores/catalog'
 import { withConfirm } from '@/utils/confirm'
 import { TYPE_LABEL, monthDayTime } from '@/utils/format'
 
 // UC-T-09 班级专属题库 / UC-T-10 上传题目：本班自建题可改可删，公共题只读
 const catalog = useCatalogStore()
+const route = useRoute()
 const classes = ref([])
 const clazzId = ref(null)
 const scope = ref('CLASS')
@@ -255,7 +258,8 @@ async function doImport() {
 onMounted(async () => {
   await catalog.loadSubjects()
   classes.value = await http.get('/teacher/classes')
-  if (classes.value.length) clazzId.value = classes.value[0].id
+  const requested = classes.value.find((c) => c.id === Number(route.query.clazzId))
+  clazzId.value = requested?.id ?? classes.value[0]?.id ?? null
 })
 </script>
 
@@ -304,6 +308,7 @@ onMounted(async () => {
           <template #default="{ row }">
             <div class="detail">
               <p class="stem">{{ row.stem }}</p>
+              <AuthImage v-if="row.imageUrl" :src="row.imageUrl" alt="题图" class="question-image" />
               <ul v-if="row.options?.length" class="opts">
                 <li v-for="(o, i) in row.options" :key="i" :class="{ correct: row.answer.includes(LETTERS[i]) }">{{ o }}</li>
               </ul>
@@ -317,6 +322,7 @@ onMounted(async () => {
           <template #default="{ row }">
             <span class="cell-stem">
               <span v-if="row.mine" class="tag tag--accent">本班</span>
+              <span v-if="row.imageUrl" class="tag">有题图</span>
               {{ row.stem }}
             </span>
           </template>
@@ -371,6 +377,9 @@ onMounted(async () => {
         <el-form-item label="题干" required>
           <el-input v-model="form.stem" type="textarea" :autosize="{ minRows: 3, maxRows: 8 }" maxlength="2000" show-word-limit
             :disabled="editing?.inUse" placeholder="填空题的空格用 ____ 表示" />
+        </el-form-item>
+        <el-form-item v-if="editing?.imageUrl" label="题图">
+          <AuthImage :src="editing.imageUrl" alt="题图" class="question-image" />
         </el-form-item>
 
         <el-form-item v-if="isChoice" :label="form.type === 'CHOICE' ? '选项（勾选唯一正确答案）' : '选项（勾选全部正确答案）'" required>

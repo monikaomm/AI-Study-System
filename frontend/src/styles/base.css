@@ -86,6 +86,12 @@ button {
   color: var(--ink-3);
 }
 
+.auth-img.question-image {
+  max-width: min(100%, 36rem);
+  height: auto;
+  margin: 0 0 12px;
+}
+
 /* 红笔记号：错的答案打一道红色下划波浪线 */
 .red-mark {
   color: var(--red);

@@ -49,7 +49,13 @@ public final class QuestionBankDtos {
             @Size(max = 6, message = "选项最多 6 个") List<@Size(max = 100, message = "每个选项不能超过 100 字") String> options,
             @NotBlank(message = "请填写答案") @Size(max = 500, message = "答案不能超过 500 字") String answer,
             @Size(max = 2000, message = "解析不能超过 2000 字") String analysis,
-            boolean confirmDuplicate) {
+            boolean confirmDuplicate,
+            @Pattern(regexp = "^[a-zA-Z0-9_-]{1,64}$", message = "题目配图字段名不正确") String imagePart) {
+
+        public QuestionInput(Long kpId, String type, Integer difficulty, String stem, List<String> options,
+                             String answer, String analysis, boolean confirmDuplicate) {
+            this(kpId, type, difficulty, stem, options, answer, analysis, confirmDuplicate, null);
+        }
     }
 
     /**
@@ -57,7 +63,7 @@ public final class QuestionBankDtos {
      * auditStatus：1 未审核可用 / 2 审核通过 / 0 审核拒绝（管理员审核为 P2，目前新题都是 1）。
      */
     public record BankQuestion(Long id, Long subjectId, String subjectName, Long kpId, String kpName, String chapter,
-                               String type, int difficulty, String stem, List<String> options, String answer,
+                               String type, int difficulty, String stem, String imageUrl, List<String> options, String answer,
                                String analysis, String source, boolean mine, int auditStatus, boolean inUse,
                                LocalDateTime createTime) {
     }

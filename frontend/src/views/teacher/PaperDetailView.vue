@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { http } from '@/api/http'
+import AuthImage from '@/components/AuthImage.vue'
 import { withConfirm } from '@/utils/confirm'
 import { TYPE_LABEL, monthDayTime, today } from '@/utils/format'
 
@@ -239,6 +240,7 @@ onMounted(async () => {
               <span class="muted small pts">{{ q.score }} 分 · 题号 {{ q.questionId }}</span>
             </div>
             <p class="stem">{{ q.stem }}</p>
+            <AuthImage v-if="q.imageUrl" :src="q.imageUrl" :alt="`第 ${q.seq} 题题图`" class="question-image" />
             <ul v-if="q.options?.length" class="opts">
               <li v-for="(o, i) in q.options" :key="i">{{ o }}</li>
             </ul>
@@ -308,7 +310,7 @@ onMounted(async () => {
         </el-table>
       </el-tab-pane>
 
-      <el-tab-pane v-if="submissions" :label="`批阅（${queue.filter((x) => x.gradeStatus === 1).length}）`" name="grading">
+      <el-tab-pane v-if="submissions" :label="`批阅（${queue.filter((x) => x.gradeStatus === 1).length}）`" name="grading" lazy>
         <p v-if="!queue.length" class="empty-note">没有需要批阅的主观题。客观题提交时已经自动判分。</p>
         <article v-for="g in queue" :key="g.answerId" class="grade-card">
           <div class="spread">
@@ -316,6 +318,7 @@ onMounted(async () => {
             <span class="small" :class="g.gradeStatus === 1 ? 'red' : 'muted'">{{ g.gradeStatus === 1 ? '待批阅' : `已批阅 ${g.score} 分` }}</span>
           </div>
           <p class="stem">{{ g.stem }}</p>
+          <AuthImage v-if="g.imageUrl" :src="g.imageUrl" :alt="`第 ${g.seq} 题题图`" class="question-image" />
           <div class="cols">
             <div><p class="muted small">学生作答</p><p class="answer">{{ g.studentAnswer || '（未作答）' }}</p></div>
             <div><p class="muted small">参考答案</p><p class="answer correct">{{ g.referenceAnswer }}</p></div>
@@ -328,14 +331,17 @@ onMounted(async () => {
         </article>
       </el-tab-pane>
 
-      <el-tab-pane v-if="review" label="讲评" name="review">
+      <el-tab-pane v-if="review" label="讲评" name="review" lazy>
         <p class="muted small">按正确率从低到高，先讲错得多的题。已交 {{ review.submitted }} 人。</p>
         <el-table :data="review.items">
           <el-table-column label="题" width="60">
             <template #default="{ row }">{{ row.seq }}</template>
           </el-table-column>
           <el-table-column label="题干" min-width="240">
-            <template #default="{ row }"><span class="ellipsis">{{ row.stem }}</span></template>
+            <template #default="{ row }">
+              <span class="ellipsis">{{ row.stem }}</span>
+              <AuthImage v-if="row.imageUrl" :src="row.imageUrl" :alt="`第 ${row.seq} 题题图`" class="question-image" />
+            </template>
           </el-table-column>
           <el-table-column label="正确率" width="90" align="right">
             <template #default="{ row }"><span class="num" :class="{ red: row.correctRate != null && row.correctRate < 60 }">{{ pct(row.correctRate) }}</span></template>

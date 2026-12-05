@@ -5,10 +5,13 @@
  * 一次把全部页交给模型，让它按页脚排页序、把跨页文章合并、把小题按题号排好。
  * 识别结果只在这里停留，不入库：模型会认错字、切错题，必须让老师看一眼再决定。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { http } from '@/api/http'
 import { useCatalogStore, kpOptions } from '@/stores/catalog'
+import QuestionFigureCropper from '@/components/QuestionFigureCropper.vue'
+import { questionImportForm } from '@/utils/questionFigure'
+import { withConfirm } from '@/utils/confirm'
 
 const router = useRouter()
 const catalog = useCatalogStore()
@@ -20,6 +23,7 @@ const kps = ref([])
 
 const files = ref([])
 const previews = ref([])
+const preparing = ref(false)
 const scanning = ref(false)
 const importing = ref(false)
 const notice = ref('')
@@ -28,6 +32,8 @@ const drafts = ref([])
 const materials = ref([])
 const pages = ref([])
 const openMaterial = ref(0)
+const cropDraft = ref(null)
+let disposed = false
 
 /** 老师自带的 AI Key（可选）：填了就用他的额度，没填走全局 */
 const aiOpen = ref(false)
@@ -124,6 +130,12 @@ const pageOrder = computed(() => {
   return `${list.length} 页，按上传顺序`
 })
 
+const cropInitialPage = computed(() => {
+  if (cropDraft.value?.figure) return cropDraft.value.figure.page
+  const source = pageNumbersReliable.value && pages.value.find((p) => p.pageNo === cropDraft.value?.pageNo)
+  return source && source.index > 0 && source.index <= previews.value.length ? source.index - 1 : 0
+})
+
 /**
  * 上传前把长边压到 1600：手机原图 3~8MB，压完通常 300~600KB，
  * 传得快，模型也够看清。压缩失败由调用方回退原图。
@@ -131,16 +143,31 @@ const pageOrder = computed(() => {
 async function compressImage(file) {
   if (!file.type.startsWith('image/') || file.size < 400 * 1024) return file
   const bitmap = await createImageBitmap(file)
-  const maxSide = 1600
-  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
-  if (scale === 1 && file.size < 1024 * 1024) return file
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(bitmap.width * scale)
-  canvas.height = Math.round(bitmap.height * scale)
-  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85))
-  if (!blob) return file
-  return new File([blob], 'paper.jpg', { type: 'image/jpeg' })
+  try {
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height))
+    if (scale === 1 && file.size < 1024 * 1024) return file
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85))
+    return blob ? new File([blob], 'paper.jpg', { type: 'image/jpeg' }) : file
+  } finally {
+    bitmap.close()
+  }
+}
+
+function removeFigure(draft) {
+  if (draft.figure) URL.revokeObjectURL(draft.figure.preview)
+  draft.figure = null
+}
+
+function applyFigure({ file, page }) {
+  const draft = cropDraft.value
+  if (!draft) return
+  removeFigure(draft)
+  draft.figure = { file, page, preview: URL.createObjectURL(file) }
+  cropDraft.value = null
 }
 
 /** 两题挤在一条里了：把当前题并进上一题 */
@@ -148,6 +175,11 @@ function mergeUp(i) {
   if (i === 0) return
   const prev = drafts.value[i - 1]
   const cur = drafts.value[i]
+  if (prev.figure && cur.figure) {
+    error.value = '两题都有配图，请先移除其中一张再合并'
+    return
+  }
+  if (cur.figure) prev.figure = cur.figure
   prev.stem = `${prev.stem}\n${cur.stem}`.trim()
   prev.options = [...prev.options, ...cur.options]
   if (!prev.answer) prev.answer = cur.answer
@@ -190,11 +222,14 @@ function splitDraft(i) {
 }
 
 function removeDraft(i) {
+  removeFigure(drafts.value[i])
   drafts.value.splice(i, 1)
   error.value = ''
 }
 
 function resetResults() {
+  cropDraft.value = null
+  drafts.value.forEach(removeFigure)
   drafts.value = []
   materials.value = []
   pages.value = []
@@ -216,8 +251,8 @@ function onSubjectChange() {
 
 async function onPick(event) {
   const list = [...(event.target.files || [])]
+  event.target.value = ''
   if (!list.length) return
-  resetResults()
   const bad = list.find((f) => !/^image\/(jpeg|png|webp)$/.test(f.type))
   if (bad) {
     error.value = '只支持 jpg / png / webp 图片'
@@ -227,18 +262,25 @@ async function onPick(event) {
     error.value = `一次最多 ${MAX_PAGES} 页，多了请分两次`
     return
   }
-  // 压缩失败就用原图，别让省流量把上传搞挂
+  preparing.value = true
   const prepared = []
-  for (const f of list) {
-    try {
-      prepared.push(await compressImage(f))
-    } catch {
-      prepared.push(f)
+  try {
+    for (const f of list) {
+      try {
+        prepared.push(await compressImage(f))
+      } catch {
+        prepared.push(f)
+      }
     }
+    if (disposed) return
+    previews.value.forEach((url) => URL.revokeObjectURL(url))
+    files.value = prepared
+    // 裁剪使用未压缩的原卷，保留几何图和小字的细节。
+    previews.value = list.map((f) => URL.createObjectURL(f))
+    await scan()
+  } finally {
+    preparing.value = false
   }
-  files.value = prepared
-  previews.value = prepared.map((f) => URL.createObjectURL(f))
-  await scan()
 }
 
 async function scan() {
@@ -247,15 +289,12 @@ async function scan() {
     return
   }
   scanning.value = true
-  error.value = ''
-  notice.value = ''
-  drafts.value = []
-  materials.value = []
-  pages.value = []
+  resetResults()
   try {
     const fd = new FormData()
     for (const f of files.value) fd.append('files', f)
     const res = await http.upload(`/teacher/classes/${clazzId.value}/questions/paper-scan`, fd)
+    if (disposed) return
     notice.value = res.notice || ''
     pages.value = res.pages || []
     materials.value = res.materials || []
@@ -309,10 +348,17 @@ async function importAll() {
     error.value = `第 ${index} 题还没选知识点（红色下拉框），选了才能导入`
     return
   }
+  const unanswered = picked.value.find((d) => !d.answer.trim())
+  if (unanswered) {
+    error.value = '第 ' + (drafts.value.indexOf(unanswered) + 1) + ' 题还没填答案，请补齐后导入'
+    return
+  }
   importing.value = true
   error.value = ''
   try {
-    const body = picked.value.map((d) => ({
+    const selected = [...picked.value]
+    const classId = clazzId.value
+    const body = selected.map((d) => ({
       kpId: d.kpId,
       type: d.type,
       difficulty: d.difficulty,
@@ -320,10 +366,16 @@ async function importAll() {
       options: d.type === 'CHOICE' || d.type === 'MULTI' ? d.options : null,
       answer: d.answer.trim(),
       analysis: d.analysis.trim() || null,
-      confirmDuplicate: false,
     }))
-    const created = await http.post(`/teacher/classes/${clazzId.value}/questions/batch`, body)
-    router.push({ path: '/teacher/questions', query: { clazzId: clazzId.value, imported: created.length } })
+    const path = '/teacher/classes/' + classId + '/questions/batch'
+    const figures = selected.map((d) => d.figure?.file)
+    const hasFigures = figures.some(Boolean)
+    const created = await withConfirm((confirmDuplicate) => {
+      const rows = body.map((row) => ({ ...row, confirmDuplicate }))
+      return hasFigures ? http.upload(path, questionImportForm(rows, figures)) : http.post(path, rows)
+    }, ['DUPLICATE_STEM'], { title: '有相同题干', confirmText: '保留并导入' })
+    if (created === undefined) return
+    router.push({ path: '/teacher/questions', query: { clazzId: classId, imported: created.length } })
   } catch (e) {
     error.value = e.message
   } finally {
@@ -348,6 +400,11 @@ onMounted(async () => {
     subjectId.value = classes.value[0].subjectId || catalog.subjects[0]?.id || null
     await loadKps()
   }
+})
+onBeforeUnmount(() => {
+  disposed = true
+  previews.value.forEach((url) => URL.revokeObjectURL(url))
+  drafts.value.forEach(removeFigure)
 })
 </script>
 
@@ -411,8 +468,9 @@ onMounted(async () => {
       </div>
     </section>
 
-    <label class="drop" :class="{ busy: scanning }">
-      <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden @change="onPick" />
+    <label class="drop" :class="{ busy: scanning || preparing }">
+      <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden
+             :disabled="scanning || preparing || importing" @change="onPick" />
       <span v-if="previews.length" class="thumbs">
         <img v-for="(src, i) in previews" :key="i" :src="src" :alt="`第 ${i + 1} 张`" class="thumb" />
       </span>
@@ -420,6 +478,7 @@ onMounted(async () => {
         点这里拍照或选择试卷图片
         <small>一次最多 8 页，题目跨页、上传顺序乱都能对上</small>
       </span>
+      <span v-if="preparing && !scanning" class="mask">正在准备图片…</span>
       <span v-if="scanning" class="mask">识别中…（多页大约需要 1 分钟）</span>
     </label>
 
@@ -483,6 +542,15 @@ onMounted(async () => {
         </p>
 
         <textarea v-model="d.stem" class="input area" rows="3" placeholder="题干" />
+        <div class="draft-figure">
+          <img v-if="d.figure" :src="d.figure.preview" alt="本题配图预览" />
+          <div class="figure-actions">
+            <button class="btn btn--ghost btn--sm" type="button" :disabled="preparing || importing"
+                    @click="cropDraft = d">{{ d.figure ? '重新裁剪题图' : '从原卷裁剪题图' }}</button>
+            <button v-if="d.figure" class="link-btn small danger" type="button" :disabled="importing"
+                    @click="removeFigure(d)">移除配图</button>
+          </div>
+        </div>
 
         <div v-if="d.type === 'CHOICE' || d.type === 'MULTI'" class="options">
           <label v-for="(o, oi) in d.options" :key="oi" class="option-row">
@@ -504,11 +572,13 @@ onMounted(async () => {
       </article>
 
       <footer class="submit-bar">
-        <button class="btn" type="button" :disabled="importing || !picked.length" @click="importAll">
+        <button class="btn" type="button" :disabled="preparing || importing || !picked.length" @click="importAll">
           {{ importing ? '导入中…' : `导入 ${picked.length} 道到题库` }}
         </button>
       </footer>
     </template>
+    <QuestionFigureCropper v-if="cropDraft" :pages="previews" :initial-page="cropInitialPage"
+                           @apply="applyFigure" @cancel="cropDraft = null" />
   </div>
 </template>
 
@@ -516,6 +586,20 @@ onMounted(async () => {
 .scan {
   max-width: 760px;
 }
+
+.draft-figure {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin: 8px 0 12px;
+}
+.draft-figure img {
+  max-width: 100%;
+  max-height: 260px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+.figure-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 
 .setup {
   display: flex;

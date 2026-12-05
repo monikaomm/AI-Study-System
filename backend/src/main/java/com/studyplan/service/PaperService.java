@@ -551,6 +551,7 @@ public class PaperService {
             KnowledgePoint kp = q == null || q.getKpId() == null ? null : kps.get(q.getKpId());
             return new PaperQuestionView(pq.getQuestionId(), pq.getSeq(), q == null ? null : q.getType(),
                     q == null ? null : q.getStem(), q == null ? null : wrongBook.parseOptions(q.getOptions()),
+                    QuestionImageService.imageUrl(q),
                     q == null ? null : q.getAnswer(), q == null ? null : q.getAnalysis(), q == null ? null : q.getDifficulty(),
                     kp == null ? null : kp.getId(), kp == null ? null : kp.getName(), pq.getScore(),
                     q == null ? null : q.getSource());
