@@ -12,6 +12,7 @@ const router = useRouter()
 const nav = [
   { key: 'classes', to: '/teacher/classes', label: '班级', icon: 'users' },
   { key: 'papers', to: '/teacher/papers', label: '试卷与作业', icon: 'file' },
+  { key: 'exams', to: '/teacher/exams', label: '成绩', icon: 'score' },
   { key: 'analytics', to: '/teacher/analytics', label: '学情', icon: 'chart' },
   { key: 'tools', to: '/teacher/tools', label: '功能', icon: 'grid' },
   { key: 'account', to: '/teacher/account', label: '我的', icon: 'user' },

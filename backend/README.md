@@ -45,6 +45,7 @@ Java 17 + Spring Boot 3.5 + MyBatis-Plus 3.5 + MySQL，鉴权用 JWT，接口文
 | **UC-T-13 教学数据导出** | `/api/teacher/classes/{id}/export/analysis`、`/export/wrong-questions` | 班级学情（概况、薄弱知识点、高频错题、每个学生、建议）与班级错题导出为 CSV（UTF-8 带 BOM，Excel 直接打开，防公式注入）；错题导出与班级错题集合同样的筛选，超过 1 万条 400 `EXPORT_TOO_LARGE`（UC-T-04 E4）；PDF 用学情页"打印 / 导出 PDF" |
 | **UC-T-14 拍照导入试卷（整卷识别）** | `/api/teacher/classes/{id}/questions/paper-scan`、`/questions/batch` | 一次 1~8 页（顺序可乱）：每页并发转写 → 每页单独切题 → 服务端按题号排序去重、校验题号确在该页文字里 → 纯文章页转写作为"阅读材料"仅对照；识别结果不落库，教师勾选确认后走 `batch` 批量入库（≤30 条/次） |
 | **UC-T-15 老师自带 AI Key** | `/api/teacher/ai-config` | GET/PUT/DELETE 自己的 AI 配置（DeepSeek / 通义 / 自定义兼容接口）；密钥 AES-256-GCM 加密入库，接口只回显掩码；不配则走全局 `AI_*`；本接口只影响本人调用 |
+| **UC-T-16 考试成绩录入与预警** | `/api/teacher/classes/{id}/exams`、`/exams/{examId}/scores`、`/stats` | 建考试（同班同科重名 409）、录入表（全班学生 + 已录分数）、批量保存（0~满分、必属本班）、统计与排名（平均/中位数/最高最低/及格率/优秀率/分段分布、同分同名次），预警两类：不及格、比同科目上一场掉 10 分以上；只允许本班任课教师访问 |
 | **UC-C-08 后台管理 / UC-A-01~06** | `/api/admin` | `/overview` 概览；**A-01** 用户列表（角色 / 关键字 / 状态）、详情、启用 / 禁用（不能改自己、不能禁用最后一名管理员，禁用时 `token_version+1` 立即踢下线）；**A-02** 题源审核队列 `question_audit`，通过把 `question.audit_status` 置 2、拒绝置 0，只能审 `PENDING`、拒绝必须写意见；**A-03** 知识点增删改（层级自动推断、防成环、有下级或被引用拒绝删除）；**A-05** 公告按批次广播到指定角色的消息中心（复用 `notification`，`sub_type=ANNOUNCE[-角色]`、`biz_id` 为批次号）并可整批撤回；**A-06** 答疑记录与站内消息的内容审核（`audit_status` 1 正常 / 0 拦截）；**A-04** AI 配置只读展示 `app.ai.*` |
 | 家长首页 | `/api/parent/children` | 已绑定的孩子 |
 | 字典 | `/api/catalog` | 科目、知识点 |
