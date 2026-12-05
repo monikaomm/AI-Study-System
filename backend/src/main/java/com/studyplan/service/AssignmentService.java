@@ -419,7 +419,8 @@ public class AssignmentService {
                     .sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
                     .limit(3).map(e -> new AnswerCount(e.getKey(), e.getValue().intValue())).toList();
             items.add(new ReviewItem(pq.getQuestionId(), pq.getSeq(), q == null ? null : q.getType(), q == null ? null : q.getStem(),
-                    q == null ? null : q.getAnswer(), rs.size(), correct, rate, graded.size(), avg, pendingCnt, wrongAnswers));
+                    QuestionImageService.imageUrl(q), q == null ? null : q.getAnswer(), rs.size(), correct, rate,
+                    graded.size(), avg, pendingCnt, wrongAnswers));
         }
         items.sort(Comparator.comparing(ReviewItem::correctRate, Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparing(ReviewItem::seq));
@@ -452,7 +453,8 @@ public class AssignmentService {
             PaperQuestion pq = pqs.get(r.getQuestionId());
             StudentInfo s = info.get(r.getStudentId());
             return new GradingItem(r.getId(), r.getStudentId(), s == null ? null : s.displayName(), r.getQuestionId(),
-                    pq == null ? 0 : pq.getSeq(), q == null ? null : q.getStem(), q == null ? null : q.getAnswer(),
+                    pq == null ? 0 : pq.getSeq(), q == null ? null : q.getStem(), QuestionImageService.imageUrl(q),
+                    q == null ? null : q.getAnswer(),
                     r.getAnswer(), pq == null ? 0 : pq.getScore(), r.getGradeStatus(), r.getScore(), r.getGradedAt());
         }).toList();
     }

@@ -30,6 +30,11 @@ function release() {
   loaded.value = false
 }
 
+function imageFailed() {
+  release()
+  error.value = '图片无法显示'
+}
+
 watch(() => props.src, load, { immediate: true })
 onBeforeUnmount(() => {
   seq++
@@ -38,7 +43,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <img v-if="url" :src="url" :alt="alt" class="auth-img" :class="{ 'auth-img--in': loaded }" @load="loaded = true" />
+  <img v-if="url" :src="url" :alt="alt" class="auth-img" :class="{ 'auth-img--in': loaded }"
+       @load="loaded = true" @error="imageFailed" />
   <div v-else class="auth-img placeholder">{{ error || '图片加载中…' }}</div>
 </template>
 

@@ -166,6 +166,39 @@ class AssignmentApiTest extends ApiTestBase {
     }
 
     @Test
+    void questionImageIsAvailableInPaperHomeworkAndPracticeViews() throws Exception {
+        jdbc.update("UPDATE question SET image_url = ? WHERE id = 8",
+                "question/1/202612/0123456789abcdef0123456789abcdef.png");
+        String figureUrl = "/api/question-images/8";
+        String teacher = teacherToken();
+        String student = studentToken();
+        JsonNode paper = body(postJson(P + "/generate", teacher, Map.of("clazzId", 1, "kpIds", List.of(8),
+                "count", 1, "difficulty", Map.of(3, 100))).andExpect(status().isOk())).get("data");
+        long homeworkId = paper.get("id").asLong();
+        assertThat(paper.at("/questions/0/questionId").asLong()).isEqualTo(8);
+        assertThat(paper.at("/questions/0/imageUrl").asText()).isEqualTo(figureUrl);
+
+        postJson(P + "/" + homeworkId + "/publish", teacher, publishReq(minuteFromNow(60), Map.of("BASIC", List.of(1L)), true))
+                .andExpect(status().isOk());
+        getWith(S + "/" + homeworkId, student).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.questions[0].imageUrl").value(figureUrl))
+                .andExpect(jsonPath("$.data.questions[0].answer").doesNotExist());
+        postJson(S + "/" + homeworkId + "/submit", student, Map.of("batchNo", "homework-figure", "answers", List.of(answer(8, "B"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].imageUrl").value(figureUrl));
+        postJson(P + "/" + homeworkId + "/withdraw?confirm=true", teacher, Map.of()).andExpect(status().isOk());
+        getWith(S + "/" + homeworkId, student).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.result.items[0].imageUrl").value(figureUrl));
+
+        String practicePath = "/api/student/practice";
+        JsonNode practice = body(postJson(practicePath, student, Map.of("subjectId", 1, "kpId", 8, "count", 4))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.questions[?(@.questionId == 8)].imageUrl").value(figureUrl))).get("data");
+        postJson(practicePath + "/" + practice.get("paperId").asLong() + "/submit", student,
+                Map.of("batchNo", "practice-figure", "answers", List.of(answer(8, "B"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[?(@.questionId == 8)].imageUrl").value(figureUrl));
+    }
+
+    @Test
     void onlyAssignedStudentsSeeHomeworkAndDraftsAreHidden() throws Exception {
         String t = teacherToken();
         long draftId = draft(t, 1).get("id").asLong();

@@ -87,7 +87,7 @@ public class AnswerSheetService {
                 .map(pq -> {
                     Question q = sheet.questions().get(pq.getQuestionId());
                     return new QuestionView(q.getId(), pq.getSeq(), q.getType(), q.getStem(),
-                            wrongBook.parseOptions(q.getOptions()), q.getImageUrl(), pq.getScore());
+                            wrongBook.parseOptions(q.getOptions()), QuestionImageService.imageUrl(q), pq.getScore());
                 })
                 .toList();
     }
@@ -154,7 +154,7 @@ public class AnswerSheetService {
             if (r == null) {
                 removed++;
                 items.add(new ResultItem(pq.getQuestionId(), pq.getSeq(), q == null ? null : q.getType(),
-                        q == null ? null : q.getStem(), null, null, false, null, null, "REMOVED", null, pq.getScore(), null));
+                        q == null ? null : q.getStem(), null, null, null, false, null, null, "REMOVED", null, pq.getScore(), null));
                 continue;
             }
             String verdict = verdictOf(r);
@@ -172,8 +172,8 @@ public class AnswerSheetService {
             }
             boolean inWrongBook = "WRONG".equals(verdict) || "PARTIAL".equals(verdict);
             items.add(new ResultItem(q.getId(), pq.getSeq(), q.getType(), q.getStem(), wrongBook.parseOptions(q.getOptions()),
-                    r.getAnswer(), r.getIsUncertain() == 1, q.getAnswer(), q.getAnalysis(), verdict, r.getScore(),
-                    pq.getScore(), inWrongBook ? wrongIds.get(q.getId()) : null));
+                    QuestionImageService.imageUrl(q), r.getAnswer(), r.getIsUncertain() == 1, q.getAnswer(), q.getAnalysis(),
+                    verdict, r.getScore(), pq.getScore(), inWrongBook ? wrongIds.get(q.getId()) : null));
         }
         return new ResultView(sheet.paper().getId(), total, score, correct, partial, wrong, unanswered, pending, removed,
                 duplicate, items);

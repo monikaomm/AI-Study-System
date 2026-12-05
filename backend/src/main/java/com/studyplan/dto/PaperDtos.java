@@ -36,7 +36,7 @@ public final class PaperDtos {
     }
 
     /** 教师看到的题目：含答案、解析、难度、知识点、分值 */
-    public record PaperQuestionView(Long questionId, int seq, String type, String stem, List<String> options,
+    public record PaperQuestionView(Long questionId, int seq, String type, String stem, List<String> options, String imageUrl,
                                     String answer, String analysis, Integer difficulty, Long kpId, String kpName,
                                     int score, String source) {
     }

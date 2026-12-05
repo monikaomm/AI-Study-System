@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { showConfirmDialog } from 'vant'
+import AuthImage from '@/components/AuthImage.vue'
 import { TYPE_LABEL } from '@/utils/format'
 
 /**
@@ -79,6 +80,7 @@ async function submit() {
           <span class="muted small">{{ q.score }} 分</span>
         </div>
         <p class="stem">{{ q.stem }}</p>
+        <AuthImage v-if="q.imageUrl" :src="q.imageUrl" :alt="`第 ${q.seq} 题题图`" class="question-image" />
 
         <div v-if="q.type === 'CHOICE' || q.type === 'MULTI'" class="options">
           <button

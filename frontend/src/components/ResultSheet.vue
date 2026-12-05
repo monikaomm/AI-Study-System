@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import AuthImage from '@/components/AuthImage.vue'
 import { TYPE_LABEL } from '@/utils/format'
 
 /**
@@ -53,6 +54,7 @@ const summary = computed(() => {
           <span class="muted small pts">{{ it.score ?? '—' }} / {{ it.fullScore }}</span>
         </div>
         <p class="stem">{{ it.stem }}</p>
+        <AuthImage v-if="it.imageUrl" :src="it.imageUrl" :alt="`第 ${it.seq} 题题图`" class="question-image" />
         <ul v-if="it.options?.length" class="opts muted small">
           <li v-for="(o, i) in it.options" :key="i">{{ o }}</li>
         </ul>
