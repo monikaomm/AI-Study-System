@@ -111,6 +111,8 @@ function switchMode(m) {
 async function demoLogin() {
   if (submitting.value) return
   mode.value = 'password'
+  // 登录读的是 account 字段（手机号或邮箱都填这里），phone 只有注册时才用
+  form.account = currentRole.value.demo
   form.phone = currentRole.value.demo
   form.password = 'Test1234'
   error.value = ''
@@ -195,6 +197,19 @@ function validate() {
   return !error.value
 }
 
+/**
+ * 身份选择与实际账号角色对不上时，清掉登录态并提示切换，
+ * 不能让"选了教师却用学生账号"直接进学生端。
+ */
+function roleMatches() {
+  const actual = auth.user?.role
+  if (!actual || actual === form.role) return true
+  const label = ROLES.find((r) => r.value === actual)?.label || actual
+  auth.clear()
+  error.value = `这是${label}账号，请把上面的身份切换为「${label}」再登录`
+  return false
+}
+
 function goHome() {
   // 只接受站内路径：以 / 开头，但不能是 //host 或 /\host 这种会被浏览器当成外站的写法
   const r = route.query.redirect
@@ -233,6 +248,8 @@ async function submit() {
     } else {
       if (mode.value === 'password') await auth.login(form.account.trim(), form.password)
       else await auth.loginBySms(form.phone, form.code)
+      // 上面选的身份必须和账号真实角色一致，否则会"选教师却进了学生端"
+      if (!roleMatches()) return
       goHome()
     }
   } catch (e) {
