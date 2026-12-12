@@ -47,6 +47,7 @@ const notice = ref('')
 const submitting = ref(false)
 const countdown = ref(0)
 const countdownScene = ref('')
+const countdownAccount = ref('')
 let timer = null
 
 const PASSWORD_RE = /^(?=.*[A-Za-z])(?=.*\d)\S{8,20}$/
@@ -64,7 +65,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', syncArt))
 
 const scene = computed(() => ({ login: 'LOGIN', register: 'REGISTER', reset: 'RESET' })[view.value])
 const usesCode = computed(() => view.value !== 'login' || mode.value === 'sms')
-const waiting = computed(() => countdown.value > 0 && countdownScene.value === scene.value)
+const waiting = computed(() => countdown.value > 0 && countdownScene.value === scene.value && countdownAccount.value === currentAccount())
 const submitText = computed(() => {
   if (submitting.value) return '提交中…'
   return { login: '登录', register: '注册并登录', reset: '重置密码' }[view.value]
@@ -123,6 +124,10 @@ async function demoLogin() {
 /** 登录时账号可能是手机号也可能是邮箱 */
 function validAccountForLogin() {
   const a = form.account.trim()
+  if (mode.value === 'sms' && !PHONE_RE.test(a)) {
+    error.value = '短信登录请填写手机号，邮箱请使用密码登录'
+    return false
+  }
   if (!a) {
     error.value = '请输入手机号或邮箱'
     return false
@@ -156,15 +161,21 @@ function currentAccount() {
   return channel.value === 'email' ? form.email.trim().toLowerCase() : form.phone
 }
 
+const sending = ref(false)
 async function sendCode() {
+  if (sending.value || waiting.value) return
   error.value = ''
-  if (!validTarget() || waiting.value) return
-  const byEmail = channel.value === 'email'
+  if (view.value === 'login' ? !validAccountForLogin() : !validTarget()) return
+  const target = currentAccount()
+  const purpose = scene.value
+  sending.value = true
   try {
-    const r = byEmail
-      ? await auth.sendEmailCode(form.email.trim().toLowerCase(), scene.value)
-      : await auth.sendCode(form.phone, scene.value)
+    const r = target.includes('@')
+      ? await auth.sendEmailCode(target, purpose)
+      : await auth.sendCode(target, purpose)
+    if (purpose !== scene.value || target !== currentAccount()) return
     clearInterval(timer)
+    countdownAccount.value = target
     countdownScene.value = scene.value
     countdown.value = r.resendSeconds || 60
     timer = setInterval(() => {
@@ -179,6 +190,8 @@ async function sendCode() {
     }
   } catch (e) {
     error.value = e.message
+  } finally {
+    sending.value = false
   }
 }
 
@@ -218,6 +231,7 @@ function goHome() {
 }
 
 async function submit() {
+  if (submitting.value) return
   error.value = ''
   if (!validate()) return
   submitting.value = true
@@ -247,7 +261,7 @@ async function submit() {
       goView('login', true)
     } else {
       if (mode.value === 'password') await auth.login(form.account.trim(), form.password)
-      else await auth.loginBySms(form.phone, form.code)
+      else await auth.loginBySms(currentAccount(), form.code)
       // 上面选的身份必须和账号真实角色一致，否则会"选教师却进了学生端"
       if (!roleMatches()) return
       goHome()
@@ -296,7 +310,7 @@ onBeforeUnmount(() => clearInterval(timer))
 
         <div v-if="view === 'login'" v-ink class="modes" role="tablist">
           <button type="button" role="tab" :aria-selected="mode === 'password'" :class="{ on: mode === 'password' }" @click="switchMode('password')">密码登录</button>
-          <button type="button" role="tab" :aria-selected="mode === 'sms'" :class="{ on: mode === 'sms' }" @click="switchMode('sms')">验证码登录</button>
+          <button type="button" role="tab" :aria-selected="mode === 'sms'" :class="{ on: mode === 'sms' }" @click="switchMode('sms')">短信登录</button>
         </div>
         <div v-else class="form-head">
           <h2 class="serif">{{ view === 'register' ? currentRole.label + '注册' : '找回密码' }}</h2>
@@ -305,8 +319,8 @@ onBeforeUnmount(() => clearInterval(timer))
 
         <!-- 登录：一个输入框，手机号和邮箱都认 -->
         <label v-if="view === 'login'" class="field">
-          <span class="label">手机号 / 邮箱</span>
-          <input v-model.trim="form.account" type="text" autocomplete="username" placeholder="手机号或邮箱" />
+          <span class="label">{{ mode === 'sms' ? '手机号' : '手机号 / 邮箱' }}</span>
+          <input v-model.trim="form.account" type="text" autocomplete="username" :placeholder="mode === 'sms' ? '11 位手机号' : '手机号或邮箱'" />
         </label>
 
         <!-- 注册 / 找回密码：先选用哪种方式接收验证码 -->
@@ -331,8 +345,8 @@ onBeforeUnmount(() => clearInterval(timer))
               <span class="label">验证码</span>
               <span class="row">
                 <input v-model.trim="form.code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 位数字" />
-                <button type="button" class="link-btn small" :disabled="waiting" @click="sendCode">
-                  {{ waiting ? countdown + ' 秒后重发' : '获取验证码' }}
+                <button type="button" class="link-btn small" :disabled="waiting || sending" @click="sendCode">
+                  {{ sending ? '发送中…' : waiting ? countdown + ' 秒后重发' : '获取验证码' }}
                 </button>
               </span>
             </label>
@@ -403,8 +417,8 @@ onBeforeUnmount(() => clearInterval(timer))
   background: var(--sheet);
 
   /* 跟参考页同一套尺寸变量，取值按本项目的纸墨基调收紧 */
-  --r: 4px;
-  --r-lg: 6px;
+  --r: 10px;
+  --r-lg: 18px;
   --ink-45: var(--ink-3);
   --ink-25: #A8A399;
   --rule-soft: #EDE8DE;
@@ -798,4 +812,9 @@ onBeforeUnmount(() => clearInterval(timer))
     margin-bottom: 22px;
   }
 }
+.login-card { background:rgba(255,255,255,.96); box-shadow:0 18px 56px #173c3010; backdrop-filter:none; -webkit-backdrop-filter:none }
+.login-submit { background:var(--accent); border-radius:var(--r) }
+.login-submit:hover { background:var(--accent-strong) }
+.brand-rule { height:3px; background:var(--accent) }
+@media (min-width:1024px) { .brand-mark { font-size:32px; letter-spacing:.15em } }
 </style>

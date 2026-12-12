@@ -18,7 +18,14 @@ const error = ref('')
 
 watch(subjectId, async (v) => {
   kpId.value = ''
-  kps.value = v ? kpOptions(await catalog.loadKps(v)) : []
+  kps.value = []
+  if (!v) return
+  try {
+    const list = await catalog.loadKps(v)
+    if (subjectId.value === v) kps.value = kpOptions(list)
+  } catch (e) {
+    if (subjectId.value === v) showToast(e.message)
+  }
 })
 
 function step(d) {

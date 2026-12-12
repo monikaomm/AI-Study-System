@@ -628,3 +628,21 @@ button {
 .van-tabbar .slide-pill {
   background: var(--accent-wash-2);
 }
+
+
+/* 各角色共享的导航、焦点与按钮状态 */
+#app .side { overflow-y:auto; overscroll-behavior:contain }
+#app .side .nav.on { background:var(--accent-wash); color:var(--accent-strong); font-weight:600 }
+#app .side .nav { min-height:42px; border-radius:9px }
+#app .side .brand::before {
+  content:''; display:inline-block; width:14px; height:19px; margin-right:10px;
+  background:var(--accent); clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%);
+}
+.btn:not(.btn--danger,.btn--ghost) { background:var(--accent); border-color:var(--accent) }
+.btn:not(.btn--danger,.btn--ghost):enabled:hover { background:var(--accent-strong) }
+:where(a,button,input,textarea,select):focus-visible {
+  outline:2px solid var(--accent); outline-offset:3px;
+}
+@media (prefers-reduced-motion:reduce) {
+  #app *, #app *::before, #app *::after { transition-duration:0s !important; animation-duration:1ms !important }
+}

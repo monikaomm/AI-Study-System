@@ -1,26 +1,22 @@
-/*
- * 设计基调：作业本与红笔批改。
- * 纸色背景 + 墨色文字 + 一个克制的墨绿主色；红色只当"批改记号"用（错的答案、错误提示、需要注意的数字），不当装饰色。
- * 不用渐变、阴影光晕、胶囊形；圆角统一 4px，分隔用细线（像本子的横格线）。
- */
+/* 松墨绿、浅灰纸面与朱红批注。 */
 :root {
   /* 纸 */
-  --paper: #FAF8F4;        /* 页面底色：偏暖的米白 */
-  --paper-sunk: #F2EEE5;   /* 凹下去的区域：输入框底、进度条底 */
-  --sheet: #FFFDF9;        /* 卡片 / 面板：比底色略白，像夹在本子里的一张纸 */
-  --rule: #E5DFD2;         /* 细分隔线：横格线 */
-  --rule-strong: #D3CAB7;  /* 稍重的线：输入框下划线、表格外框 */
+  --paper: #F5F7F5;        /* 页面底色：浅灰绿 */
+  --paper-sunk: #ECF1ED;   /* 凹下去的区域：输入框底、进度条底 */
+  --sheet: #FFFFFF;        /* 卡片 / 面板：比底色略白，像夹在本子里的一张纸 */
+  --rule: #DFE6E1;         /* 细分隔线：横格线 */
+  --rule-strong: #C1CEC6;  /* 稍重的线：输入框下划线、表格外框 */
 
   /* 墨 */
-  --ink: #1E2420;          /* 正文：带一点绿的近黑，比纯黑柔和 */
-  --ink-2: #4B524D;        /* 次要文字 */
-  --ink-3: #7D827B;        /* 提示、日期、单位 */
+  --ink: #172F2B;          /* 正文：带一点绿的近黑，比纯黑柔和 */
+  --ink-2: #415C54;        /* 次要文字 */
+  --ink-3: #5E706A;        /* 提示、日期、单位 */
 
   /* 主色：墨绿（钢笔墨水） */
-  --accent: #2F6B57;
-  --accent-strong: #265646;
-  --accent-wash: #E8EFEA;
-  --accent-wash-2: #DCE7E0;  /* 再深一档：底栏这类小面积上用，太淡会看不出来 */
+  --accent: #146953;
+  --accent-strong: #0E503F;
+  --accent-wash: #E4F3EB;
+  --accent-wash-2: #CFE9D9;  /* 再深一档：底栏这类小面积上用，太淡会看不出来 */
 
   /* 红笔：只用于批改记号 */
   --red: #C0472B;
@@ -30,7 +26,7 @@
   --font-sans: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
   --font-serif: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
 
-  --radius: 4px;
+  --radius: 10px;
 
   /* 动效：短、柔、只做位移和颜色过渡，不弹跳不闪烁 */
   --dur: 0.2s;             /* 选中态颜色 / 边框切换 */
