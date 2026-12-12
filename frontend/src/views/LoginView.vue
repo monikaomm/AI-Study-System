@@ -417,8 +417,8 @@ onBeforeUnmount(() => clearInterval(timer))
   background: var(--sheet);
 
   /* 跟参考页同一套尺寸变量，取值按本项目的纸墨基调收紧 */
-  --r: 10px;
-  --r-lg: 18px;
+  --r: 4px;
+  --r-lg: 6px;
   --ink-45: var(--ink-3);
   --ink-25: #A8A399;
   --rule-soft: #EDE8DE;
@@ -813,8 +813,8 @@ onBeforeUnmount(() => clearInterval(timer))
   }
 }
 .login-card { background:rgba(255,255,255,.96); box-shadow:0 18px 56px #173c3010; backdrop-filter:none; -webkit-backdrop-filter:none }
-.login-submit { background:var(--accent); border-radius:var(--r) }
-.login-submit:hover { background:var(--accent-strong) }
-.brand-rule { height:3px; background:var(--accent) }
+.login-submit { background:var(--ink); border-radius:var(--r) }
+.login-submit:hover { background:#0F2420 }
+.brand-rule { height:3px; background:var(--ink) }
 @media (min-width:1024px) { .brand-mark { font-size:32px; letter-spacing:.15em } }
 </style>

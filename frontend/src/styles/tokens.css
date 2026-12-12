@@ -26,7 +26,7 @@
   --font-sans: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
   --font-serif: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
 
-  --radius: 10px;
+  --radius: 4px;
 
   /* 动效：短、柔、只做位移和颜色过渡，不弹跳不闪烁 */
   --dur: 0.2s;             /* 选中态颜色 / 边框切换 */

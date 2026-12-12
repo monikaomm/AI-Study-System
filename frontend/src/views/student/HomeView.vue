@@ -573,17 +573,17 @@ function logout() {
   }
 .landscape {
   position:relative; isolation:isolate; overflow:hidden; background:#124c41;
-  padding:clamp(18px,3vw,30px); border-radius:18px; color:white; margin-bottom:16px;
+  padding:clamp(18px,3vw,30px); border-radius:var(--radius); color:white; margin-bottom:16px;
 }
 .landscape > svg { position:absolute; right:0; top:0; height:100%; width:min(100%,480px); z-index:-2 }
 .landscape::after { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,#124c41 max(30%,100% - 480px),transparent 88%) }
 .landscape strong { display:block; font-size:clamp(18px,2.5vw,25px); margin-bottom:16px }
-.landscape a { display:inline-flex; align-items:center; gap:7px; color:#103e36; font-weight:600; background:#fff; padding:10px 15px; border-radius:10px; font-size:14px }
+.landscape a { display:inline-flex; align-items:center; gap:7px; color:#103e36; font-weight:600; background:#fff; padding:10px 15px; border-radius:var(--radius); font-size:14px }
 .head>div { min-width:0; overflow-wrap:anywhere }
 .head-actions { flex-shrink:0 }
 .retry { color:var(--red); font-size:14px }
-.grid { overflow:hidden; border-radius:14px }
-.cell svg { box-sizing:content-box; padding:10px; border-radius:14px; background:var(--accent-wash) }
+.grid { overflow:hidden; border-radius:var(--radius) }
+.cell svg { box-sizing:content-box; padding:10px; border-radius:var(--radius); background:var(--accent-wash) }
 .cell:nth-child(2) svg { color:#9b5427; background:#fff0db }
 .cell:nth-child(3) svg { color:#375d98; background:#e8f0fc }
 .cell:nth-child(4) svg { color:#894560; background:#fae9ed }
