@@ -13,6 +13,8 @@ const router = useRouter()
 const day = today()
 
 const loading = ref(true)
+const unavailable = ref([])
+const starting = ref(false)
 const plan = ref(null)
 const growth = ref(null)
 const stats = ref(null)
@@ -37,7 +39,9 @@ const actions = [
   { label: '我的作业', icon: 'clipboard', to: '/student/assignments' },
 ]
 
-onMounted(async () => {
+onMounted(refresh)
+async function refresh() {
+  loading.value = true
   http.get('/student/growth').then((g) => (growth.value = g)).catch(() => {})
   // 几个接口并行取；某一块失败不影响其他块
   const [p, s, w, a, r, c, b] = await Promise.allSettled([
@@ -58,17 +62,23 @@ onMounted(async () => {
   bindings.value = b.status === 'fulfilled' ? b.value : null
   const failed = [p, s, w, a, r].find((x) => x.status === 'rejected' && x.reason?.status !== 401)
   if (failed) showToast(failed.reason.message)
+  unavailable.value = [p, s, w, a, r, c, b].flatMap((res, i) =>
+    res.status === 'rejected' ? [['学习方案','错题统计','弱项分析','作业','最近错题','班级','家长绑定'][i]] : [])
   loading.value = false
-})
+}
 
 /** 练习任务直接按任务的知识点与题量出题；复习任务去方案页打卡 */
 async function startTask(t) {
+  if (starting.value) return
   if (t.taskType === 'REVIEW') return router.push('/student/plan')
+  starting.value = true
   try {
     const paper = await http.post(`/student/plan-tasks/${t.id}/practice`)
-    router.push(`/student/practice/${paper.paperId}`)
+    await router.push(`/student/practice/${paper.paperId}`)
   } catch (e) {
     showToast(e.message)
+  } finally {
+    starting.value = false
   }
 }
 
@@ -94,6 +104,31 @@ function logout() {
         </button>
       </span>
     </header>
+    <section class="landscape" aria-label="学习概览">
+      <svg viewBox="0 0 480 160" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+        <circle cx="386" cy="57" r="31" fill="#ffe0a0"/>
+        <path fill="#87b99e" d="M0 140 Q110 69 208 93 T370 85 Q417 50 480 56V160H0Z"/>
+        <path fill="#4b947e" d="M0 98 Q90 65 215 116 T399 102 Q445 74 480 83V160H0Z"/>
+        <path fill="#256c5d" d="M0 125 Q80 88 222 132 T417 127 Q455 110 480 106V160H0Z"/>
+        <path fill="none" stroke="#f4d497" stroke-width="3" d="M283 161 Q362 138 332 130 T344 113 Q392 103 371 97"/>
+        <path d="M298 45l8 4 8-7m6-10 6 3 6-5" stroke="#e7f8e9" stroke-width="2" fill="none"/>
+      </svg>
+      <strong>{{ loading ? '今日学习' : pendingHomework.length ? '待完成作业 · ' + pendingHomework.length + ' 份' : plan ? '本周进度 · ' + progress + '%' : '今日学习' }}</strong>
+      <router-link :to="pendingHomework.length ? '/student/assignments' : '/student/qa'">
+        <AppIcon :name="pendingHomework.length ? 'clipboard' : 'chat'" :size="18" />
+        {{ pendingHomework.length ? '查看作业' : '拍题问 AI' }}
+      </router-link>
+    </section>
+    <p v-if="unavailable.length" class="retry" role="alert">{{ unavailable.join('、') }}加载失败
+      <button type="button" class="link-btn" :disabled="loading" @click="refresh">重新加载</button>
+    </p>
+    <nav class="grid" aria-label="常用功能">
+      <router-link v-for="a in actions" :key="a.to" :to="a.to" class="cell">
+        <AppIcon :name="a.icon" :size="24" />
+        <span>{{ a.label }}</span>
+      </router-link>
+    </nav>
+
     <div class="cols">
 
     <!-- 今天的任务（学习方案） -->
@@ -103,6 +138,7 @@ function logout() {
         <router-link v-if="plan" class="more" to="/student/plan">本周方案</router-link>
       </h2>
       <div v-if="loading" class="sheet placeholder muted">加载中…</div>
+      <p v-else-if="unavailable.includes('学习方案')" class="sheet muted">暂时无法显示学习方案</p>
       <div v-else-if="!plan" class="sheet empty">
         <p>还没有本周的学习方案。</p>
         <p class="muted">方案按你的薄弱知识点生成，每天几道题。</p>
@@ -126,21 +162,13 @@ function logout() {
                 <template v-if="t.taskType === 'PRACTICE' && t.doneCnt"> · 已做 {{ t.doneCnt }}</template>
               </span>
             </span>
-            <button v-if="t.status !== 2" class="link-btn" type="button" @click="startTask(t)">开始</button>
+            <button v-if="t.status !== 2" class="link-btn" type="button" :disabled="starting" @click="startTask(t)">开始</button>
             <span v-else class="muted small">已完成</span>
           </li>
         </ul>
         <p v-else class="muted rest">今天没有安排任务。</p>
       </div>
     </section>
-
-    <!-- 常用入口：细线分隔的四格，不做成卡片 -->
-    <nav class="grid" aria-label="常用功能">
-      <router-link v-for="a in actions" :key="a.to" :to="a.to" class="cell">
-        <AppIcon :name="a.icon" :size="24" />
-        <span>{{ a.label }}</span>
-      </router-link>
-    </nav>
 
     <!-- 有家长发来绑定申请：放在显眼处，24 小时内不确认就失效 -->
     <router-link v-if="pendingBind.length" to="/student/parents" class="join-row">
@@ -185,6 +213,7 @@ function logout() {
         <router-link class="more" to="/student/analysis">完整分析</router-link>
       </h2>
       <div v-if="loading" class="sheet placeholder muted">加载中…</div>
+      <p v-else-if="unavailable.includes('弱项分析')" class="sheet muted">暂时无法显示弱项分析</p>
       <div v-else-if="!weak?.weakPoints?.length" class="sheet empty">
         <p>{{ weak?.hasData ? '目前没有明显的薄弱点。' : '还没有做题记录。' }}</p>
         <p class="muted">同一个知识点累计错 3 次，会出现在这里。</p>
@@ -210,6 +239,7 @@ function logout() {
         <router-link v-if="stats" class="more" to="/student/wrong-book">错题本 · 共 {{ stats.total }} 道</router-link>
       </h2>
       <div v-if="loading" class="sheet placeholder muted">加载中…</div>
+      <p v-else-if="unavailable.includes('最近错题')" class="sheet muted">暂时无法显示最近错题</p>
       <div v-else-if="!recent.length" class="sheet empty">
         <p>错题本还是空的。</p>
         <p class="muted">做题答错会自动收进来，也可以拍照录入。</p>
@@ -541,4 +571,23 @@ function logout() {
       margin-bottom: 24px;
     }
   }
+.landscape {
+  position:relative; isolation:isolate; overflow:hidden; background:#124c41;
+  padding:clamp(18px,3vw,30px); border-radius:18px; color:white; margin-bottom:16px;
+}
+.landscape > svg { position:absolute; right:0; top:0; height:100%; width:min(100%,480px); z-index:-2 }
+.landscape::after { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,#124c41 max(30%,100% - 480px),transparent 88%) }
+.landscape strong { display:block; font-size:clamp(18px,2.5vw,25px); margin-bottom:16px }
+.landscape a { display:inline-flex; align-items:center; gap:7px; color:#103e36; font-weight:600; background:#fff; padding:10px 15px; border-radius:10px; font-size:14px }
+.head>div { min-width:0; overflow-wrap:anywhere }
+.head-actions { flex-shrink:0 }
+.retry { color:var(--red); font-size:14px }
+.grid { overflow:hidden; border-radius:14px }
+.cell svg { box-sizing:content-box; padding:10px; border-radius:14px; background:var(--accent-wash) }
+.cell:nth-child(2) svg { color:#9b5427; background:#fff0db }
+.cell:nth-child(3) svg { color:#375d98; background:#e8f0fc }
+.cell:nth-child(4) svg { color:#894560; background:#fae9ed }
+@media (min-width:680px) {
+  .cell { flex-direction:row; justify-content:center; gap:12px; font-size:15px; font-weight:600 }
+}
 </style>

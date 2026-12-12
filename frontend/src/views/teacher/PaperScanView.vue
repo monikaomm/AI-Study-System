@@ -21,7 +21,6 @@ const clazzId = ref(null)
 const subjectId = ref(null)
 const kps = ref([])
 
-const files = ref([])
 const previews = ref([])
 const preparing = ref(false)
 const scanning = ref(false)
@@ -193,9 +192,10 @@ function mergeUp(i) {
 /** 一题被切断了：按题干里的题号再切一次（中英文题号都认） */
 function splitDraft(i) {
   const d = drafts.value[i]
-  const parts = d.stem
-    .split(/\n?(?=\s*(?:[（(]?\d{1,2}[)）.、]|[一二三四五六七八九十]+[、.])\s*\S)/)
-    .map((s) => s.trim())
+  // 仅在行首或空白后的完整题号处切分，避免把 12. 拆成 1 和 2.，或把 3.14 当题号。
+  const parts = d.stem.trim()
+    .split(/\s+(?=(?:[（(]\d{1,3}[)）]|\d{1,3}(?:[)）、]|\.(?!\d))|[一二三四五六七八九十]+[、.])\s*\S)/)
+    .map(s => s.trim())
     .filter(Boolean)
   if (parts.length < 2) {
     error.value = '这一题里没找到第二个题号，拆不开；可以手动复制成两道'
@@ -237,22 +237,34 @@ function resetResults() {
   error.value = ''
 }
 
+const locked = computed(() => scanning.value || preparing.value || importing.value)
 async function loadKps() {
-  if (!subjectId.value) {
-    kps.value = []
-    return
+  const id = subjectId.value
+  kps.value = []
+  if (!id) return
+  try {
+    const list = await catalog.loadKps(id)
+    if (id === subjectId.value) kps.value = list
+  } catch (e) {
+    if (id === subjectId.value) error.value = e.message
   }
-  kps.value = await catalog.loadKps(subjectId.value)
 }
 
 function onSubjectChange() {
+  for (const d of drafts.value) d.kpId = null
   loadKps()
+}
+
+function onClassChange() {
+  if (!clazz.value?.subjectId || clazz.value.subjectId === subjectId.value) return
+  subjectId.value = clazz.value.subjectId
+  onSubjectChange()
 }
 
 async function onPick(event) {
   const list = [...(event.target.files || [])]
   event.target.value = ''
-  if (!list.length) return
+  if (locked.value || !clazzId.value || !list.length) return
   const bad = list.find((f) => !/^image\/(jpeg|png|webp)$/.test(f.type))
   if (bad) {
     error.value = '只支持 jpg / png / webp 图片'
@@ -262,6 +274,7 @@ async function onPick(event) {
     error.value = `一次最多 ${MAX_PAGES} 页，多了请分两次`
     return
   }
+  if (drafts.value.length && !window.confirm('识别成功后会替换当前未导入的题目和修改，继续吗？')) return
   preparing.value = true
   const prepared = []
   try {
@@ -273,28 +286,27 @@ async function onPick(event) {
       }
     }
     if (disposed) return
-    previews.value.forEach((url) => URL.revokeObjectURL(url))
-    files.value = prepared
-    // 裁剪使用未压缩的原卷，保留几何图和小字的细节。
-    previews.value = list.map((f) => URL.createObjectURL(f))
-    await scan()
+    await scan(prepared, list)
   } finally {
     preparing.value = false
   }
 }
 
-async function scan() {
-  if (!files.value.length || !clazzId.value) {
-    error.value = '请先选择班级和图片'
-    return
-  }
+async function scan(prepared, originals) {
   scanning.value = true
-  resetResults()
+  error.value = ''
   try {
     const fd = new FormData()
-    for (const f of files.value) fd.append('files', f)
+    for (const f of prepared) fd.append('files', f)
     const res = await http.upload(`/teacher/classes/${clazzId.value}/questions/paper-scan`, fd)
     if (disposed) return
+    if (!res.questions?.length && drafts.value.length) {
+      error.value = '新图片未识别出题目，已保留原先的试题。'
+      return
+    }
+    resetResults()
+    previews.value.forEach(url => URL.revokeObjectURL(url))
+    previews.value = originals.map(f => URL.createObjectURL(f))
     notice.value = res.notice || ''
     pages.value = res.pages || []
     materials.value = res.materials || []
@@ -338,6 +350,15 @@ function toggleAll(on) {
 }
 
 async function importAll() {
+  if (locked.value) return
+  if (picked.value.length > 30) {
+    error.value = '每批最多导入 30 道，未选题目会保留，可继续导入。'
+    return
+  }
+  if (picked.value.some(d => !d.stem.trim())) {
+    error.value = '请补齐已选题目的题干'
+    return
+  }
   if (!picked.value.length) {
     error.value = '请至少勾选一道题'
     return
@@ -375,6 +396,12 @@ async function importAll() {
       return hasFigures ? http.upload(path, questionImportForm(rows, figures)) : http.post(path, rows)
     }, ['DUPLICATE_STEM'], { title: '有相同题干', confirmText: '保留并导入' })
     if (created === undefined) return
+    selected.forEach(removeFigure)
+    drafts.value = drafts.value.filter(d => !selected.includes(d))
+    if (drafts.value.length) {
+      notice.value = `已导入 ${created.length} 道，剩余 ${drafts.value.length} 道可继续勾选。`
+      return
+    }
     router.push({ path: '/teacher/questions', query: { clazzId: classId, imported: created.length } })
   } catch (e) {
     error.value = e.message
@@ -413,6 +440,7 @@ onBeforeUnmount(() => {
     <header class="page-head">
       <div>
         <h1 class="serif">拍照导入试卷</h1>
+        <p class="muted small">选择班级与科目 → 上传试卷 → 核对题目 → 导入班级题库</p>
       </div>
       <button class="btn btn--ghost btn--sm" type="button" @click="router.push('/teacher/questions')">返回题库</button>
     </header>
@@ -420,17 +448,17 @@ onBeforeUnmount(() => {
     <section class="setup">
       <label class="inline">
         <span>班级</span>
-        <select v-model="clazzId" class="input">
+        <select v-model="clazzId" :disabled="locked" @change="onClassChange" class="input">
           <option v-for="c in classes" :key="c.id" :value="c.id">{{ c.name }}</option>
         </select>
       </label>
       <label class="inline">
         <span>科目</span>
-        <select v-model="subjectId" class="input" @change="onSubjectChange">
+        <select v-model="subjectId" :disabled="locked" class="input" @change="onSubjectChange">
           <option v-for="s in catalog.subjects" :key="s.id" :value="s.id">{{ s.name }}</option>
         </select>
       </label>
-      <span class="hint">可以一次选多页，顺序乱了也没关系</span>
+      <span class="hint">{{ clazzId ? '请核对班级和科目，再选择图片' : '请先创建或加入班级' }}</span>
     </section>
 
     <section class="ai-box">
@@ -469,21 +497,21 @@ onBeforeUnmount(() => {
     </section>
 
     <label class="drop" :class="{ busy: scanning || preparing }">
-      <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden
-             :disabled="scanning || preparing || importing" @change="onPick" />
+      <input type="file" accept="image/jpeg,image/png,image/webp" multiple class="scan-input" aria-label="选择试卷图片"
+             :disabled="locked || !clazzId" @change="onPick" />
       <span v-if="previews.length" class="thumbs">
         <img v-for="(src, i) in previews" :key="i" :src="src" :alt="`第 ${i + 1} 张`" class="thumb" />
       </span>
       <span v-else class="drop-text">
         点这里拍照或选择试卷图片
-        <small>一次最多 8 页，题目跨页、上传顺序乱都能对上</small>
+        <small>最多 8 页 · 识别后请核对页序和跨页题目</small>
       </span>
       <span v-if="preparing && !scanning" class="mask">正在准备图片…</span>
       <span v-if="scanning" class="mask">识别中…（多页大约需要 1 分钟）</span>
     </label>
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <p v-else-if="notice" class="notice">{{ notice }}</p>
+    <p v-else-if="!error && notice" class="notice">{{ notice }}</p>
 
     <section v-if="pages.length" class="order">
       <span class="muted small">卷面页序</span>
@@ -503,10 +531,11 @@ onBeforeUnmount(() => {
       </article>
     </section>
 
-    <template v-if="drafts.length">
+    <div v-if="drafts.length" :inert="locked">
       <section class="bar">
         <span class="muted small">识别到 {{ drafts.length }} 道，已选 {{ picked.length }} 道</span>
         <span class="bar-actions">
+          <button v-if="drafts.length > 30" class="link-btn small" type="button" @click="drafts.forEach((d, i) => d.selected = i < 30)">选前 30 道</button>
           <button class="link-btn small" type="button" @click="toggleAll(true)">全选</button>
           <button class="link-btn small" type="button" @click="toggleAll(false)">全不选</button>
         </span>
@@ -572,11 +601,13 @@ onBeforeUnmount(() => {
       </article>
 
       <footer class="submit-bar">
-        <button class="btn" type="button" :disabled="preparing || importing || !picked.length" @click="importAll">
+        <p v-if="error" class="error">{{ error }}</p>
+        <span v-if="picked.length > 30" class="small" role="alert">每批最多 30 道，未选题目会保留</span>
+        <button class="btn" type="button" :disabled="picked.length > 30 || preparing || importing || !picked.length" @click="importAll">
           {{ importing ? '导入中…' : `导入 ${picked.length} 道到题库` }}
         </button>
       </footer>
-    </template>
+    </div>
     <QuestionFigureCropper v-if="cropDraft" :pages="previews" :initial-page="cropInitialPage"
                            @apply="applyFigure" @cancel="cropDraft = null" />
   </div>
@@ -584,7 +615,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .scan {
-  max-width: 760px;
+  max-width: 920px;
 }
 
 .draft-figure {
@@ -949,4 +980,12 @@ onBeforeUnmount(() => {
   color: var(--ink-2);
   font-size: 13px;
 }
+.drop { background:var(--accent-wash); border-color:var(--accent); min-height:190px }
+.scan-input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; z-index:1 }
+.drop:focus-within { outline:3px solid var(--accent) }
+.drop-text { color:var(--accent-strong); font-weight:600 }
+.setup { padding:16px; border:1px solid var(--rule); border-radius:var(--radius); background:var(--sheet) }
+.draft { border-left:4px solid var(--accent); padding:clamp(12px,2vw,22px) }
+.draft.off { border-left-color:var(--rule-strong) }
+.draft-head,.bar,.bar-actions,.badges { flex-wrap:wrap }
 </style>

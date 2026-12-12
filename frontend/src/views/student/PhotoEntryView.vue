@@ -35,7 +35,7 @@ async function loadDrafts() {
   for (const d of drafts.value) {
     if (!forms[d.draftId]) {
       forms[d.draftId] = {
-        stem: d.stem && !d.stem.startsWith('（') ? d.stem : '',
+        stem: d.stem || '',
         subjectId: d.subjectId || '',
         kpId: d.kpId || '',
         questionType: d.questionType || 'CHOICE',
@@ -51,7 +51,13 @@ async function loadDrafts() {
 
 async function loadKps(draftId) {
   const sid = forms[draftId].subjectId
-  kpLists[draftId] = sid ? kpOptions(await catalog.loadKps(sid)) : []
+  kpLists[draftId] = []
+  try {
+    const list = await catalog.loadKps(sid)
+    if (forms[draftId].subjectId === sid) kpLists[draftId] = kpOptions(list)
+  } catch (e) {
+    showToast(e.message)
+  }
 }
 
 function onSubjectChange(draftId) {
@@ -86,6 +92,7 @@ async function onFiles(e) {
 }
 
 async function confirm(d, mergeIntoId) {
+  if (busy.value !== null || uploadStatus.value) return
   const f = forms[d.draftId]
   f.error = ''
   if (!f.stem.trim()) return (f.error = '请填写题干')
@@ -104,7 +111,7 @@ async function confirm(d, mergeIntoId) {
     })
     showToast(mergeIntoId ? '已合并到已有错题' : '已收进错题本')
     drafts.value = drafts.value.filter((x) => x.draftId !== d.draftId)
-    router.push(`/student/wrong-book/${detail.id}`)
+    if (!drafts.value.length) router.push(`/student/wrong-book/${detail.id}`)
   } catch (e) {
     f.error = e.message
   } finally {
@@ -118,11 +125,15 @@ async function discard(d) {
   } catch {
     return
   }
+  if (busy.value !== null || uploadStatus.value) return
+  busy.value = d.draftId
   try {
     await http.del(`/student/photo-entries/drafts/${d.draftId}`)
     drafts.value = drafts.value.filter((x) => x.draftId !== d.draftId)
   } catch (e) {
     showToast(e.message)
+  } finally {
+    busy.value = null
   }
 }
 
@@ -143,7 +154,7 @@ onMounted(async () => {
         <p>拍下做错的题，系统识别题干并推荐知识点，核对后收进错题本。</p>
         <p class="muted small">支持 JPG、PNG、WebP，一次最多 9 张。大图会先压缩再上传。</p>
         <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden @change="onFiles" />
-        <button class="btn btn--block" type="button" :disabled="Boolean(uploadStatus)" @click="fileInput.click()">
+        <button class="btn btn--block" type="button" :disabled="Boolean(uploadStatus) || busy !== null" @click="fileInput.click()">
           {{ uploadStatus || '拍照或选择图片' }}
         </button>
         <p v-if="fileError" class="err small">{{ fileError }}</p>
@@ -209,11 +220,11 @@ onMounted(async () => {
 
         <p v-if="forms[d.draftId].error" class="err small">{{ forms[d.draftId].error }}</p>
         <div class="actions">
-          <button class="btn btn--sm" type="button" :disabled="busy === d.draftId" @click="confirm(d)">收进错题本</button>
-          <button v-if="d.duplicateOfId" class="btn btn--sm btn--ghost" type="button" :disabled="busy === d.draftId" @click="confirm(d, d.duplicateOfId)">
+          <button class="btn btn--sm" type="button" :disabled="busy !== null || !!uploadStatus" @click="confirm(d)">收进错题本</button>
+          <button v-if="d.duplicateOfId" class="btn btn--sm btn--ghost" type="button" :disabled="busy !== null || !!uploadStatus" @click="confirm(d, d.duplicateOfId)">
             合并到已有错题
           </button>
-          <button class="btn btn--sm btn--ghost" type="button" @click="discard(d)">放弃</button>
+          <button class="btn btn--sm btn--ghost" type="button" :disabled="busy !== null || !!uploadStatus" @click="discard(d)">放弃</button>
         </div>
       </article>
     </section>

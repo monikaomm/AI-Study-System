@@ -1,6 +1,7 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { showToast } from 'vant'
+import AppIcon from '@/components/AppIcon.vue'
 import { http } from '@/api/http'
 import { useCatalogStore, kpOptions } from '@/stores/catalog'
 import MobilePage from '@/components/MobilePage.vue'
@@ -28,29 +29,57 @@ const asking = ref(false)
 async function compress(file) {
   if (file.size < 500 * 1024) return file
   const bitmap = await createImageBitmap(file)
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(bitmap.width * scale)
-  canvas.height = Math.round(bitmap.height * scale)
-  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.85))
-  return blob ? new File([blob], 'question.jpg', { type: 'image/jpeg' }) : file
+  try {
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.85))
+    return blob ? new File([blob], 'question.jpg', { type: 'image/jpeg' }) : file
+  } finally {
+    bitmap.close()
+  }
 }
+
+const preparing = ref(false)
+let disposed = false
+function clearPhoto() {
+  if (photoPreview.value) URL.revokeObjectURL(photoPreview.value)
+  photoPreview.value = ''
+  photo.value = null
+}
+onBeforeUnmount(() => {
+  disposed = true
+  clearPhoto()
+})
 
 async function onPickPhoto(event) {
   const raw = event.target.files?.[0]
-  if (!raw) return
-  let file = raw
-  try {
-    file = await compress(raw)
-  } catch {
-    file = raw
+  event.target.value = ''
+  if (!raw || asking.value || preparing.value) return
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(raw.type)) {
+    showToast('请选择 JPG、PNG 或 WebP 图片')
+    return
   }
-  photo.value = file
-  photoPreview.value = URL.createObjectURL(file)
+  preparing.value = true
+  try {
+    const file = await compress(raw).catch(() => raw)
+    if (disposed) return
+    if (file.size > 8 * 1024 * 1024) {
+      showToast('图片超过 8 MB，请缩小后再试')
+      return
+    }
+    clearPhoto()
+    photo.value = file
+    photoPreview.value = URL.createObjectURL(file)
+  } finally {
+    preparing.value = false
+  }
 }
 
 async function askByPhoto() {
+  if (asking.value || preparing.value) return
   if (!photo.value) {
     showToast('请先拍一张题目')
     return
@@ -61,10 +90,11 @@ async function askByPhoto() {
     fd.append('file', photo.value)
     if (photoText.value.trim()) fd.append('askText', photoText.value.trim())
     const r = await http.upload('/student/qa/photo', fd)
-    records.value = [r, ...records.value]
+    if (disposed) return
+    clearPhoto()
+    records.value = [r, ...records.value.filter(q => q.id !== r.id)]
     total.value += 1
-    photo.value = null
-    photoPreview.value = ''
+    load()
     photoText.value = ''
   } catch (e) {
     showToast(e.message)
@@ -75,21 +105,36 @@ async function askByPhoto() {
 
 watch(subjectId, async (v) => {
   kpId.value = ''
-  kps.value = v ? await catalog.loadKps(v) : []
+  kps.value = []
+  if (!v) return
+  try {
+    const list = await catalog.loadKps(v)
+    if (subjectId.value === v) kps.value = list
+  } catch (e) {
+    if (subjectId.value === v) showToast(e.message)
+  }
 })
 
+const historyError = ref('')
+let request = 0
 async function load(reset = true) {
+  const id = ++request
+  historyError.value = ''
   if (reset) page.value = 1
   loading.value = true
   try {
     const r = await http.get('/student/qa', { page: page.value, size: SIZE })
-    records.value = reset ? r.records : [...records.value, ...r.records]
+    if (id !== request) return
+    if (!Array.isArray(r?.records)) throw new Error('答疑记录格式异常，请重新加载')
+    records.value = reset ? r.records : [...records.value, ...r.records.filter(q => !records.value.some(old => old.id === q.id))]
     total.value = r.total
   } catch (e) {
+    if (id !== request) return
+    historyError.value = e.message
     if (!reset) page.value-- // 加载更多失败时回退页码
     showToast(e.message)
   } finally {
-    loading.value = false
+    if (id === request) loading.value = false
   }
 }
 
@@ -102,9 +147,13 @@ async function retry(q) {
 }
 
 onMounted(async () => {
-  const subjects = await catalog.loadSubjects()
-  if (subjects.length) subjectId.value = subjects[0].id
   load()
+  try {
+    const subjects = await catalog.loadSubjects()
+    if (subjects.length) subjectId.value = subjects[0].id
+  } catch (e) {
+    showToast(e.message)
+  }
 })
 </script>
 
@@ -113,16 +162,17 @@ onMounted(async () => {
     <section class="block">
       <h2 class="section-title">拍一道题问 AI</h2>
       <label class="photo-drop">
-        <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden @change="onPickPhoto" />
+        <input type="file" accept="image/jpeg,image/png,image/webp" :disabled="asking || preparing" class="file-control" aria-label="拍照或选择题目" @change="onPickPhoto" />
         <img v-if="photoPreview" :src="photoPreview" class="photo-preview" alt="题目预览" />
-        <span v-else class="photo-hint">拍张照片，或从相册选一张</span>
-        <span v-if="asking" class="photo-mask">AI 正在看题…</span>
+        <span v-else class="photo-hint"><AppIcon name="camera" :size="29" />拍照或从相册选择题目</span>
+        <span v-if="asking || preparing" class="photo-mask">{{ preparing ? '正在处理图片…' : 'AI 正在看题…' }}</span>
       </label>
-      <input v-model="photoText" class="photo-input" maxlength="500" placeholder="想具体问什么？（选填）" />
-      <button class="btn btn--block ask-btn" type="button" :disabled="asking || !photo" @click="askByPhoto">
+      <button v-if="photo" type="button" class="link-btn small" :disabled="asking || preparing" @click="clearPhoto">移除图片</button>
+      <input :disabled="asking" v-model="photoText" class="photo-input" maxlength="500" placeholder="想具体问什么？（选填）" />
+      <button class="btn btn--block ask-btn" type="button" :disabled="asking || preparing || !photo" @click="askByPhoto">
         {{ asking ? '讲解中…' : '问 AI' }}
       </button>
-      <p class="muted small rule">AI 会先认出题目再讲思路，不直接甩答案；回答仅供参考。</p>
+      <p class="muted small rule">AI 会先识别题目，再讲解思路。回答仅供参考。</p>
     </section>
 
     <section class="block">
@@ -143,7 +193,10 @@ onMounted(async () => {
 
     <section class="block">
       <h2 class="section-title">我的答疑记录</h2>
-      <p v-if="!loading && !records.length" class="empty-note">还没有提过问题。</p>
+      <p v-if="historyError" role="alert" class="small">{{ historyError }}
+        <button class="link-btn" type="button" @click="load()">重试</button>
+      </p>
+      <p v-if="!historyError && !loading && !records.length" class="empty-note">还没有提过问题。</p>
       <ul v-else class="list-sheet">
         <li v-for="q in records" :key="q.id">
           <QaAnswer :qa="q">
@@ -227,4 +280,8 @@ onMounted(async () => {
 .more {
   margin-top: 12px;
 }
+.file-control { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; z-index:1 }
+.photo-drop:focus-within { outline:3px solid var(--accent) }
+.photo-drop { background:var(--accent-wash); border:1px dashed var(--accent); min-height:154px }
+.photo-hint { display:grid; justify-items:center; gap:10px; color:var(--accent-strong); font-size:15px }
 </style>

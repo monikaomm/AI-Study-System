@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   route: { query: {} },
   login: vi.fn(),
   loginBySms: vi.fn(),
+  sendCode: vi.fn(),
   register: vi.fn(),
   replace: vi.fn(),
 }))
@@ -18,6 +19,7 @@ vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({
     login: mocks.login,
     loginBySms: mocks.loginBySms,
+    sendCode: mocks.sendCode,
     register: mocks.register,
     homePath: '/student',
   }),
@@ -62,7 +64,7 @@ describe('登录和注册表单的等价类与边界', () => {
       await enterPhone(value)
       await wrapper.get('input[autocomplete=current-password]').setValue(password)
       await submit()
-      assertError('请输入正确的手机号', mocks.login)
+      assertError(value ? '请输入正确的手机号' : '请输入手机号或邮箱', mocks.login)
     },
   )
 
@@ -108,9 +110,29 @@ describe('登录和注册表单的等价类与边界', () => {
     },
   )
 
+  it('短信发送和登录使用同一手机号，连续点击只发送一次', async () => {
+    openForm()
+    await wrapper.get('[role=tab]:nth-child(2)').trigger('click')
+    await enterPhone()
+    mocks.sendCode.mockResolvedValue({ resendSeconds: 60 })
+    const button = wrapper.findAll('button').find(b => b.text() === '获取验证码')
+    await Promise.all([button.trigger('click'), button.trigger('click')])
+    expect(mocks.sendCode).toHaveBeenCalledTimes(1)
+    expect(mocks.sendCode).toHaveBeenCalledWith(phone, 'LOGIN')
+  })
+
+  it('邮箱不能提交到短信登录接口', async () => {
+    openForm()
+    await wrapper.get('[role=tab]:nth-child(2)').trigger('click')
+    await enterPhone('abc@example.com')
+    await wrapper.get('input[autocomplete=one-time-code]').setValue(code)
+    await submit()
+    assertError('短信登录请填写手机号，邮箱请使用密码登录', mocks.loginBySms)
+  })
+
   async function fillRegistration(value, confirmation = value) {
     openForm('register')
-    await enterPhone()
+    await wrapper.get('input[autocomplete=tel]').setValue(phone)
     await wrapper.get('input[autocomplete=one-time-code]').setValue(code)
     await wrapper.get('input[autocomplete=new-password]').setValue(value)
     await wrapper.get('input[placeholder="和上面一致"]').setValue(confirmation)
