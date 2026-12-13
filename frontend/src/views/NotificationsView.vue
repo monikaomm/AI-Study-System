@@ -24,8 +24,8 @@ const TYPE_LABEL = { SYSTEM: '系统', HOMEWORK: '作业', WEEKLY: '周报', BIN
 const home = computed(() => (auth.role === 'PARENT' ? '/parent' : '/student'))
 const unread = computed(() => items.value.some((n) => !n.read))
 
-/** 点开后去哪：没有对应页面的只标已读 */
-function linkFor(n) {
+/** 点开后去哪：没有对应页面的只标已读（家长端的周报通知要先反查是哪个孩子） */
+async function linkFor(n) {
   if (auth.role === 'STUDENT') {
     if (n.type === 'SYSTEM' && n.subType === 'PLAN_ADJUST' && n.bizId) return `/student/plan/${n.bizId}`
     if (n.type === 'REMIND' && n.subType === 'PLAN' && n.bizId) return `/student/plan/${n.bizId}`
@@ -41,7 +41,16 @@ function linkFor(n) {
   if (auth.role === 'PARENT' && n.type === 'FEEDBACK' && n.bizId) return `/parent/messages/${n.bizId}`
   // 家长给自己设的提醒（UC-P-06）：bizId 是孩子
   if (auth.role === 'PARENT' && n.type === 'REMIND' && n.subType === 'PARENT' && n.bizId) return `/parent/children/${n.bizId}`
-  if (auth.role === 'PARENT' && ['HOMEWORK', 'WEEKLY', 'REMIND'].includes(n.type)) return '/parent'
+  // 周报通知只带 reportId，先反查报告属于哪个孩子，再落在该孩子的"周报"标签上
+  if (auth.role === 'PARENT' && n.type === 'WEEKLY' && n.bizId) {
+    try {
+      const owner = await http.get(`/parent/reports/${n.bizId}/owner`)
+      return `/parent/children/${owner.studentId}?tab=reports`
+    } catch {
+      return '/parent'
+    }
+  }
+  if (auth.role === 'PARENT' && ['HOMEWORK', 'REMIND'].includes(n.type)) return '/parent'
   return null
 }
 
@@ -70,7 +79,7 @@ async function open(n) {
       showToast(e.message)
     }
   }
-  const to = linkFor(n)
+  const to = await linkFor(n)
   if (to) router.push(to)
 }
 

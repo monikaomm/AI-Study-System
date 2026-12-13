@@ -54,6 +54,11 @@ export function mastery(v) {
   return v == null ? '—' : Number(v).toFixed(2)
 }
 
+/** 0~1 的小数转百分比（掌握度这类"越低越薄弱"的指标用百分比更直观） */
+export function pct(v) {
+  return v == null ? '—' : Math.round(Number(v) * 100) + '%'
+}
+
 /** 距离某个北京时间还剩几小时（向上取整，已过返回 0） */
 export function hoursLeft(s, now = Date.now()) {
   const p = parts(s)

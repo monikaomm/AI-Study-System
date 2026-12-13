@@ -154,7 +154,11 @@ onMounted(load)
       </div>
     </section>
 
-    <p v-if="loadError" class="empty-note">{{ loadError }}</p>
+    <p v-if="!rows && !loadError" class="muted">加载中…</p>
+    <p v-else-if="loadError" class="empty-note">
+      {{ loadError }}
+      <button class="btn btn--ghost btn--sm" type="button" @click="load">重试</button>
+    </p>
     <template v-else-if="rows">
       <section class="block">
         <h2 class="section-title">已绑定</h2>

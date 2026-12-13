@@ -5,38 +5,42 @@ import { http } from '@/api/http'
 import MobilePage from '@/components/MobilePage.vue'
 import QaAnswer from '@/components/QaAnswer.vue'
 import PlanOversight from '@/components/PlanOversight.vue'
-import { TYPE_LABEL, MASTERY_LABEL, monthDay, weekday, mastery } from '@/utils/format'
+import { TYPE_LABEL, MASTERY_LABEL, monthDay, monthDayTime, pct, weekday } from '@/utils/format'
 
 // 家长只读查看（决策 D1：不能修改学习方案与错题；受孩子设置的可见范围约束）
 const route = useRoute()
 const router = useRouter()
-const sid = route.params.id
+const sid = computed(() => String(route.params.id))
 const children = ref([])
-const current = computed(() => children.value.find((c) => String(c.studentId) === String(sid)))
+const current = computed(() => children.value.find((c) => String(c.studentId) === sid.value))
 
 function switchChild(e) {
   router.replace(`/parent/children/${e.target.value}`)
 }
-const tab = ref(route.query.tab === 'reports' ? 'reports' : 'plan')
+// scope：该标签依赖孩子开放的哪个模块（UC-C-07），没开放就直接不显示，避免点开才 403
 const TABS = [
-  { k: 'plan', label: '学习方案' },
-  { k: 'weak', label: '弱项' },
-  { k: 'reports', label: '周报' },
-  { k: 'wrong', label: '错题' },
-  { k: 'qa', label: '答疑' },
+  { k: 'plan', label: '学习方案', scope: 'plan' },
+  { k: 'weak', label: '弱项', scope: 'report' },
+  { k: 'reports', label: '周报', scope: 'report' },
+  { k: 'wrong', label: '错题', scope: 'wrong' },
+  { k: 'qa', label: '答疑', scope: 'qa' },
 ]
+const visible = ref(null)
+const tabs = computed(() => (visible.value ? TABS.filter((t) => visible.value[t.scope]) : TABS))
+const tab = ref(route.query.tab === 'reports' ? 'reports' : 'plan')
 const data = ref({})
 const hidden = ref({})
 const errors = ref({})
 const loading = ref(false)
 
-const API = {
-  plan: `/parent/children/${sid}/plan`,
-  weak: `/parent/children/${sid}/weakness`,
-  reports: `/parent/children/${sid}/reports`,
-  wrong: `/parent/children/${sid}/wrong-questions`,
-  qa: `/parent/children/${sid}/qa`,
-}
+// 路径跟着路由参数走：在同一个页面里切换孩子时组件会被复用，sid 必须是 computed
+const API = computed(() => ({
+  plan: `/parent/children/${sid.value}/plan`,
+  weak: `/parent/children/${sid.value}/weakness`,
+  reports: `/parent/children/${sid.value}/reports`,
+  wrong: `/parent/children/${sid.value}/wrong-questions`,
+  qa: `/parent/children/${sid.value}/qa`,
+}))
 
 // 错题按科目 / 录入时间筛选（UC-P-05）
 const wf = ref({ subjectId: '', from: '', to: '' })
@@ -44,7 +48,7 @@ const subjects = ref([])
 
 async function filterWrong() {
   try {
-    data.value = { ...data.value, wrong: await http.get(API.wrong, { ...wf.value, size: 50 }) }
+    data.value = { ...data.value, wrong: await http.get(API.value.wrong, { ...wf.value, size: 50 }) }
   } catch (e) {
     errors.value = { ...errors.value, wrong: e.message }
   }
@@ -56,7 +60,7 @@ const qaKps = ref([])
 
 async function filterQa() {
   try {
-    data.value = { ...data.value, qa: await http.get(API.qa, { kpId: qaKp.value || undefined, size: 50 }) }
+    data.value = { ...data.value, qa: await http.get(API.value.qa, { kpId: qaKp.value || undefined, size: 50 }) }
   } catch (e) {
     errors.value = { ...errors.value, qa: e.message }
   }
@@ -66,7 +70,7 @@ async function load(k) {
   if (k in data.value || hidden.value[k] || errors.value[k]) return
   loading.value = true
   try {
-    data.value = { ...data.value, [k]: await http.get(API[k], k === 'weak' ? { period: 'ALL' } : k === 'qa' ? { size: 50 } : undefined) }
+    data.value = { ...data.value, [k]: await http.get(API.value[k], k === 'weak' ? { period: 'ALL' } : k === 'qa' ? { size: 50 } : undefined) }
     if (k === 'qa') {
       const seen = new Map()
       data.value.qa.records.forEach((q) => q.kpId && seen.set(q.kpId, q.kpName))
@@ -78,6 +82,14 @@ async function load(k) {
   } finally {
     loading.value = false
   }
+}
+
+// 某个标签加载失败后，先清掉错误再重试；否则 load() 的守卫会直接 return
+function retry(k) {
+  const next = { ...errors.value }
+  delete next[k]
+  errors.value = next
+  load(k)
 }
 
 function days(plan) {
@@ -94,8 +106,44 @@ watch(tab, (k) => {
   load(k)
   if (k === 'wrong' && !subjects.value.length) http.get('/catalog/subjects').then((r) => (subjects.value = r)).catch(() => {})
 })
-onMounted(() => {
+
+async function init() {
+  // 先问一次孩子开放了哪些模块：未开放的标签不显示，也就不会产生 403 请求
+  try {
+    visible.value = await http.get(`/parent/children/${sid.value}/visibility`)
+  } catch {
+    visible.value = null
+  }
+  const allowed = tabs.value.map((t) => t.k)
+  if (!allowed.includes(tab.value)) tab.value = allowed[0] || 'plan'
   load(tab.value)
+}
+
+// 切换孩子时组件会被复用：清掉上一个孩子的数据，再按新孩子重新加载
+watch(
+  () => route.params.id,
+  () => {
+    data.value = {}
+    hidden.value = {}
+    errors.value = {}
+    qaKp.value = ''
+    qaKps.value = []
+    visible.value = null
+    tab.value = route.query.tab === 'reports' ? 'reports' : 'plan'
+    init()
+  },
+)
+
+// 从首页"查看周报"进来时带 ?tab=reports
+watch(
+  () => route.query.tab,
+  (v) => {
+    if (v === 'reports' && tabs.value.some((t) => t.k === 'reports')) tab.value = 'reports'
+  },
+)
+
+onMounted(() => {
+  init()
   http.get('/parent/children').then((r) => (children.value = r)).catch(() => {})
 })
 </script>
@@ -108,14 +156,17 @@ onMounted(() => {
       </select>
     </template>
     <div v-ink class="seg">
-      <button v-for="t in TABS" :key="t.k" type="button" :class="{ on: tab === t.k }" @click="tab = t.k">{{ t.label }}</button>
+      <button v-for="t in tabs" :key="t.k" type="button" :class="{ on: tab === t.k }" @click="tab = t.k">{{ t.label }}</button>
     </div>
 
     <!-- 切换标签时内容淡入；key 跟着 tab 变，旧内容先淡出 -->
     <Transition name="swap" mode="out-in">
     <div :key="tab">
     <p v-if="hidden[tab]" class="empty-note">孩子没有开放这部分给家长查看。</p>
-    <p v-else-if="errors[tab]" class="empty-note">{{ errors[tab] }}</p>
+    <p v-else-if="errors[tab]" class="empty-note">
+      {{ errors[tab] }}
+      <button class="btn btn--ghost btn--sm" type="button" @click="retry(tab)">重试</button>
+    </p>
     <p v-else-if="!(tab in data)" class="muted">加载中…</p>
 
     <!-- 学习方案 -->
@@ -127,6 +178,13 @@ onMounted(() => {
           <p class="goal">{{ data.plan.goal }}</p>
           <div class="spread small"><span class="muted">已完成 {{ data.plan.completedTasks }} / {{ data.plan.totalTasks }} 个任务</span><span class="num">{{ Math.round(data.plan.completionRate) }}%</span></div>
           <div class="bar"><i :style="{ width: data.plan.completionRate + '%' }" /></div>
+        </section>
+        <!-- 后端已有、界面之前没展示的两类信息：顺延到下周的知识点、孩子发起的方案调整申请 -->
+        <p v-if="data.plan.deferredMessage" class="muted small deferred">{{ data.plan.deferredMessage }}</p>
+        <section v-if="data.plan.adjustRequest" class="sheet adjust">
+          <p class="small"><b>孩子申请调整方案</b><template v-if="data.plan.adjustRequestedAt"> · {{ monthDayTime(data.plan.adjustRequestedAt) }}</template></p>
+          <p class="small">{{ data.plan.adjustRequest }}</p>
+          <p v-if="data.plan.adjustReply" class="small comment">老师回复：{{ data.plan.adjustReply }}</p>
         </section>
         <section v-for="d in days(data.plan)" :key="d.date" class="day">
           <h3 class="day-title">{{ monthDay(d.date) }} {{ weekday(d.date) }}<template v-if="d.date === data.plan.today"> · 今天</template></h3>
@@ -148,18 +206,22 @@ onMounted(() => {
     <!-- 弱项 -->
     <template v-else-if="tab === 'weak'">
       <p v-if="!data.weak.weakPoints.length" class="empty-note">{{ data.weak.hasData ? '目前没有明显的薄弱点。' : '还没有做题记录。' }}</p>
-      <ul v-else class="list-sheet">
-        <li v-for="k in data.weak.weakPoints" :key="k.kpId" class="kp">
-          <div class="spread">
-            <span class="stack">
-              <span>{{ k.kpName }}</span>
-              <span class="muted small">{{ k.subjectName }} · 累计错 {{ k.errorCount }} 次</span>
-            </span>
-            <span class="serif m" :class="{ low: k.mastery < 0.4 }">{{ mastery(k.mastery) }}</span>
-          </div>
-          <p class="small tip">{{ k.suggestion }}</p>
-        </li>
-      </ul>
+      <template v-else>
+        <p class="muted small weak-note">掌握度 0~100%：越接近 0 越薄弱。累计答错 ≥ 3 次且掌握度低于 60% 记为弱项，近期连对 3 次会自动解除。</p>
+        <ul class="list-sheet">
+          <li v-for="k in data.weak.weakPoints" :key="k.kpId" class="kp">
+            <div class="spread">
+              <span class="stack">
+                <span>{{ k.kpName }}</span>
+                <span class="muted small">{{ k.subjectName }} · 累计错 {{ k.errorCount }} 次</span>
+              </span>
+              <span class="serif m" :class="{ low: k.mastery < 0.4 }">{{ pct(k.mastery) }}</span>
+            </div>
+            <div class="bar"><i :style="{ width: pct(k.mastery) }" /></div>
+            <p class="small tip">{{ k.suggestion }}</p>
+          </li>
+        </ul>
+      </template>
     </template>
 
     <!-- 周报 -->
@@ -229,6 +291,26 @@ onMounted(() => {
 
 .sheet .bar {
   margin-top: 6px;
+}
+
+.deferred {
+  margin: 10px 0 0;
+}
+
+.adjust {
+  margin-top: 10px;
+}
+
+.adjust p {
+  margin: 4px 0;
+}
+
+.weak-note {
+  margin: 0 0 8px;
+}
+
+.kp .bar {
+  margin: 8px 0 2px;
 }
 
 .day {
